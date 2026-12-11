@@ -1,0 +1,272 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Paws vs. Pixels — Living Room LAN Party</title>
+    <link rel="stylesheet" href="styles.css" />
+  </head>
+  <body>
+    <main class="stage-shell">
+      <div class="game-frame">
+        <canvas id="gameCanvas" width="1280" height="720" aria-label="Paws vs. Pixels living room arcade game"></canvas>
+
+        <!-- Compact Gameplay HUD -->
+        <header id="hudOverlay" class="hud hidden" aria-label="Game status">
+          <div class="hud-left">
+            <div class="hud-pill score-pill">
+              <span class="hud-label">SCORE</span>
+              <span id="hudScore" class="hud-val">0</span>
+            </div>
+            <div id="hudComboPill" class="hud-pill combo-pill">
+              <span id="hudCombo" class="hud-val">x1</span>
+              <div class="combo-bar-wrap">
+                <div id="hudComboBar" class="combo-bar"></div>
+              </div>
+            </div>
+          </div>
+
+          <div class="hud-center">
+            <div class="hud-pill level-pill">
+              <span id="hudLevelTitle" class="hud-level">LVL 1 · Cozy Scrolling</span>
+              <span id="hudTarget" class="hud-sub">Goal: 3,500</span>
+            </div>
+            <div class="hud-pill timer-pill">
+              <span class="hud-label">TIME</span>
+              <span id="hudTime" class="hud-val">65</span>
+            </div>
+          </div>
+
+          <div class="hud-right">
+            <div id="hudHearts" class="hud-pill hearts-pill" aria-label="Hearts">♥♥♥</div>
+            <button id="hudZoomiesBtn" type="button" class="zoomies-btn" disabled title="Press F or Q when full">
+              <span class="zoomies-fill" id="hudZoomiesFill"></span>
+              <span class="zoomies-text" id="hudZoomiesText">ZOOMIES 0%</span>
+            </button>
+            <div class="hud-actions">
+              <button id="btnMute" type="button" class="icon-btn" title="Toggle Audio (M)" aria-label="Toggle Audio">🔊</button>
+              <button id="btnPause" type="button" class="icon-btn" title="Pause (Esc / P)" aria-label="Pause Game">⏸</button>
+            </div>
+          </div>
+        </header>
+
+        <!-- Title Screen Overlay -->
+        <section id="titleOverlay" class="overlay-screen" aria-label="Title screen">
+          <div class="title-layout">
+            <div class="title-hero">
+              <div class="badge-pill">HOLIDAY LIVING ROOM ARCADE</div>
+              <h1 class="game-title">PAWS <span class="vs-accent">vs.</span> PIXELS</h1>
+              <p class="game-tagline">
+                Four buddies. Four glowing screens. One very shaggy dog.<br />
+                Bark, yank power cords, bat couch mice &amp; claim your belly rubs!
+              </p>
+
+              <div class="title-actions">
+                <button id="btnPlayStory" type="button" class="btn btn-primary">
+                  PLAY STORY
+                </button>
+                <button id="btnPlayEndless" type="button" class="btn btn-accent">
+                  ENDLESS LAN PARTY
+                </button>
+              </div>
+
+              <div class="title-secondary">
+                <button id="btnLevelSelect" type="button" class="btn btn-ghost">LEVEL SELECT</button>
+                <button id="btnOpenLeaderboard" type="button" class="btn btn-ghost">HIGH SCORES</button>
+                <button id="btnOpenHelp" type="button" class="btn btn-ghost">HOW TO PLAY</button>
+                <button id="btnTitleMute" type="button" class="btn btn-ghost">AUDIO: ON</button>
+              </div>
+            </div>
+
+            <aside class="polaroid-wrap">
+              <button id="btnOpenPhoto" type="button" class="polaroid-card" title="Click to inspect the inspiration photograph">
+                <img src="assets/inspiration.jpg" alt="Original living room photograph inspiring Paws vs. Pixels" />
+                <span class="polaroid-caption">THE REAL LIVING ROOM · CLICK TO ZOOM</span>
+              </button>
+            </aside>
+          </div>
+        </section>
+
+        <!-- Level Select Overlay -->
+        <section id="levelSelectOverlay" class="overlay-screen hidden" aria-label="Level Select">
+          <div class="panel-card wide-panel">
+            <div class="panel-head">
+              <h2>CHOOSE A LIVING ROOM NIGHT</h2>
+              <span id="totalStoryBadge" class="badge-pill">TOTAL STORY BEST: 0</span>
+            </div>
+            <div id="levelGrid" class="level-grid"></div>
+            <div class="panel-footer">
+              <button id="btnLevelBack" type="button" class="btn btn-ghost">BACK TO TITLE</button>
+            </div>
+          </div>
+        </section>
+
+        <!-- Level Complete / Victory / Game Over Overlay -->
+        <section id="resultOverlay" class="overlay-screen hidden" aria-label="Round Results">
+          <div class="panel-card result-card">
+            <div id="resultBadge" class="badge-pill">LEVEL CLEAR!</div>
+            <h2 id="resultTitle" class="result-heading">Cozy Scrolling</h2>
+
+            <div class="result-stars" id="resultStars" aria-label="Stars earned">★★★</div>
+            <div class="result-score-row">
+              <div class="result-stat">
+                <span class="stat-label">FINAL SCORE</span>
+                <span id="resultScore" class="stat-value">0</span>
+              </div>
+              <div class="result-stat">
+                <span class="stat-label">RANK</span>
+                <span id="resultRank" class="stat-value rank-badge">S</span>
+              </div>
+              <div class="result-stat">
+                <span class="stat-label">MAX COMBO</span>
+                <span id="resultCombo" class="stat-value">x1</span>
+              </div>
+            </div>
+
+            <p id="resultDetails" class="result-details"></p>
+
+            <!-- High Score Initials Entry -->
+            <form id="initialsForm" class="initials-box hidden">
+              <label for="initialsInput" class="initials-label">NEW TOP 10 RECORD! ENTER INITIALS:</label>
+              <div class="initials-row">
+                <input
+                  id="initialsInput"
+                  type="text"
+                  maxlength="3"
+                  value="GRF"
+                  autocomplete="off"
+                  spellcheck="false"
+                  aria-label="3-letter arcade initials"
+                />
+                <button type="submit" class="btn btn-accent">SAVE SCORE</button>
+              </div>
+            </form>
+
+            <div class="result-actions">
+              <button id="btnResultPrimary" type="button" class="btn btn-primary">NEXT LEVEL</button>
+              <button id="btnResultReplay" type="button" class="btn btn-ghost">REPLAY</button>
+              <button id="btnResultScores" type="button" class="btn btn-ghost">HIGH SCORES</button>
+              <button id="btnResultTitle" type="button" class="btn btn-ghost">MAIN MENU</button>
+            </div>
+          </div>
+        </section>
+      </div>
+    </main>
+
+    <!-- Native <dialog> Modals (Modern Web Guidance compliant) -->
+    <dialog id="leaderboardDialog" closedby="any" aria-labelledby="leaderboardTitle">
+      <div class="dialog-shell">
+        <div class="dialog-header">
+          <h1 id="leaderboardTitle">LIVING ROOM HALL OF FAME</h1>
+          <form method="dialog">
+            <button type="submit" class="icon-btn" autofocus aria-label="Close Hall of Fame">✕</button>
+          </form>
+        </div>
+        <div class="lb-tabs" role="tablist">
+          <button id="tabStoryLb" type="button" class="btn btn-small active">STORY MODE</button>
+          <button id="tabEndlessLb" type="button" class="btn btn-small">ENDLESS LAN</button>
+        </div>
+        <div class="table-wrap">
+          <table class="lb-table">
+            <thead>
+              <tr>
+                <th>#</th>
+                <th>PUP</th>
+                <th>SCORE</th>
+                <th id="lbStageCol">LEVEL</th>
+                <th>RANK</th>
+                <th>DATE</th>
+              </tr>
+            </thead>
+            <tbody id="leaderboardBody"></tbody>
+          </table>
+        </div>
+      </div>
+    </dialog>
+
+    <dialog id="helpDialog" closedby="any" aria-labelledby="helpTitle">
+      <div class="dialog-shell">
+        <div class="dialog-header">
+          <h1 id="helpTitle">HOW TO PLAY — PAWS vs. PIXELS</h1>
+          <form method="dialog">
+            <button type="submit" class="icon-btn" autofocus aria-label="Close How to Play">✕</button>
+          </form>
+        </div>
+        <div class="help-grid">
+          <div class="help-item">
+            <h3>MOVEMENT &amp; POUNCE</h3>
+            <p><kbd>WASD</kbd> or <kbd>Arrows</kbd> to dash around the rug. Press <kbd>Shift</kbd> / <kbd>E</kbd> / <kbd>Right Click</kbd> to <strong>Pounce</strong> with brief invulnerability!</p>
+          </div>
+          <div class="help-item">
+            <h3>BARK &amp; SUPER BORK</h3>
+            <p>Tap <kbd>Space</kbd> or <kbd>Left Click</kbd> to <strong>Quick Bark</strong> &amp; parry flying notifications back! Hold <kbd>Space</kbd> briefly for a screen-clearing <strong>Super Bork</strong>.</p>
+          </div>
+          <div class="help-item">
+            <h3>ROOM INTERACTIONS</h3>
+            <p>Yank Alan’s glowing <strong>Power Cord</strong>, bat Marcus’s <strong>Couch Mouse</strong>, tug Greg’s <strong>Plaid Blanket</strong>, bounce Dave’s <strong>Tan Pillow</strong>, shake <strong>Stockings</strong> &amp; reboot the <strong>Wi-Fi Router</strong>!</p>
+          </div>
+          <div class="help-item">
+            <h3>BELLY RUBS &amp; ZOOMIES</h3>
+            <p>Stand in golden rings when guys drop their screens for huge <strong>Belly Rubs</strong>! Break all 4 at once for a <strong>Christmas Miracle</strong>. Hit <kbd>F</kbd> or <kbd>Q</kbd> at 100% for <strong>Zoomies Overdrive</strong>!</p>
+          </div>
+        </div>
+      </div>
+    </dialog>
+
+    <dialog id="photoDialog" closedby="any" aria-labelledby="photoTitle">
+      <div class="dialog-shell photo-dialog-shell">
+        <div class="dialog-header">
+          <h1 id="photoTitle">THE INSPIRATION PHOTOGRAPH</h1>
+          <form method="dialog">
+            <button type="submit" class="icon-btn" autofocus aria-label="Close Photograph">✕</button>
+          </form>
+        </div>
+        <img class="photo-full" src="assets/inspiration.jpg" alt="Original photograph of four friends on devices with Griff the shaggy brown dog on the rug" />
+        <p class="photo-note">
+          Every prop in the game comes right from this room: Griff on the rug, Dave’s glowing blue phone &amp; tan pillow, Marcus’s cap &amp; loose couch mouse, Greg’s plaid blanket, Alan’s electric-cyan RGB laptop &amp; power cord, the 3 abstract paintings, dark archway, stockings, white mantel house, and fireplace!
+        </p>
+      </div>
+    </dialog>
+
+    <dialog id="pauseDialog" aria-labelledby="pauseTitle">
+      <div class="dialog-shell pause-shell">
+        <div class="dialog-header">
+          <h1 id="pauseTitle">GAME PAUSED</h1>
+        </div>
+        <div class="settings-list">
+          <label class="setting-row">
+            <span>Music Volume</span>
+            <input id="musicVolSlider" type="range" min="0" max="100" value="55" />
+          </label>
+          <label class="setting-row">
+            <span>SFX Volume</span>
+            <input id="sfxVolSlider" type="range" min="0" max="100" value="78" />
+          </label>
+          <label class="setting-row checkbox-row">
+            <span>Screen Shake</span>
+            <input id="shakeToggle" type="checkbox" checked />
+          </label>
+        </div>
+        <div class="pause-actions">
+          <button id="btnResume" type="button" class="btn btn-primary" autofocus>RESUME</button>
+          <button id="btnRestartLevel" type="button" class="btn btn-accent">RESTART</button>
+          <button id="btnPauseMenu" type="button" class="btn btn-ghost">MAIN MENU</button>
+        </div>
+      </div>
+    </dialog>
+
+    <script type="module" src="src/main.js"></script>
+    <script>
+      window.ARCADE_CONTROLS = {
+        buttons: [
+          { label: 'BARK', keys: ' ' },
+          { label: 'DASH', keys: 'Shift' },
+          { label: 'ZOOM', keys: 'f' },
+        ],
+        start: 'Enter',
+        select: 'Escape',
+      };
+    </script>
+    <script src="/arcade/controls.js" defer></script>
+  </body>
+</html>

@@ -22,6 +22,17 @@ interface GameCard {
 // and output to site/static/arcade/games/<slug>/
 const GAMES: GameCard[] = [
   {
+    title: 'Paws vs. Pixels',
+    author: 'Pink Horse of Whimsy',
+    description:
+      'Four buddies glued to glowing screens. One very shaggy dog on the rug. Play as Griff in a chaotic holiday living room LAN party — bark to parry flying Slack notifications, yank RGB power cords, bat loose couch mice, dodge rogue Roombas, and unleash Zoomies Overdrive across 5 levels plus Endless mode. Keyboard, touch, and gamepad ready.',
+    type: '2D',
+    slug: 'paws-vs-pixels',
+    href: '/paws-vs-pixels/',
+    cover: '/arcade/splashes/paws-vs-pixels.png',
+    screenshot: '/paws-vs-pixels/assets/screenshot.png',
+  },
+  {
     title: 'Dolly’s Tennessee Quiz',
     author: 'Pink Horse of Whimsy',
     description:
