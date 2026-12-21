@@ -22,6 +22,16 @@ interface GameCard {
 // and output to site/static/arcade/games/<slug>/
 const GAMES: GameCard[] = [
   {
+    title: 'Bean Kart',
+    author: 'Pink Horse of Whimsy',
+    description:
+      'One very fluffy white dog, one tiny kart, one real town. Race Bean through a 3D Grass Valley, California, built from real street maps and hills: drift down Mill Street, blast along the Golden Center Freeway, deliver hot pasties, and sniff out 18 local landmarks from the Del Oro to Empire Mine. Sunny, sunset, or snowy Cornish Christmas. Keyboard, touch, and gamepad ready.',
+    type: '3D',
+    slug: 'bean-kart',
+    href: '/bean-kart/',
+    screenshot: '/bean-kart/screenshots/church-street.jpg',
+  },
+  {
     title: 'Paws vs. Pixels',
     author: 'Pink Horse of Whimsy',
     description:
