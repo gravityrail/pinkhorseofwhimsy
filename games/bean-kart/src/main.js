@@ -7,7 +7,7 @@ import { Kart, Rival, speedProfile, TOP, BOOST } from './kart.js';
 import { COURSES } from './courses.js';
 import { Puffs, PawTrail, Skids, Snow, Ribbon, SHAPE } from './fx.js';
 import { crowd, Balloons, podium } from './scenery.js';
-import { inputs, initInput, bindPads, setDuo, poll, isTouch } from './input.js';
+import { inputs, initInput, bindPads, setDuo, poll, isTouch, setAuto } from './input.js';
 import { TIERS, guessTier, forPlayers, Tuner } from './quality.js';
 import { Kit, rand, sign, canvas, tex } from './kit.js';
 import * as snd from './audio.js';
@@ -100,7 +100,7 @@ async function boot() {
   $('btnPause').onclick = pause; document.addEventListener('visibilitychange', () => { if (document.hidden && !window.__bk && mode && !paused && !finished()) pause(); snd.suspend(document.hidden); });
   addEventListener('pointerdown', () => snd.start(), { once: true }); addEventListener('keydown', () => snd.start(), { once: true });
   scene.matrixWorldAutoUpdate = false; world.group.updateMatrixWorld(true); scene.updateMatrixWorld(true); title(); renderer.compile(scene, cam); setTimeout(prepare, 1500); last = performance.now(); requestAnimationFrame(frame); $('load').classList.add('done'); setTimeout(() => $('load').remove(), 600);
-  if (new URLSearchParams(location.search).has('debug')) window.__bk = {
+  if (new URLSearchParams(location.search).has('debug')) window.__bk = { poll,
     town, scene, renderer, who, snd, begin, setTheme, setTier, LANDMARKS, inputs, GPU, get players() { return players; }, get kart() { return kart; }, get S() { return S; }, get cam() { return cam; }, get mode() { return mode; }, get tuner() { return tuner; }, get tier() { return TIERS.indexOf(Q); },
     tick: (n, ...i) => { for (let k = 0; k < n; k++) update(1 / 60, i); }, frame: () => render(1 / 60), hold: v => { paused = v; each(() => { S.snap = true; }); render(1 / 60); hudT = 1; hud(1); },
     // Drives every player along the route; skill scales each one's speed.
@@ -141,13 +141,15 @@ function nav(dir) {
 }
 const MODES = {
   race: { icon: '🏁', name: 'Grand Prix', text: 'Race the whole gang on five real street courses.' },
-  duo: { icon: '👯', name: '2 Players', text: 'Race a friend on a split screen. One half of the touchscreen each.' },
+  duo: { icon: '👯', name: '2 Player Race', text: 'Race a friend on a split screen. One half of the touchscreen each.' },
   pasty: { icon: '🥟', name: 'Pasty Express', text: 'Deliver hot Cornish pasties across town before the clock runs out.' },
-  sniff: { icon: '🐾', name: 'Sniff Around', text: 'Explore freely. Find 18 landmarks, 50 golden bones and a lot of squirrels.' },
+  sniff: { icon: '🐾', name: 'Sniff Around', text: 'Free drive for one or two. Find 18 landmarks, 50 golden bones and a lot of squirrels.' },
 };
 const DIFF = { pup: ['Puppy', .84], good: ['Good Dog', .95], wild: ['Zoomies!', 1.05] };
-const pick = { mode: 'race', course: store.get('start', 'high'), diff: store.get('diff', 'good') };
-const duoText = () => `${CAST[who[0]].name} drives on the left, ${CAST[who[1]].name} on the right. Everyone goes by themselves: slide the paddle to steer, and use the buttons for tricks.`;
+const pick = { mode: 'race', course: store.get('start', 'high'), diff: store.get('diff', 'good'), two: store.get('two', false) };
+/** Does the chosen mode have two players? Free drive takes one or two. */
+const isDuo = () => pick.mode === 'duo' || (pick.mode === 'sniff' && pick.two);
+const duoText = () => `${CAST[who[0]].name} drives on the left, ${CAST[who[1]].name} on the right. ${pick.mode === 'sniff' ? 'Hold GO to drive and slide the paddle to steer. You share one passport.' : 'Everyone goes by themselves: slide the paddle to steer, and use the buttons for tricks.'}`;
 let closeup = false;
 const gfxName = () => `✨ Graphics: ${gfx === 'auto' ? 'Auto' : TIERS[gfx].name}`;
 function cycleGfx(e) { const o = ['auto', 3, 2, 1, 0]; gfx = o[(o.indexOf(gfx) + 1) % o.length]; store.set('gfx', gfx); if (gfx === 'auto') { store.set('tier1', forPlayers(GUESS, 1)); store.set('tier2', forPlayers(GUESS, 2)); store.set('scale1', 1); store.set('scale2', 1); } e.currentTarget.textContent = gfxName(); const t = startTier(players.length); tuner = gfx === 'auto' ? new Tuner(t, store.get('scale' + players.length, 1)) : null; setTier(t); }
@@ -163,18 +165,19 @@ function title() {
 }
 /** Pick a driver, with the real model on show behind the menu. */
 function choose(i) {
-  const duo = pick.mode === 'duo', free = Object.keys(WHO).filter(id => !i || id !== who[0]); if (!free.includes(who[i])) who[i] = free.find(id => id === 'tiger') || free[0]; players[0].setChar(who[i]); closeup = true; kick(players[0].m, 3);
+  const duo = isDuo(), free = Object.keys(WHO).filter(id => !i || id !== who[0]); if (!free.includes(who[i])) who[i] = free.find(id => id === 'tiger') || free[0]; players[0].setChar(who[i]); closeup = true; kick(players[0].m, 3);
   const m = menu(`<h1>${duo ? `Player ${i + 1}: ` : ''}Pick your driver</h1><div class="gap"></div><p class="sub" data-text>${WHO[who[i]].text}</p>
-    <div class="row cast">${free.map(id => `<button class="pick who ${id === who[i] ? 'sel' : ''}" data-w="${id}"><em>${WHO[id].icon}</em><b>${CAST[id].name}</b></button>`).join('')}</div>
+    ${pick.mode === 'sniff' && !i ? `<div class="row">${[[false, '1 Player'], [true, '2 Players']].map(([v, t]) => `<button class="chip ${v === pick.two ? 'sel' : ''}" data-n="${v ? 2 : 1}">${t}</button>`).join('')}</div>` : ''}<div class="row cast">${free.map(id => `<button class="pick who ${id === who[i] ? 'sel' : ''}" data-w="${id}"><em>${WHO[id].icon}</em><b>${CAST[id].name}</b></button>`).join('')}</div>
     <div class="row"><button class="go alt" data-b>← Back</button><button class="go" data-go>Next</button></div>`, { dim: false, back: title }); m.classList.add('title');
   m.querySelectorAll('[data-w]').forEach(b => { b.onclick = () => { who[i] = b.dataset.w; store.set('who' + (i + 1), who[i]); players[0].setChar(who[i]); m.querySelectorAll('[data-w]').forEach(x => x.classList.toggle('sel', x === b)); m.querySelector('[data-text]').textContent = WHO[who[i]].text; snd.start(); snd.shout(who[i]); S.bark = 1; kick(players[0].m, 4); flourish(who[i], kart.x, kart.y + 1.6, kart.z, 16); }; });
+  m.querySelectorAll('[data-n]').forEach(b => { b.onclick = () => { pick.two = b.dataset.n === '2'; store.set('two', pick.two); choose(0); setFocus($('menu').querySelector('[data-n].sel'), true); }; });
   m.querySelector('[data-b]').onclick = () => i ? choose(0) : title(); m.querySelector('[data-go]').onclick = () => duo && !i ? choose(1) : setup();
 }
 function setup() {
   players[0].setChar(who[0]);
-  const duo = pick.mode === 'duo', race = pick.mode === 'race' || duo, best = store.get('best', {});
+  const duo = isDuo(), race = pick.mode === 'race' || pick.mode === 'duo', best = store.get('best', {});
   const m = menu(`<h1>${MODES[pick.mode].icon} ${MODES[pick.mode].name}</h1>
-    ${duo ? `<p class="sub">${duoText()}</p>` : ''}${race ? `<div class="row">${COURSES.map(c => `<button class="pick ${c.id === pick.course ? 'sel' : ''}" data-c="${c.id}"><em>${c.icon}</em><b>${c.name}</b><small>${c.blurb}<br>${c.laps > 1 ? c.laps + ' laps' : '1 big lap'}${!duo && best[c.id] ? ` · Best ${fmt(best[c.id])}` : ''}</small></button>`).join('')}</div><div class="row">${Object.entries(DIFF).map(([k, v]) => `<button class="chip ${k === pick.diff ? 'sel' : ''}" data-d="${k}">${v[0]}</button>`).join('')}</div>` : `<p class="sub">${pick.mode === 'pasty' ? `Follow the paw prints to each customer. Every delivery buys more time. Best: $${store.get('pasty', 0)}` : 'No clock, no rivals. Bark at squirrels, hit the ramps and fill your passport.'}</p>`}
+    ${duo ? `<p class="sub">${duoText()}</p>` : ''}${race ? `<div class="row">${COURSES.map(c => `<button class="pick ${c.id === pick.course ? 'sel' : ''}" data-c="${c.id}"><em>${c.icon}</em><b>${c.name}</b><small>${c.blurb}<br>${c.laps > 1 ? c.laps + ' laps' : '1 big lap'}${!duo && best[c.id] ? ` · Best ${fmt(best[c.id])}` : ''}</small></button>`).join('')}</div><div class="row">${Object.entries(DIFF).map(([k, v]) => `<button class="chip ${k === pick.diff ? 'sel' : ''}" data-d="${k}">${v[0]}</button>`).join('')}</div>` : `<p class="sub">${pick.mode === 'pasty' ? `Follow the paw prints to each customer. Every delivery buys more time. Best: $${store.get('pasty', 0)}` : `No clock, no rivals. ${duo ? '' : 'Hold GO to drive. '}Bark at squirrels, hit the ramps and fill your passport.`}</p>`}
     <div class="row">${Object.entries(THEMES).map(([k, v]) => `<button class="chip ${k === theme ? 'sel' : ''}" data-t="${k}">${v.icon} ${v.name}</button>`).join('')}</div>
     <div class="row"><button class="go alt" data-b>← Back</button><button class="go" data-go>GO!</button></div>`, { back: title });
   const sel = (q, b) => { m.querySelectorAll(q).forEach(x => x.classList.toggle('sel', x === b)); };
@@ -196,7 +199,7 @@ function resume() { paused = false; closeMenu(); last = performance.now(); }
 let cardT = 0; const setText = (id, t) => { const e = $(id); if (e.textContent !== t) e.textContent = t; };
 function toast(t, s = 2) { $('toast').textContent = t; $('toast').classList.add('on'); S.toastT = s; }
 function big(t) { const b = $('big'); b.textContent = t; b.classList.remove('bang'); void b.offsetWidth; b.classList.add('bang'); }
-function card(l) { $('card').hidden = false; $('card').innerHTML = `<em>${l.icon}</em><div><h3>${l.name}</h3><p>${l.fact}</p><q>${l.bean}</q></div>`; $('card').style.animation = 'none'; void $('card').offsetWidth; $('card').style.animation = ''; cardT = 9; }
+function card(l) { const v = cur.view, two = players.length > 1, st = $('card').style; $('card').classList.toggle('small', two); st.left = two ? v.x + v.w / 2 + 'px' : ''; st.top = two ? v.y + v.h * .27 + 'px' : ''; st.maxWidth = two ? v.w * .8 + 'px' : ''; $('card').hidden = false; $('card').innerHTML = `<em>${l.icon}</em><div><h3>${l.name}</h3><p>${l.fact}</p><q>${l.bean}</q></div>`; $('card').style.animation = 'none'; void $('card').offsetWidth; $('card').style.animation = ''; cardT = 9; }
 
 // ---- mode plumbing ---------------------------------------------------------------
 function endMode() { mode = null; snd.hurry(false); paused = false; group.clear(); Object.values(racers).forEach(r => { r.root.visible = false; r.ribbon?.update(0, 0, 0, false); }); town.ramps = []; $('tr').hidden = true; $('card').hidden = true; setPlayers(1); all.forEach(p => { p.el.hud.hidden = true; }); traffic.length = 0; squirrels.length = 0; kart.reset(...HOME); kart.meter = 50; S.t0 = T; }
@@ -210,6 +213,11 @@ class Mode {
   addTreats(list) { const g = makeBone(false, .5, 7), mesh = g.children[0]; this.tm = new THREE.InstancedMesh(mesh.geometry, mesh.material, list.length); this.tm.frustumCulled = false; group.add(this.tm); this.treats = list.map(p => ({ ...p, t: 0 })); }
   addRamp(x, z, a, w = 4, len = 7, h = 1.9) { const y = town.surface(x, z).h - .1, r = { x, z, a, w, len, h, y }; town.ramps.push(r); const g = new THREE.BufferGeometry(), W = w / 2, p = [[-W, 0, 0], [W, 0, 0], [W, h, len], [-W, h, len], [-W, -1, len], [W, -1, len], [-W, -1, 0], [W, -1, 0]], f = [[0, 2, 1], [0, 3, 2], [3, 4, 5], [3, 5, 2], [0, 6, 4], [0, 4, 3], [1, 5, 7], [1, 2, 5]]; g.setAttribute('position', new THREE.Float32BufferAttribute(f.flat().flatMap(i => p[i]), 3)); g.setAttribute('uv', new THREE.Float32BufferAttribute(f.flat().flatMap(i => [p[i][0] / w + .5, p[i][2] / len]), 2)); g.computeVertexNormals(); const m = new THREE.Mesh(g, Mode.rampMat ||= new THREE.MeshLambertMaterial({ side: THREE.DoubleSide, map: tex(canvas(128, 256, c => { c.fillStyle = '#d99a4e'; c.fillRect(0, 0, 128, 256); c.fillStyle = 'rgba(0,0,0,.18)'; for (let i = 0; i < 256; i += 22) c.fillRect(0, i, 128, 3); c.fillStyle = '#ff5fa2'; for (const y of [20, 100, 180]) { c.beginPath(); c.moveTo(64, y); c.lineTo(112, y + 46); c.lineTo(112, y + 70); c.lineTo(64, y + 26); c.lineTo(16, y + 70); c.lineTo(16, y + 46); c.fill(); } }), false) })); m.position.set(x, y, z); m.rotation.y = a; m.castShadow = m.receiveShadow = true; group.add(m); return r; }
   addPad(x, z, a) { const h = town.surface(x, z).h, m = new THREE.Mesh(new THREE.PlaneGeometry(3.4, 5).rotateX(-Math.PI / 2), Mode.padMat ||= new THREE.MeshBasicMaterial({ transparent: true, polygonOffset: true, polygonOffsetFactor: -4, polygonOffsetUnits: -6, map: tex(canvas(128, 192, c => { c.fillStyle = '#ff2f86'; c.fillRect(0, 0, 128, 192); c.fillStyle = '#ffe14d'; for (const y of [10, 70, 130]) { c.beginPath(); c.moveTo(14, y); c.lineTo(64, y + 32); c.lineTo(114, y); c.lineTo(114, y + 20); c.lineTo(64, y + 54); c.lineTo(14, y + 20); c.fill(); } }), true) })); const f = town.surface(x + Math.sin(a) * 2, z + Math.cos(a) * 2).h, b = town.surface(x - Math.sin(a) * 2, z - Math.cos(a) * 2).h; m.position.set(x, h + .1, z); m.rotation.set(-Math.atan2(f - b, 4), a, 0, 'YXZ'); group.add(m); this.pads.push({ x, z, y: h, t: 0 }); }
+  /** Player karts bump each other; a zooming or steak-powered one wins. */
+  nudge() {
+    const [a, b] = players.map(p => p.kart), dx = a.x - b.x, dz = a.z - b.z, d = Math.hypot(dx, dz); if (d >= 2 || Math.abs(a.y - b.y) > 1.6) return; const nx = d ? dx / d : 1, nz = d ? dz / d : 0, g = (2 - d) / 2, A = a.shield > 0 || a.zooming, B = b.shield > 0 || b.zooming; a.x += nx * g; a.z += nz * g; b.x -= nx * g; b.z -= nz * g;
+    if (A !== B) { if ((A ? b : a).hit(.9)) { snd.play.spin(); sparkle(b.x, b.y + 1, b.z, 14); } } else { a.vx += nx * 3; a.vz += nz * 3; b.vx -= nx * 3; b.vz -= nz * 3; if (!(this.bumpT > T)) { snd.play.bump(.4); this.bumpT = T + .3; } }
+  }
   common(dt) {
     const o = new THREE.Object3D();
     if (this.tm) { let shown = 0; const reach = Math.min(420, scene.fog.far); this.treats.forEach((t, i) => { if (t.t > 0) t.t -= dt; if (t.t > 0 || !players.some(p => Math.abs(t.x - p.x) + Math.abs(t.z - p.z) < reach)) return; { const p = players.find(p => Math.hypot(t.x - p.x, t.z - p.z) < 1.9 && Math.abs(t.y - p.y) < 2.2); if (p) { use(p); t.t = 12; this.combo++; this.comboT = 1.6; kart.meter = Math.min(100, kart.meter + 5); snd.play.treat(this.combo); sparkle(t.x, t.y + .8, t.z, 6); } } o.position.set(t.x, t.y + .75 + Math.sin(T * 3 + i) * .1, t.z); o.rotation.set(.35, T * 2.4 + i * .3, .5); o.updateMatrix(); this.tm.setMatrixAt(shown++, o.matrix); }); this.tm.count = shown; this.tm.instanceMatrix.needsUpdate = true; }
@@ -273,11 +281,6 @@ class Race extends Mode {
     const p = P[this.idx], q = P[(this.idx + 1) % n], h = Math.atan2(q.x - p.x, q.z - p.z); this.frac = clamp(((kart.x - p.x) * Math.sin(h) + (kart.z - p.z) * Math.cos(h)) / 4, -.5, .99); const off = Math.hypot(kart.x - p.x, kart.z - p.z);
     this.lost = !this.over && (off > 26 || (Math.abs(wrapA(kart.a - h)) > 2.2 && kart.speed > 4)) ? this.lost + dt : 0; $('wrong').classList.toggle('on', this.lost > 1.2); if (this.lost > 7 && off > 50) respawn();
   }
-  /** Player karts bump each other; a zooming or steak-powered one wins. */
-  nudge() {
-    const [a, b] = players.map(p => p.kart), dx = a.x - b.x, dz = a.z - b.z, d = Math.hypot(dx, dz); if (d >= 2 || Math.abs(a.y - b.y) > 1.6) return; const nx = d ? dx / d : 1, nz = d ? dz / d : 0, g = (2 - d) / 2, A = a.shield > 0 || a.zooming, B = b.shield > 0 || b.zooming; a.x += nx * g; a.z += nz * g; b.x -= nx * g; b.z -= nz * g;
-    if (A !== B) { if ((A ? b : a).hit(.9)) { snd.play.spin(); sparkle(b.x, b.y + 1, b.z, 14); } } else { a.vx += nx * 3; a.vz += nz * 3; b.vx -= nx * 3; b.vz -= nz * 3; if (!(this.bumpT > T)) { snd.play.bump(.4); this.bumpT = T + .3; } }
-  }
   fly(dt) {
     const n = this.n;
     for (const b of this.balls) {
@@ -324,14 +327,16 @@ class Open extends Mode {
     const tr = []; for (let t = 0; t < 3000 && tr.length < 420; t++) { const w = town.ways[r() * town.ways.length | 0]; if (w.h || w.c === 'track') continue; const i = r() * (w.n.length - 1) | 0, a = town.nodes[w.n[i]], b = town.nodes[w.n[i + 1]], l = Math.hypot(b[0] - a[0], b[1] - a[1]); if (l < 24) continue; for (let k = 0; k < 4; k++) { const x = lerp(a[0], b[0], .2 + k * 4 / l), z = lerp(a[1], b[1], .2 + k * 4 / l); tr.push({ x, z, y: town.surface(x, z).h }); } } this.addTreats(tr);
     this.beacon = new THREE.Group(); const cy = new THREE.Mesh(new THREE.CylinderGeometry(6, 6, 26, 32, 1, true).translate(0, 13, 0), new THREE.ShaderMaterial({ transparent: true, side: THREE.DoubleSide, depthWrite: false, uniforms: { t: uniforms.time }, vertexShader: 'varying vec2 u; void main(){ u=uv; gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.); }', fragmentShader: 'varying vec2 u; uniform float t; void main(){ float b=.5+.5*sin(u.y*26.-t*6.); gl_FragColor=vec4(mix(vec3(1.,.37,.63),vec3(1.,.82,.3),u.y),(1.-u.y)*(1.-u.y)*(.35+.35*b)); }' })); this.beacon.add(cy); const bn = makeBone(true, 2.6); bn.position.y = 9; this.beacon.add(bn); this.bn = bn; this.beacon.visible = false; group.add(this.beacon);
   }
-  aim(L) { this.target = L; this.route = null; this.beacon.visible = true; this.beacon.position.set(L.sx, L.sy, L.sz); this.reroute(); }
+  /** The light beam marks the current player's own target, so it moves between views. */
+  showBeacon() { const L = this.target, b = this.beacon; b.visible = !!L; if (!L) return; b.position.set(L.sx, L.sy, L.sz); this.bn.rotation.y = T * 2; b.updateMatrixWorld(true); }
+  aim(L) { this.target = L; this.route = null; this.reroute(); }
   startNode() { // stay on the street we are driving along when picking where the route begins
     const w = kart.road && town.ways[kart.way]; if (w && town.main[w.n[0]]) return w.n.reduce((b, n) => { const d = i => Math.hypot(town.nodes[i][0] - kart.x, town.nodes[i][1] - kart.z); return d(n) < d(b) ? n : b; });
     return town.nearestNode(kart.x, kart.z, kart.y);
   }
   reroute() { const L = this.target, a = this.startNode(), b = town.nearestNode(L.sx, L.sz), r = town.route(a, b); this.rt = 0; this.ri = 0; this.route = r && r.length > 1 ? town.path(r, { smooth: 2 }) : null; }
   guide(dt) {
-    if (!this.target) { trail.hide(); return; } this.bn.rotation.y = T * 2; this.rt = (this.rt || 0) + dt;
+    if (!this.target) { trail.hide(); return; } this.rt = (this.rt || 0) + dt;
     const P = this.route; if (!P) { trail.hide(); if (this.rt > 2) this.reroute(); return; } let bd = 1e9, bi = this.ri; for (let i = Math.max(0, this.ri - 6); i < Math.min(P.length, this.ri + 40); i++) { const d = Math.hypot(P[i].x - kart.x, P[i].z - kart.z); if (d < bd) { bd = d; bi = i; } } this.ri = bi; if (bd > 24 && this.rt > 1.2) this.reroute(); if (this.route) trail.show(this.route, this.ri, false, T, town);
   }
   dist() { return this.target ? Math.hypot(this.target.sx - kart.x, this.target.sz - kart.z) : 0; }
@@ -341,6 +346,8 @@ class Open extends Mode {
   }
   mapPath() { return this.route; }
 }
+// Each player's own target and route, kept with the player as in a race.
+for (const k of ['target', 'route', 'rt', 'ri', 'near', 'combo', 'comboT']) Object.defineProperty(Open.prototype, k, { get() { return cur.r[k]; }, set(v) { cur.r[k] = v; } });
 class Pasty extends Open {
   constructor() { super('pasty'); kart.reset(...HOME); this.money = 0; this.n = 0; this.left = 40; this.next(); toast('Hot pasties! Follow the paw prints.', 3); }
   next() {
@@ -356,23 +363,28 @@ class Pasty extends Open {
 }
 class Sniff extends Open {
   constructor() {
-    super('sniff'); this.stamps = new Set(store.get('stamps', [])); this.got = new Set(store.get('bones', [])); this.boops = store.get('boops', 0); kart.reset(...HOME); this.gold = []; const r = rand(4949);
+    super('sniff'); this.stamps = new Set(store.get('stamps', [])); this.got = new Set(store.get('bones', [])); this.boops = store.get('boops', 0); each(p => { const s = players.length > 1 ? (p.i ? -1.7 : 1.7) : 0; kart.reset(HOME[0] + Math.cos(HOME[2]) * s, HOME[1] - Math.sin(HOME[2]) * s, HOME[2]); }); this.gold = []; const r = rand(4949);
     for (let t = 0; t < 9000 && this.gold.length < 50; t++) { const w = town.ways[r() * town.ways.length | 0]; if (w.h) continue; const n = town.nodes[w.n[r() * w.n.length | 0]]; if (!town.main[w.n[0]] || this.gold.some(g => Math.hypot(g.x - n[0], g.z - n[1]) < 210)) continue; this.gold.push({ id: this.gold.length, x: n[0], z: n[1], y: town.surface(n[0], n[1]).h }); }
-    town.ramps.slice(0, 12).forEach((q, i) => { const g = this.gold[i * 4 + 1]; if (g) { g.x = q.x + Math.sin(q.a) * 15; g.z = q.z + Math.cos(q.a) * 15; g.y = q.y + 2.4; } }); this.gold = this.gold.filter(g => !this.got.has(g.id)); for (const g of this.gold) { g.m = makeBone(true, 1.5); g.m.position.set(g.x, g.y + 1.4, g.z); group.add(g.m); } this.pickTarget(); toast('Sniff out every landmark!', 3);
+    town.ramps.slice(0, 12).forEach((q, i) => { const g = this.gold[i * 4 + 1]; if (g) { g.x = q.x + Math.sin(q.a) * 15; g.z = q.z + Math.cos(q.a) * 15; g.y = q.y + 2.4; } }); this.gold = this.gold.filter(g => !this.got.has(g.id)); for (const g of this.gold) { g.m = makeBone(true, 1.5); g.m.position.set(g.x, g.y + 1.4, g.z); group.add(g.m); } each(() => { this.pickTarget(); toast(isTouch() ? 'Hold GO and sniff out every landmark!' : 'Sniff out every landmark!', 3); });
   }
-  pickTarget() { const c = LANDMARKS.filter(l => !this.stamps.has(l.id)).sort((a, b) => Math.hypot(a.sx - kart.x, a.sz - kart.z) - Math.hypot(b.sx - kart.x, b.sz - kart.z)); if (c[0]) this.aim(c[0]); else { this.target = null; this.beacon.visible = false; } }
+  pickTarget() { const c = LANDMARKS.filter(l => !this.stamps.has(l.id)).sort((a, b) => Math.hypot(a.sx - kart.x, a.sz - kart.z) - Math.hypot(b.sx - kart.x, b.sz - kart.z)); if (c[0]) this.aim(c[0]); else this.target = null; }
   update(dt) {
-    this.time += dt; this.common(dt); this.guide(dt);
-    for (const l of LANDMARKS) if (Math.hypot(l.sx - kart.x, l.sz - kart.z) < 10) { if (this.near !== l) { this.near = l; card(l); if (!this.stamps.has(l.id)) { this.stamps.add(l.id); store.set('stamps', [...this.stamps]); snd.play.gold(); sparkle(kart.x, kart.y + 2, kart.z, 30); big(this.stamps.size === LANDMARKS.length ? 'PASSPORT FULL!' : 'STAMPED!'); if (this.stamps.size === LANDMARKS.length) for (let i = 0; i < 90; i++) confetti(); this.pickTarget(); } } } else if (this.near === l && Math.hypot(l.sx - kart.x, l.sz - kart.z) > 40) this.near = null;
-    for (const g of this.gold) { const d = Math.hypot(g.x - kart.x, g.z - kart.z); g.m.visible = d < 380; g.m.rotation.y = T * 1.8; if (d < 2.6 && Math.abs(g.y - kart.y) < 3) { g.dead = true; group.remove(g.m); this.got.add(g.id); store.set('bones', [...this.got]); snd.play.gold(); sparkle(g.x, g.y + 1.5, g.z, 24); toast(`Golden bone ${this.got.size}/50`); kart.meter = 100; } } this.gold = this.gold.filter(g => !g.dead);
+    this.time += dt; this.common(dt); if (players.length > 1) this.nudge(); each(() => this.explore(dt)); this.gold = this.gold.filter(g => !g.dead);
+    for (const g of this.gold) { g.m.visible = players.some(p => Math.hypot(g.x - p.x, g.z - p.z) < 380); g.m.rotation.y = T * 1.8; }
+  }
+  /** One player's landmarks, bones and gauges. Finds go into the shared passport. */
+  explore(dt) {
+    this.guide(dt);
+    for (const l of LANDMARKS) if (Math.hypot(l.sx - kart.x, l.sz - kart.z) < 10) { if (this.near !== l) { this.near = l; card(l); if (!this.stamps.has(l.id)) { this.stamps.add(l.id); store.set('stamps', [...this.stamps]); snd.play.gold(); sparkle(kart.x, kart.y + 2, kart.z, 30); big(this.stamps.size === LANDMARKS.length ? 'PASSPORT FULL!' : 'STAMPED!'); if (this.stamps.size === LANDMARKS.length) for (let i = 0; i < 90; i++) confetti(); const me = cur; each(p => { if (this.target === l) this.pickTarget(); if (p !== me) toast(`${me.name} found ${l.name}!`); }); use(me); } } } else if (this.near === l && Math.hypot(l.sx - kart.x, l.sz - kart.z) > 40) this.near = null;
+    for (const g of this.gold) { if (!g.dead && Math.hypot(g.x - kart.x, g.z - kart.z) < 2.6 && Math.abs(g.y - kart.y) < 3) { g.dead = true; group.remove(g.m); this.got.add(g.id); store.set('bones', [...this.got]); snd.play.gold(); sparkle(g.x, g.y + 1.5, g.z, 24); toast(`Golden bone ${this.got.size}/50`); kart.meter = 100; } }
     setText('place', ''); setText('lap', `🐾 ${this.stamps.size}/${LANDMARKS.length} landmarks`); setText('timer', `🦴 ${this.got.size}/50  🐿️ ${this.boops}`); $('goal').innerHTML = this.target ? `Nearest: <b>${this.target.icon} ${this.target.name}</b> · ${Math.round(this.dist() * 1.094)} yd` : 'You’ve sniffed <b>everything</b>!';
   }
-  mapDots(dot) { for (const l of LANDMARKS) dot(l.sx, l.sz, this.stamps.has(l.id) ? '#7bc950' : '#ff5fa2', 6); for (const g of this.gold) dot(g.x, g.z, '#ffc21a', 3); }
+  mapDots(dot) { for (const l of LANDMARKS) dot(l.sx, l.sz, this.stamps.has(l.id) ? '#7bc950' : '#ff5fa2', 6); for (const g of this.gold) dot(g.x, g.z, '#ffc21a', 3); for (const p of players) if (p !== cur) dot(p.x, p.z, CAST[p.id].dot || CAST[p.id].kart[0], 9); }
 }
 Pasty.prototype.mapDots = function (dot) { dot(this.target.sx, this.target.sz, '#ff5fa2', 8); };
 
 function begin(id) {
-  endMode(); setPlayers(id === 'duo' ? 2 : 1); players.forEach(p => p.setChar(who[p.i])); use(players[0]); snd.start(); closeMenu(); $('tr').hidden = false; each(() => { $('hud').hidden = false; for (const k of ['place', 'lap', 'timer', 'goal', 'item', 'big', 'toast']) $(k).textContent = ''; $('timer').classList.remove('hurry'); $('wrong').classList.remove('on'); kart.meter = 50; });
+  endMode(); setPlayers(id === 'duo' || (id === 'sniff' && pick.two) ? 2 : 1); setAuto(id !== 'sniff'); document.body.classList.toggle('manual', id === 'sniff'); players.forEach(p => p.setChar(who[p.i])); use(players[0]); snd.start(); closeMenu(); $('tr').hidden = false; each(() => { $('hud').hidden = false; for (const k of ['place', 'lap', 'timer', 'goal', 'item', 'big', 'toast']) $(k).textContent = ''; $('timer').classList.remove('hurry'); $('wrong').classList.remove('on'); kart.meter = 50; });
   mode = id === 'race' || id === 'duo' ? new Race(pick.course) : id === 'pasty' ? new Pasty() : new Sniff(); each(() => { S.camA = kart.a; S.camY = kart.y; S.snap = true; S.stuck = 0; skids.lift(); }); if (!mode.rivals) { spawnTraffic(); spawnSquirrels(); } last = performance.now();
 }
 function respawn(i) { if (!mode || menuOpen) return; const was = cur; if (players[i]) use(players[i]); if (!mode.over) { mode.respawn(); mode.lost = 0; S.camA = kart.a; S.snap = true; skids.lift(); } use(was); }
@@ -381,11 +393,13 @@ function respawn(i) { if (!mode || menuOpen) return; const was = cur; if (player
 const CARC = ['#c0392b', '#2e6fb0', '#e8e4da', '#4f6b4a', '#d6a53a', '#2f343b', '#8c8f94', '#6fa8a0'];
 function spawnTraffic() { for (let i = 0; i < 20; i++) { const m = makeCar(CARC[i % 8], i % 5 === 1 ? 1 : i % 5 === 3 ? 2 : 0); group.add(m); traffic.push({ m, live: false, hop: 0, x: 0, z: 0, y: 0 }); } }
 function placeCar(c) {
-  for (let k = 0; k < 30; k++) { const w = town.ways[Math.random() * town.ways.length | 0]; if (!/residential|secondary$|tertiary$|motorway$/.test(w.c)) continue; const i = Math.random() * (w.n.length - 1) | 0, n = town.nodes[w.n[i]], d = Math.hypot(n[0] - kart.x, n[1] - kart.z); if (d < 110 || d > 430) continue; Object.assign(c, { live: true, from: w.n[i], to: w.n[i + 1], way: town.ways.indexOf(w), t: 0, v: 7 + Math.random() * 5, stop: 0, x: n[0], z: n[1], a: null, y: w.h ? w.h[i] : town.terrain(n[0], n[1]) }); return; }
+  const by = players[Math.random() * players.length | 0];
+  for (let k = 0; k < 30; k++) { const w = town.ways[Math.random() * town.ways.length | 0]; if (!/residential|secondary$|tertiary$|motorway$/.test(w.c)) continue; const i = Math.random() * (w.n.length - 1) | 0, n = town.nodes[w.n[i]], d = Math.hypot(n[0] - by.x, n[1] - by.z); if (d > 430 || players.some(p => Math.hypot(n[0] - p.x, n[1] - p.z) < 110)) continue; Object.assign(c, { live: true, from: w.n[i], to: w.n[i + 1], way: town.ways.indexOf(w), t: 0, v: 7 + Math.random() * 5, stop: 0, x: n[0], z: n[1], a: null, y: w.h ? w.h[i] : town.terrain(n[0], n[1]) }); return; }
 }
+const closest = (x, z) => players.length < 2 || Math.hypot(players[0].x - x, players[0].z - z) <= Math.hypot(players[1].x - x, players[1].z - z) ? players[0] : players[1];
 function updateTraffic(dt) {
   for (const c of traffic) {
-    if (!c.live || Math.hypot(c.x - kart.x, c.z - kart.z) > 480) { c.live = false; placeCar(c); c.m.visible = c.live; if (!c.live) continue; }
+    use(closest(c.x, c.z)); if (!c.live || Math.hypot(c.x - kart.x, c.z - kart.z) > 480) { c.live = false; placeCar(c); c.m.visible = c.live; if (!c.live) continue; }
     const A = town.nodes[c.from], B = town.nodes[c.to], l = Math.hypot(B[0] - A[0], B[1] - A[1]) || 1, w = town.ways[c.way], ux = (B[0] - A[0]) / l, uz = (B[1] - A[1]) / l; c.stop -= dt;
     const dx = kart.x - c.x, dz = kart.z - c.z, ahead = dx * ux + dz * uz, d = Math.hypot(dx, dz), yield_ = ahead > 0 && ahead < 14 && Math.abs(dx * uz - dz * ux) < 2.4; if (c.stop <= 0 && !yield_) c.t += c.v * (w.c === 'motorway' ? 1.8 : 1) * dt / l;
     if (c.t >= 1) { const o = town.adj[c.to].filter(e => e.to !== c.from && /residential|secondary|tertiary|motorway|trunk|unclass/.test(town.ways[e.way].c)); if (!o.length) { c.live = false; continue; } const e = o[Math.random() * o.length | 0]; c.from = c.to; c.to = e.to; c.way = e.way; c.t = 0; }
@@ -397,6 +411,7 @@ function updateTraffic(dt) {
 function spawnSquirrels() { for (let i = 0; i < 16; i++) { const m = makeSquirrel(); group.add(m); squirrels.push({ m, live: false, x: 0, z: 0, a: 0, hop: 0, fear: 0 }); } }
 function updateSquirrels(dt) {
   for (const s of squirrels) {
+    use(s.live ? closest(s.x, s.z) : players[Math.random() * players.length | 0]);
     const d = Math.hypot(s.x - kart.x, s.z - kart.z); if (!s.live || d > 150) { const a = kart.a + (Math.random() - .5) * 2.6, r = 45 + Math.random() * 80; s.x = kart.x + Math.sin(a) * r; s.z = kart.z + Math.cos(a) * r; s.live = !town.inBuilding(s.x, s.z, 1); s.m.visible = s.live; s.fear = 0; continue; }
     if (d < 13 && s.fear <= 0) { s.fear = 1.6; s.a = Math.atan2(s.x - kart.x, s.z - kart.z) + (Math.random() - .5) * 1.8; } s.fear -= dt; const v = s.fear > 0 ? 13 : 0; if (v) { s.x += Math.sin(s.a) * v * dt; s.z += Math.cos(s.a) * v * dt; const p = { x: s.x, z: s.z }; if (town.collide(p, .3, town.terrain(s.x, s.z))) { s.a += 2; s.x = p.x; s.z = p.z; } } else if (Math.random() < dt * .4) s.a += (Math.random() - .5) * 2;
     s.m.position.set(s.x, town.surface(s.x, s.z, kart.y + 2).h + (v ? Math.abs(Math.sin(T * 16 + s.x)) * .35 : 0), s.z); s.m.rotation.y = s.a; s.m.scale.setScalar(1.35);
@@ -426,7 +441,7 @@ function woof() {
 function update(dt, forced) {
   T += dt; uniforms.time.value = T; if (forced) players.forEach((p, i) => forced[i] && Object.assign(p.input, forced[i]));
   if (mode?.podium) { const P = mode.podium; if ((P.next -= dt) < 0) { P.next = .55 + Math.random() * .5; const s = (Math.random() - .5) * 16; firework(P.x + Math.cos(P.a) * s - Math.sin(P.a) * 4, P.y + 5 + Math.random() * 4, P.z - Math.sin(P.a) * s - Math.cos(P.a) * 4); } puffs.update(dt); balloons.update(T); return; }
-  each(() => drive(dt)); if (mode) { mode.update(dt); use(players[0]); if (traffic.length) updateTraffic(dt); if (squirrels.length) updateSquirrels(dt); each(() => smoke()); }
+  each(() => drive(dt)); if (mode) { mode.update(dt); use(players[0]); if (traffic.length) updateTraffic(dt); if (squirrels.length) updateSquirrels(dt); use(players[0]); each(() => smoke()); }
   if (cardT > 0 && (cardT -= dt) <= 0) $('card').hidden = true;
   for (let i = rings.length; i--;) { const r = rings[i]; r.t += dt * 2.2; r.m.scale.setScalar(1 + r.R * r.t); r.m.material.opacity = 1 - r.t; if (r.t >= 1) { scene.remove(r.m); r.m.geometry.dispose(); rings.splice(i, 1); } }
   puffs.update(dt); marks.update(T); balloons.update(T);
@@ -490,7 +505,7 @@ function view(dt) {
   if (!mode) $('speedlines').style.opacity = 0;
   if (cam.aspect < 1) { const f = cam.fov; cam.fov = Math.min(84, f + (1 - cam.aspect) * 26); cam.updateProjectionMatrix(); cam.fov = f; } else cam.updateProjectionMatrix();
   const v = cur.view, H = v.h * ratio / (2 * Math.tan(cam.fov * Math.PI / 360)); puffs.m.uniforms.h.value = snow.u.h.value = H; sky.mesh.position.copy(cam.position); const d = sky.u.sun.value, g = 150 / 1024 * 8, sx = Math.round((kart.x + Math.sin(S.camA) * 30) / g) * g, sz = Math.round((kart.z + Math.cos(S.camA) * 30) / g) * g; sun.target.position.set(sx, kart.y, sz); sun.position.set(sx + d.x * 200, kart.y + d.y * 200, sz + d.z * 200); snow.u.c.value.copy(cam.position); snow.u.t.value = T; for (const o of [sky.mesh, sun, sun.target]) o.updateMatrixWorld();
-  world.lod(cam.position.x, cam.position.z, scene.fog.far, Q.near); for (const p of players) p.trail.m.visible = p === cur && !!p.trail.on;
+  mode?.showBeacon?.(); world.lod(cam.position.x, cam.position.z, scene.fog.far, Q.near); for (const p of players) p.trail.m.visible = p === cur && !!p.trail.on;
   cam.updateMatrixWorld(); const e = cam.matrixWorld.elements, fl = Math.hypot(e[8], e[10]) || 1; const fx = -e[8] / fl, fz = -e[10] / fl, fur = (m, x, z, max) => { const dx = x - cam.position.x, dz = z - cam.position.z, far = Math.hypot(dx, dz); m.root.visible = !mode || (far < scene.fog.far && dx * fx + dz * fz > -3); coat(m, Math.min(max, Q.fur, far > 70 ? 2 : far > 30 ? 5 : m.layers)); if (m.far !== (m.far = far > 34)) for (const q of m.extras) q.visible = !m.far; }; if (mode?.rivals) for (const r of mode.rivals) fur(r.m, r.x, r.z, 10); for (const p of players) fur(p.m, p.x, p.z, p === cur ? 99 : 10);
   const y = innerHeight - v.y - v.h; renderer.setViewport(v.x, y, v.w, v.h); renderer.setScissor(v.x, y, v.w, v.h); renderer.render(scene, cam);
 }
