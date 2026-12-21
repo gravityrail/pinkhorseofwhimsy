@@ -19,11 +19,11 @@ export class PawTrail {
   }
   /** Lay prints along path P starting just past index i. */
   show(P, i, closed, t, town, color = '#ff5fa2') {
-    this.m.visible = true; const N = P.length, o = this.o; let k = 0;
+    this.on = true; const N = P.length, o = this.o; let k = 0;
     for (let j = 2; k < this.n && j < 60; j += 2) { let q = i + j; if (closed) q %= N; else if (q >= N - 1) break; const p = P[q], b = P[closed ? (q + 1) % N : q + 1], a = Math.atan2(b.x - p.x, b.z - p.z), s = (k % 2 ? .65 : -.65), x = p.x + Math.cos(a) * s, z = p.z - Math.sin(a) * s, pulse = 1 + .25 * Math.max(0, Math.sin(t * 7 - k * .55)); const h = town.surface(x, z, p.y + 1.6, {}).h, l = Math.hypot(b.x - p.x, b.z - p.z) || 1; o.position.set(x, h + .13, z); o.rotation.set(-Math.atan2(b.y - p.y, l), a, 0, 'YXZ'); o.scale.setScalar(pulse); o.updateMatrix(); this.m.setMatrixAt(k, o.matrix); this.m.setColorAt(k, this.c.set(color)); k++; }
     this.m.count = k; this.m.instanceMatrix.needsUpdate = true; if (this.m.instanceColor) this.m.instanceColor.needsUpdate = true;
   }
-  hide() { this.m.visible = false; }
+  hide() { this.on = this.m.visible = false; }
 }
 export class Skids {
   constructor(scene, n = 500) { this.n = n; this.i = 0; this.p = new Float32Array(n * 18); const g = this.g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.BufferAttribute(this.p, 3)); const m = new THREE.Mesh(g, new THREE.MeshBasicMaterial({ color: 0x1a1518, transparent: true, opacity: .45, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -3, polygonOffsetUnits: -4, side: THREE.DoubleSide })); m.frustumCulled = false; scene.add(m); this.last = {}; }

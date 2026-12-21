@@ -1,6 +1,6 @@
 // Shell-fur animals and their karts.
 import * as THREE from 'three';
-import { Kit, paint, sign } from './kit.js';
+import { Kit, paint, sign, canvas, tex } from './kit.js';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { uniforms } from './world.js';
 
@@ -36,7 +36,10 @@ class Fur {
   }
   mesh(layers, density) { const g = mergeGeometries(this.g), m = new THREE.InstancedMesh(g, furMat(layers, density), layers); for (let i = 0; i < layers; i++) m.setMatrixAt(i, ID); m.frustumCulled = false; m.castShadow = false; return m; }
 }
-const BALL = new THREE.SphereGeometry(1, 18, 13), BIG = new THREE.SphereGeometry(1, 26, 18), CONE = new THREE.ConeGeometry(1, 1, 16, 4);
+let BALL, BIG, CONE;
+/** Fur is drawn once per layer, so its base shapes are the most expensive triangles in the game. Call before making racers. */
+export function setDetail(low) { BALL = low ? new THREE.SphereGeometry(1, 11, 8) : new THREE.SphereGeometry(1, 18, 13); BIG = low ? new THREE.SphereGeometry(1, 16, 11) : new THREE.SphereGeometry(1, 26, 18); CONE = low ? new THREE.ConeGeometry(1, 1, 9, 2) : new THREE.ConeGeometry(1, 1, 16, 4); }
+setDetail(false);
 let plainMat, glowMat, shiny;
 const mats = () => { plainMat ||= new THREE.MeshLambertMaterial({ vertexColors: true }); glowMat ||= new THREE.MeshBasicMaterial({ vertexColors: true }); shiny ||= new THREE.MeshPhongMaterial({ vertexColors: true, shininess: 90, specular: 0x777777 }); };
 
@@ -49,9 +52,9 @@ export const CAST = {
   griff: { name: 'Griff', fur: '#8d8f98', belly: '#e9e6df', ear: 'flop', len: .15, muzzle: 1.1, scarf: '#e4572e', kart: ['#20262e', '#61e8a0', '#ff5f8f'], eye: '#1d120c', speed: .99 },
 };
 
-export function makeRacer(id, hero = false) {
+export function makeRacer(id, hero = false, layers = 24) {
   mats(); const c = CAST[id], root = new THREE.Group(), body = new THREE.Group(); root.add(body);
-  const L = hero ? 24 : 10, D = hero ? 58 : 46, [k0, k1, k2] = c.kart, k = new Kit();
+  const L = hero ? layers : 10, D = hero ? 58 : 46, [k0, k1, k2] = c.kart, k = new Kit();
   // --- kart -----------------------------------------------------------------
   k.box(0, .2, 0, .95, .14, 2.15, '#33353b'); // floor
   k.add(new THREE.SphereGeometry(1, 20, 12), k0, 0, .42, .98, 0, 0, 0, .46, .24, .62); // nose
@@ -107,7 +110,9 @@ export function makeRacer(id, hero = false) {
   const tail = new THREE.Group(); tail.position.set(0, .2, -.22); { const t = new Fur(); if (c.bush) t.add(BALL, c.fur, .15, 0, .5, -.2, .15, .48, .16, .1).add(BALL, c.fur, .15, 0, .98, -.05, .14, .14, .16); else if (c.ear === 'cat') { for (let i = 0; i < 7; i++) t.add(BALL, i % 2 ? c.stripes : c.fur, .045, 0, i * .12, -.12 - Math.sin(i * .5) * .12, .055, .09, .055); } else t.add(BALL, id === 'pinky' ? c.mane : c.fur, c.len * 1.25, 0, .2, -.1, .07, .24, .075, -.45); tail.add(fm(t.mesh(L, D))); } an.add(tail);
   // cheap proxy caster (fur shells skip the shadow pass)
   const sh = new THREE.Mesh(mergeGeometries([new THREE.SphereGeometry(.4, 10, 8).translate(0, 1.34, -.2), new THREE.CapsuleGeometry(.28, .4, 4, 8).translate(0, .75, -.28)]), new THREE.MeshBasicMaterial({ colorWrite: false, depthWrite: false })); sh.castShadow = true; body.add(sh);
-  return { root, body, wheels, steer, head, tail, tongue, scarf, an, furs, layers: L, id, name: c.name, phase: Math.random() * 9 };
+  // Stand-in shadow for graphics settings without real ones.
+  const blob = new THREE.Mesh(makeRacer.bg ||= new THREE.PlaneGeometry(3.1, 4.3).rotateX(-Math.PI / 2), makeRacer.bm ||= new THREE.MeshBasicMaterial({ color: 0, transparent: true, opacity: .5, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -3, polygonOffsetUnits: -5, alphaMap: tex(canvas(64, 64, g => { const r = g.createRadialGradient(32, 32, 6, 32, 32, 32); r.addColorStop(0, '#fff'); r.addColorStop(1, '#000'); g.fillStyle = r; g.fillRect(0, 0, 64, 64); }), false) })); blob.position.y = .07; root.add(blob);
+  return { blob, root, body, wheels, steer, head, tail, tongue, scarf, an, furs, layers: L, id, name: c.name, phase: Math.random() * 9 };
 }
 /** Animate from kart state: {speed, steer, lean, air, boost, bark, spin}. */
 export function animateRacer(r, s, t, dt) {
@@ -127,7 +132,7 @@ export function makeSquirrel() {
   mats(); const k = new Kit(), c = '#9a5a2c'; k.add(BALL, c, 0, .26, 0, .5, 0, 0, .13, .22, .15); k.ball(0, .5, .13, .12, c); k.ball(0, .28, .1, .1, '#f6dfbf'); k.ball(.05, .53, .23, .02, '#111').ball(-.05, .53, .23, .02, '#111').ball(0, .49, .25, .015, '#111');
   k.add(CONE, c, .06, .62, .1, 0, 0, 0, .03, .1, .03).add(CONE, c, -.06, .62, .1, 0, 0, 0, .03, .1, .03); k.add(BALL, '#b9743d', 0, .45, -.24, -.2, 0, 0, .1, .32, .12).add(BALL, '#b9743d', 0, .74, -.24, .5, 0, 0, .1, .12, .16); k.ball(0, .33, .24, .055, '#7d5526'); return k.mesh(plainMat);
 }
-export function makeBone(gold = true, s = 1) { mats(); const k = new Kit(), c = gold ? '#ffc21a' : '#fff3d6'; k.beam([-.42 * s, 0, 0], [.42 * s, 0, 0], .13 * s, c, false, 10); for (const a of [-1, 1]) for (const b of [-1, 1]) k.ball(a * .47 * s, b * .12 * s, 0, .17 * s, c); return k.mesh(shiny); }
+export function makeBone(gold = true, s = 1, seg = 14) { mats(); const k = new Kit(), c = gold ? '#ffc21a' : '#fff3d6'; k.beam([-.42 * s, 0, 0], [.42 * s, 0, 0], .13 * s, c, false, Math.min(10, seg)); for (const a of [-1, 1]) for (const b of [-1, 1]) k.add(new THREE.SphereGeometry(.17 * s, seg, Math.round(seg * .7)), c, a * .47 * s, b * .12 * s, 0); return k.mesh(shiny); }
 export function makeCar(color, kind = 0) {
   mats(); const k = new Kit(), truck = kind === 1, van = kind === 2;
   k.box(0, .38, 0, 1.85, .62, 4.4, color); k.box(0, .32, 2.2, 1.8, .28, .2, '#c9ccd1').box(0, .32, -2.2, 1.8, .28, .2, '#c9ccd1');

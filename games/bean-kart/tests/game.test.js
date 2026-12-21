@@ -3,6 +3,7 @@ import assert from 'node:assert/strict';
 import { loadTown } from './load.js';
 import { COURSES } from '../src/courses.js';
 import { Kart, Rival, speedProfile, TOP, BOOST } from '../src/kart.js';
+import { guessTier, forPlayers, Tuner } from '../src/quality.js';
 
 const town = loadTown(), DT = 1 / 60, off = { steer: 0, gas: 0, brake: 0 };
 const paths = Object.fromEntries(COURSES.map(c => [c.id, town.loop(c.pts)]));
@@ -69,4 +70,15 @@ test('router reaches the named landmarks from downtown', () => {
 test('bridge parapets keep karts on the overpass', () => {
   const w = town.ways.find(q => q.b && q.c === 'motorway' && Math.max(...q.h) > 25), i = 1, [ax, az] = town.nodes[w.n[i]], [bx, bz] = town.nodes[w.n[i + 1]], a = Math.atan2(bx - ax, bz - az);
   for (const turn of [-1, 1]) { const k = new Kart(town); k.reset(ax, az, a + turn * .5); const y = k.y; for (let n = 0; n < 50; n++) k.step(DT, { ...off, gas: 1 }); assert.ok(k.y > y - 3, `fell off: ${y} -> ${k.y}`); }
+});
+
+test('graphics start low on Tesla computers and lower still for two players', () => {
+  const ua = 'Mozilla/5.0 (X11; GNU/Linux) AppleWebKit/537.36 Chromium/109.0 Chrome/109.0 Safari/537.36 Tesla/2024.8.9';
+  const amd = guessTier(ua, 'ANGLE (AMD, AMD Radeon Graphics)'), intel = guessTier(ua, 'Mesa Intel(R) HD Graphics 500');
+  assert.equal(amd, 2); assert.equal(intel, 1); assert.equal(forPlayers(amd, 2), 1); assert.equal(forPlayers(intel, 2), 0); assert.equal(guessTier('Macintosh', 'Apple M5'), 3);
+});
+
+test('the tuner steps down when slow, keeps what helps, and undoes a step that does not', () => {
+  const a = new Tuner(3); a.feed(10); assert.equal(a.feed(25), 2); a.feed(5); assert.equal(a.feed(35), 1); a.feed(5); assert.equal(a.feed(55), null); assert.equal(a.tier, 1);
+  const capped = new Tuner(3); capped.feed(30); assert.equal(capped.feed(30), 2); capped.feed(30); assert.equal(capped.feed(30), 3); assert.equal(capped.feed(30), null);
 });

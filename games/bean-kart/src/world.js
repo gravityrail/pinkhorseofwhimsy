@@ -86,7 +86,7 @@ class Soup {
 }
 
 export async function buildWorld(scene, town, groundURL, farHeights, onStep) {
-  const W = { group: new THREE.Group(), night: [], chunks: [] }; scene.add(W.group);
+  const W = { group: new THREE.Group(), night: [], chunks: [], blocks: [] }; scene.add(W.group);
   const plain = W.plain = snowy(new THREE.MeshLambertMaterial({ vertexColors: true }));
   const glow = W.glow = new THREE.MeshBasicMaterial({ vertexColors: true });
   const step = async t => { onStep?.(t); await new Promise(r => setTimeout(r)); };
@@ -125,7 +125,7 @@ export async function buildWorld(scene, town, groundURL, farHeights, onStep) {
       p.push(x, farHeights[j * k + i] / 50 - (inn ? 60 : 1.5), z); col.set('#5d6f42').offsetHSL(Math.sin(x * .004) * .02, 0, Math.sin(z * .006 + x * .003) * .04); c.push(col.r, col.g, col.b);
       if (i < f.n && j < f.n) { const q = j * k + i; ix.push(q, q + k, q + 1, q + 1, q + k, q + k + 1); }
     }
-    const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(p, 3)); g.setAttribute('color', new THREE.Float32BufferAttribute(c, 3)); g.setIndex(ix); g.computeVertexNormals(); W.group.add(new THREE.Mesh(g, plain));
+    const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(p, 3)); g.setAttribute('color', new THREE.Float32BufferAttribute(c, 3)); g.setIndex(ix); g.computeVertexNormals(); const hills = new THREE.Mesh(g, plain); hills.userData.far = true; W.group.add(hills);
   }
 
   const chunkKey = (x, z) => `${Math.floor((x - town.x0) / 512)},${Math.floor((z - town.z0) / 512)}`;
@@ -245,8 +245,9 @@ export async function buildWorld(scene, town, groundURL, farHeights, onStep) {
       } else { band(b, h - .15, h + .35, .3, WHITE); flat(b, h + .3, rc); }
     }
   }
-  for (const k in walls) for (const s of walls[k].m.values()) { const m = new THREE.Mesh(s.geo(), walls[k].mat); m.castShadow = m.receiveShadow = true; W.group.add(m); }
-  for (const s of trim.m.values()) { const m = new THREE.Mesh(s.geo(), plain); m.castShadow = m.receiveShadow = true; W.group.add(m); }
+  const blocks = W.blocks, block = (geo, mat) => { const m = new THREE.Mesh(geo, mat); m.castShadow = m.receiveShadow = true; geo.computeBoundingSphere(); W.group.add(m); };
+  for (const k in walls) for (const s of walls[k].m.values()) block(s.geo(), walls[k].mat);
+  for (const s of trim.m.values()) block(s.geo(), plain);
 
   // ---- trees ---------------------------------------------------------------
   await step('Planting pines, oaks and maples');
@@ -262,7 +263,7 @@ export async function buildWorld(scene, town, groundURL, farHeights, onStep) {
     m.computeBoundingSphere(); W.group.add(m); trees.push({ m, near: treeGeo[kind], far: farGeo[kind], c: m.boundingSphere.center, r: m.boundingSphere.radius });
   }
   // Distant chunks swap to a ~20-triangle stand-in and leave the shadow pass.
-  W.lod = (x, z, reach) => { for (const t of trees) { const d = Math.hypot(t.c.x - x, t.c.z - z) - t.r, g = d > 130 ? t.far : t.near; if (t.m.geometry !== g) t.m.geometry = g; t.m.castShadow = d < 90; t.m.visible = d < reach; } };
+  W.lod = (x, z, reach, near = 130) => { for (const b of blocks) if (!b.m.userData.off) b.m.visible = Math.hypot(b.c.x - x, b.c.z - z) - b.r < reach; for (const t of trees) { const d = Math.hypot(t.c.x - x, t.c.z - z) - t.r, g = d > near ? t.far : t.near; if (t.m.geometry !== g) t.m.geometry = g; t.m.castShadow = d < 90; t.m.visible = d < reach; } };
 
   // ---- water ---------------------------------------------------------------
   const wat = new Soup(), wc = col('#4c94a8');
@@ -278,6 +279,9 @@ export async function buildWorld(scene, town, groundURL, farHeights, onStep) {
   W.lampGlow = new THREE.MeshBasicMaterial({ color: 0xfff2d0 });
   const li = new THREE.InstancedMesh(lg, plain, W.lamps.length), gi = new THREE.InstancedMesh(gg, W.lampGlow, W.lamps.length); li.castShadow = true;
   W.lamps.forEach(([x, z], i) => { o.position.set(x, town.terrain(x, z), z); o.rotation.set(0, 0, 0); o.scale.setScalar(1); o.updateMatrix(); li.setMatrixAt(i, o.matrix); gi.setMatrixAt(i, o.matrix); town.addProp(x, z, .12, 4); }); W.group.add(li, gi);
+  /** Register everything directly under a group to be skipped once it is lost in the haze. */
+  W.cull = group => { group.updateMatrixWorld(true); const box = new THREE.Box3(), s = new THREE.Sphere(); for (const m of group.children) { if (m.userData.far || trees.some(t => t.m === m)) continue; box.setFromObject(m).getBoundingSphere(s); if (s.radius < 900) blocks.push({ m, c: s.center.clone(), r: s.radius }); } };
+  W.cull(W.group);
   return W;
 }
 
@@ -319,5 +323,5 @@ export function makeSky(scene) {
         gl_FragColor=vec4(c,1.); #include <tonemapping_fragment>
         #include <colorspace_fragment>
       }`.replace('gl_FragColor=vec4(c,1.); #include', 'gl_FragColor=vec4(c,1.);\n#include') }));
-  m.renderOrder = -1; m.frustumCulled = false; scene.add(m); return { mesh: m, u };
+  m.renderOrder = 5; /* after the town, so hidden sky costs nothing */ m.frustumCulled = false; scene.add(m); return { mesh: m, u };
 }

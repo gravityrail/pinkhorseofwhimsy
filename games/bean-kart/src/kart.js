@@ -18,7 +18,7 @@ export class Kart {
     this.steer += (st - this.steer) * Math.min(1, dt * 11);
     this.zooming = false;
     if (input.zoom && this.meter > 0 && !this.spin && gas >= 0) { this.zooming = true; this.meter = Math.max(0, this.meter - 27 * dt); this.boost = Math.max(this.boost, .12); }
-    const boosting = this.boost > 0, soft = !this.road && !boosting, top = boosting ? BOOST : soft ? TOP * .62 : TOP;
+    const boosting = this.boost > 0, soft = !this.road && !boosting, top = (boosting ? BOOST : soft ? TOP * .62 : TOP) * (this.help || 1); // help: catch-up in two-player races
     if (!this.air) {
       if (gas > 0 || boosting) { const g = boosting ? 1 : gas; f += (boosting ? 40 : 21) * g * Math.max(-.6, 1 - f / (top * Math.max(.3, g))) * dt; if (f > top) f -= (f - top) * 1.6 * dt; }
       else f -= Math.sign(f) * Math.min(Math.abs(f), (soft ? 11 : 5.5) * dt);

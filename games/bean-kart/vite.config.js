@@ -1,2 +1,3 @@
 import { defineConfig } from 'vite';
-export default defineConfig({ build: { chunkSizeWarningLimit: 900 } });
+// Car browsers lag behind desktop Chrome, so compile newer syntax down.
+export default defineConfig({ build: { chunkSizeWarningLimit: 900, target: 'chrome80', cssTarget: 'chrome80' } });
