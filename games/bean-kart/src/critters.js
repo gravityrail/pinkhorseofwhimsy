@@ -27,6 +27,14 @@ function furMat(layers, density) {
   furMats.set(k, m); return m;
 }
 const ID = new THREE.Matrix4();
+let sleek;
+/** One plain shell in place of layered fur. */
+function sleekMat() {
+  if (sleek) return sleek; sleek = new THREE.MeshLambertMaterial({ vertexColors: true });
+  sleek.onBeforeCompile = s => { s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nattribute float fl;').replace('#include <begin_vertex>', 'vec3 transformed = position + normal*fl*.55;'); }; return sleek;
+}
+/** Show up to n fur layers, or a smooth coat when n is 1. */
+export function coat(r, n) { for (const f of r.furs) { f.userData.fur ||= f.material; f.material = n < 2 ? sleekMat() : f.userData.fur; f.count = n; } }
 class Fur {
   constructor() { this.g = []; }
   add(geo, color, len, x, y, z, sx = 1, sy = sx, sz = sx, rx = 0, ry = 0, rz = 0, tint) {
@@ -84,8 +92,8 @@ export function makeRacer(id, hero = false, layers = 24) {
     const g = new THREE.Group(); g.position.set(x, r, z); const spin = w.mesh(plainMat, glowMat); g.add(spin); (ride?.bike ? body : root).add(g); wheels.push({ g, spin, r, front: z > 0 });
   }
   const furs = [], fm = q => { furs.push(q); return q; }, steer = new THREE.Group(); { const s = new Kit(); s.add(new THREE.TorusGeometry(.2, .035, 8, 20), '#1b1b1f', 0, 0, 0); s.box(0, -.02, 0, .36, .04, .03, k2); steer.add(s.mesh(plainMat, glowMat)); steer.visible = !ride?.bike; steer.position.set(0, seat[1] + .44, seat[2] + .7); steer.rotation.x = -.5; body.add(steer); }
-  let an, head, tail, tongue, scarf, drool;
-  if (c.person) { const p = buildPerson(c, { Fur, BALL, BIG, L, D, mat: plainMat, glowMat, shiny }); ({ an, head, tail } = p); furs.push(...p.furs); an.position.set(...seat); body.add(an); } else {
+  let an, head, tail, tongue, scarf, drool, lids;
+  if (c.person) { const p = buildPerson(c, { Fur, BALL, BIG, L, D, mat: plainMat, glowMat, shiny }); ({ an, head, tail, lids } = p); furs.push(...p.furs); an.position.set(...seat); body.add(an); } else {
   // --- animal ----------------------------------------------------------------
   an = new THREE.Group(); an.position.set(...seat); an.scale.setScalar(c.big || 1); body.add(an);
   const tint = c.stripes ? (col, x, y, z) => { const v = Math.sin(y * 26 + Math.abs(x) * 7) * .5 + .5; if (v > .68 && z < .22) col.lerp(new THREE.Color(c.stripes), .8); } : null;
@@ -116,6 +124,7 @@ export function makeRacer(id, hero = false, layers = 24) {
   if (c.underbite) for (const s of [-1, 1]) hk.add(CONE, '#ffffff', s * .045, -.105, nz - .025, 0, 0, 0, .013, .045, .013);
   if (c.mane) { for (let i = 0; i < 6; i++) { const a = .75 - i * .42; h.add(BALL, c.mane, c.ear === 'point' && hero ? .15 : .13, 0, .06 + Math.cos(a) * .3, Math.sin(a) * .29, .045, .07, .075); } }
   const hf = fm(h.mesh(L, D)); head.add(hf, hk.mesh(shiny, glowMat));
+  { const e = new Kit(); for (const s of [-1, 1]) e.add(BALL, c.fur, s * .131, .07, .315, 0, s * .2, 0, .096, .106, .106); lids = e.mesh(plainMat); lids.visible = false; head.add(lids); }
   tongue = new THREE.Group(); tongue.add(new Kit().add(BALL, '#ff6f8f', 0, -.045, .02, .35, 0, 0, .042, .07, .016).mesh(plainMat)); tongue.position.set(.02, -.11, nz - .04); head.add(tongue);
   if (c.drool) { drool = new THREE.Mesh(new THREE.SphereGeometry(1, 10, 8), new THREE.MeshPhongMaterial({ color: 0xd8f3ff, transparent: true, opacity: .75, shininess: 120 })); drool.position.set(.05, -.12, nz - .02); head.add(drool); }
   tail = new THREE.Group(); tail.position.set(0, .2, -.22); { const t = new Fur(); if (c.bush) t.add(BALL, c.fur, .15, 0, .5, -.2, .15, .48, .16, .1).add(BALL, c.fur, .15, 0, .98, -.05, .14, .14, .16); else if (c.ear === 'cat') { for (let i = 0; i < 7; i++) t.add(BALL, i % 2 ? c.stripes : c.fur, .045, 0, i * .12, -.12 - Math.sin(i * .5) * .12, .055, .09, .055); } else t.add(BALL, id === 'pinky' ? c.mane : c.fur, c.len * 1.25, 0, .2, -.1, .07, .24, .075, -.45); tail.add(fm(t.mesh(L, D))); } an.add(tail); }
@@ -123,16 +132,22 @@ export function makeRacer(id, hero = false, layers = 24) {
   const sh = new THREE.Mesh(mergeGeometries([new THREE.SphereGeometry(.4, 10, 8).translate(0, 1.34, -.2), new THREE.CapsuleGeometry(.28, .4, 4, 8).translate(0, .75, -.28)]), new THREE.MeshBasicMaterial({ colorWrite: false, depthWrite: false })); sh.castShadow = true; body.add(sh);
   // Stand-in shadow for graphics settings without real ones.
   const blob = new THREE.Mesh(makeRacer.bg ||= new THREE.PlaneGeometry(3.1, 4.3).rotateX(-Math.PI / 2), makeRacer.bm ||= new THREE.MeshBasicMaterial({ color: 0, transparent: true, opacity: .5, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -3, polygonOffsetUnits: -5, alphaMap: tex(canvas(64, 64, g => { const r = g.createRadialGradient(32, 32, 6, 32, 32, 32); r.addColorStop(0, '#fff'); r.addColorStop(1, '#000'); g.fillStyle = r; g.fillRect(0, 0, 64, 64); }), false) })); blob.position.y = .07; root.add(blob);
-  return { bike: !!ride?.bike, drool, sway: c.person ? .07 : id === 'nugget' ? .12 : .5, glow: c.kart[2], blob, root, body, wheels, steer, head, tail, tongue, scarf, an, furs, layers: L, id, name: c.name, phase: Math.random() * 9 };
+  return { bike: !!ride?.bike, drool, lids, extras: [steer, tongue, drool, scarf].filter(Boolean).filter(m => m.visible), caster: sh, sq: 0, sqv: 0, look: 0, sway: c.person ? .07 : id === 'nugget' ? .12 : .5, glow: c.kart[2], blob, root, body, wheels, steer, head, tail, tongue, scarf, an, furs, layers: L, id, name: c.name, phase: Math.random() * 9 };
 }
+/** Give a racer a bounce: positive squashes, negative stretches. */
+export function kick(r, v) { r.sqv += v; }
 /** Animate from kart state: {speed, steer, lean, air, boost, bark, spin}. */
 export function animateRacer(r, s, t, dt) {
   const p = t + r.phase;
+  // A springy squash for landings, boosts and the countdown.
+  if (s.air !== undefined) { if (r.air && !s.air) kick(r, 2.6); r.air = s.air; } if (s.boost && !r.wasBoost) kick(r, -2.4); r.wasBoost = s.boost;
+  { const h = Math.min(dt, .033); r.sqv += (-r.sq * 300 - r.sqv * 13) * h; r.sq += r.sqv * h; r.body.scale.set(1 + r.sq * .45, 1 - r.sq, 1 + r.sq * .45); }
+  r.lids.visible = !r.far && ((p * .31) % 1 < .035 || (p * .31 + .06) % 1 < .025 && r.phase > 4);
   for (const w of r.wheels) { w.spin.rotation.x += s.speed * dt / w.r; if (w.front) w.g.rotation.y = s.steer * .45; w.g.position.y = w.r - (s.air && !r.bike ? .12 : 0); }
   r.steer.rotation.z = -s.steer * 1.4;
   r.body.rotation.z += ((s.lean || 0) * (r.bike ? -4.5 : 1) - r.body.rotation.z) * Math.min(1, dt * 9); r.body.position.y = Math.sin(p * 31) * .008 + Math.min(1, Math.abs(s.speed) / 20) * Math.sin(p * 23) * .012;
   r.body.rotation.x += ((s.boost ? -.09 : 0) - r.body.rotation.x) * Math.min(1, dt * 7);
-  r.head.rotation.y += (s.steer * .5 - r.head.rotation.y) * Math.min(1, dt * 8); r.head.rotation.z = -s.steer * .12 + Math.sin(p * 2.1) * .03;
+  r.head.rotation.y += (s.steer * .5 + (s.look || 0) - r.head.rotation.y) * Math.min(1, dt * 8); r.head.rotation.z = -s.steer * .12 + Math.sin(p * 2.1) * .03;
   r.head.rotation.x = s.bark > 0 ? -.45 * Math.sin(Math.min(1, s.bark) * 3.14) : Math.sin(p * 3) * .03 + (s.air ? .15 : 0); r.head.scale.setScalar(1 + (s.bark > 0 ? .14 * s.bark : 0));
   r.tail.rotation.z = Math.sin(p * (s.boost ? 26 : 13)) * r.sway; if (r.drool) { const d = (p * .45) % 1, y = .02 + d * .13; r.drool.scale.set(.014, y, .014); r.drool.position.y = -.12 - y; }
   if (!r.scarf) return; r.tongue.rotation.x = -.5 * Math.min(1, Math.abs(s.speed) / 25) + Math.sin(p * 17) * .2; r.tongue.rotation.z = Math.sin(p * 11) * .4;

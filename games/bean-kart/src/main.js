@@ -2,10 +2,11 @@ import * as THREE from 'three';
 import { Town } from './town.js';
 import { buildWorld, makeSky, THEMES, uniforms } from './world.js';
 import { buildLandmarks, LANDMARKS } from './landmarks.js';
-import { makeRacer, setDetail, animateRacer, makeSquirrel, makeBone, makeCar, CAST } from './critters.js';
+import { makeRacer, setDetail, animateRacer, makeSquirrel, makeBone, makeCar, CAST, coat, kick } from './critters.js';
 import { Kart, Rival, speedProfile, TOP, BOOST } from './kart.js';
 import { COURSES } from './courses.js';
-import { Puffs, PawTrail, Skids, Snow, Ribbon } from './fx.js';
+import { Puffs, PawTrail, Skids, Snow, Ribbon, SHAPE } from './fx.js';
+import { crowd, Balloons, podium } from './scenery.js';
 import { inputs, initInput, bindPads, setDuo, poll, isTouch } from './input.js';
 import { TIERS, guessTier, forPlayers, Tuner } from './quality.js';
 import { Kit, rand, sign, canvas, tex } from './kit.js';
@@ -21,37 +22,37 @@ const store = { get(k, d) { try { return JSON.parse(localStorage.getItem('bk-' +
 const GPU = (() => { try { const g = document.createElement('canvas').getContext('webgl'), x = g.getExtension('WEBGL_debug_renderer_info'), n = String(g.getParameter(x ? x.UNMASKED_RENDERER_WEBGL : g.RENDERER)); g.getExtension('WEBGL_lose_context')?.loseContext(); return n; } catch { return ''; } })();
 const GUESS = guessTier(navigator.userAgent, GPU); let gfx = store.get('gfx', 'auto'), Q = TIERS[GUESS], tuner = null;
 const startTier = n => gfx === 'auto' ? store.get('tier' + n, forPlayers(GUESS, n)) : gfx;
-const renderer = new THREE.WebGLRenderer({ canvas: $('c'), antialias: startTier(1) > 1, powerPreference: 'high-performance' });
+const renderer = new THREE.WebGLRenderer({ canvas: $('c'), antialias: startTier(1) > 0, powerPreference: 'high-performance' });
 renderer.toneMapping = THREE.NeutralToneMapping; renderer.shadowMap.enabled = true; renderer.shadowMap.type = THREE.PCFSoftShadowMap; renderer.setScissorTest(true);
 let ratio = 1;
 const scene = new THREE.Scene(); scene.fog = new THREE.Fog(0xffffff, 200, 1500);
 const hemi = new THREE.HemisphereLight(0xffffff, 0x888866, 1), sun = new THREE.DirectionalLight(0xffffff, 3); sun.castShadow = true; sun.shadow.mapSize.set(2048, 2048); Object.assign(sun.shadow.camera, { left: -75, right: 75, top: 75, bottom: -75, near: 10, far: 420 }); sun.shadow.bias = -.0006; sun.shadow.normalBias = .06; scene.add(hemi, sun, sun.target);
 const sky = makeSky(scene);
 function resize() {
-  const w = innerWidth, h = innerHeight, side = w >= h; ratio = Math.min(devicePixelRatio || 1, Q.ratio); renderer.setPixelRatio(ratio); renderer.setSize(w, h, false);
+  const w = innerWidth, h = innerHeight, side = w >= h; ratio = Math.min(devicePixelRatio || 1, Q.ratio) * (tuner ? tuner.scale : 1); renderer.setPixelRatio(ratio); renderer.setSize(w, h, false);
   players.forEach((p, i) => {
     const v = p.view = players.length < 2 ? { x: 0, y: 0, w, h } : side ? { x: i * w / 2, y: 0, w: w / 2, h } : { x: 0, y: i * h / 2, w, h: h / 2 }; p.cam.aspect = v.w / v.h; p.cam.updateProjectionMatrix();
     Object.assign(p.el.root.style, { left: v.x + 'px', top: v.y + 'px', width: v.w + 'px', height: v.h + 'px' }); p.el.root.style.setProperty('--u', clamp(Math.min(v.w / 560, v.h / 660), .6, 1.4).toFixed(3));
   });
   document.body.classList.toggle('duo', players.length > 1); document.body.classList.toggle('stacked', players.length > 1 && !side); document.body.classList.toggle('roomy', players.length > 1 || Math.min(w, h) >= 700);
 }
-function setTier(i) { Q = TIERS[i]; sun.castShadow = Q.shadow > 0; if (Q.shadow && sun.shadow.mapSize.x !== Q.shadow) { sun.shadow.mapSize.set(Q.shadow, Q.shadow); sun.shadow.map?.dispose(); sun.shadow.map = null; } fog(); resize(); }
+function setTier(i) { Q = TIERS[i]; sky.u.oct.value = [2, 3, 4, 5][i]; sun.castShadow = Q.shadow > 0; if (Q.shadow && sun.shadow.mapSize.x !== Q.shadow) { sun.shadow.mapSize.set(Q.shadow, Q.shadow); sun.shadow.map?.dispose(); sun.shadow.map = null; } fog(); resize(); }
 function fog() { const t = THEMES[theme]; scene.fog.near = t.near * Q.reach; scene.fog.far = t.far * Q.reach; }
 
 // The names on this line always belong to the player being updated or drawn; use(p) switches them.
 let bean, kart, S, cam, trail, skids, shield, input;
-let all = [], players = [], town, world, marks, puffs, snow, mapImg, theme = store.get('theme', 'day'), mode = null, paused = false, menuOpen = true, T = 0;
+let all = [], players = [], town, world, marks, puffs, snow, balloons, mapImg, theme = store.get('theme', 'day'), mode = null, paused = false, menuOpen = true, T = 0;
 /** Where the title screen and the free-driving modes begin: x, z, heading. */
 const HOME = [-311, -90, 2.726];
 const racers = {}, heroes = {};
 /** Playable drivers, in menu order. */
 const WHO = {
-  bean: { icon: '🐶', act: 'BARK', cheer: 'GOOD DOG!', best: 'Best dog in Grass Valley!', still: 'Still a very good dog.', text: 'Fluffy, fearless and full of zoomies.' },
-  lola: { icon: '💖', act: 'SING', cheer: 'ICONIC!', best: 'Number one hit!', still: 'Still the best dressed.', text: 'Pink electric ride, squishies on the back and K-pop turned all the way up.' },
-  asa: { icon: '⚽', act: 'WHISTLE', cheer: 'GOAAAL!', best: 'High score!', still: 'Rematch! Rematch!', text: 'Soccer, basketball, video games: this buggy has all three.' },
-  indigo: { icon: '🌺', act: 'CLANG', cheer: 'DELICIOUS!', best: '100% correct!', still: 'Solid working. Needs more salt.', text: 'Dinner is in the back of the green pickup, and she has done the maths.' },
-  dan: { icon: '🦘', act: 'COO-EE', cheer: 'TOO EASY!', best: 'Bonza! Fair dinkum winner!', still: 'No worries, mate.', text: 'Tall Aussie, stainless-steel truck, surfboard just in case.' },
-  tiger: { icon: '🐯', act: 'PURR', cheer: 'PURRFECT!', best: 'The cat’s whiskers!', still: 'Tiger meant to do that.', text: 'Rides a light cycle. Will drool on you. Snuggles available.' },
+  bean: { icon: '🐶', fx: [['paw', '#ffffff'], ['paw', '#ffc93c']], act: 'BARK', cheer: 'GOOD DOG!', best: 'Best dog in Grass Valley!', still: 'Still a very good dog.', text: 'Fluffy, fearless and full of zoomies.' },
+  lola: { icon: '💖', fx: [['heart', '#ff6fb5'], ['note', '#c79bff'], ['star', '#7df0c4']], act: 'SING', cheer: 'ICONIC!', best: 'Number one hit!', still: 'Still the best dressed.', text: 'Pink electric ride, squishies on the back and K-pop turned all the way up.' },
+  asa: { icon: '⚽', fx: [['ball', '#ffffff'], ['star', '#ffd23f']], act: 'WHISTLE', cheer: 'GOAAAL!', best: 'High score!', still: 'Rematch! Rematch!', text: 'Soccer, basketball, video games: this buggy has all three.' },
+  indigo: { icon: '🌺', fx: [['flower', '#ff7fb0'], ['flower', '#ffd23f'], ['flower', '#ffffff']], act: 'CLANG', cheer: 'DELICIOUS!', best: '100% correct!', still: 'Solid working. Needs more salt.', text: 'Dinner is in the back of the green pickup, and she has done the maths.' },
+  dan: { icon: '🦘', fx: [['star', '#ffd23f'], ['star', '#4fd08a']], act: 'COO-EE', cheer: 'TOO EASY!', best: 'Bonza! Fair dinkum winner!', still: 'No worries, mate.', text: 'Tall Aussie, stainless-steel truck, surfboard just in case.' },
+  tiger: { icon: '🐯', fx: [['heart', '#ff9f43'], ['paw', '#ffb866']], act: 'PURR', cheer: 'PURRFECT!', best: 'The cat’s whiskers!', still: 'Tiger meant to do that.', text: 'Rides a light cycle. Will drool on you. Snuggles available.' },
 };
 const who = [store.get('who1', 'bean'), store.get('who2', 'tiger')].map((id, i) => WHO[id] ? id : ['bean', 'tiger'][i]); if (who[0] === who[1]) who[1] = who[0] === 'tiger' ? 'bean' : 'tiger';
 const HUD = ['speedlines', 'hud', 'touch', 'place', 'lap', 'timer', 'street', 'map', 'mph', 'meter', 'item', 'goal', 'big', 'toast', 'wrong', 'act'];
@@ -63,7 +64,7 @@ class Player {
   }
   setChar(id) {
     if (this.id === id) return; if (this.m) { this.m.root.visible = false; this.m.ribbon?.update(0, 0, 0, false); }
-    this.id = id; this.name = CAST[id].name; this.S.face = null; this.m = heroes[id] ||= makeRacer(id, true, TIERS[startTier(1)].fur); if (!this.m.root.parent) scene.add(this.m.root); this.m.root.visible = true; if (cur === this) use(this);
+    this.id = id; this.name = CAST[id].name; this.S.face = null; this.m = heroes[id] ||= makeRacer(id, true, Math.max(14, TIERS[startTier(1)].fur)); if (!this.m.root.parent) scene.add(this.m.root); this.m.root.visible = true; if (cur === this) use(this);
   }
   get x() { return this.kart.x; } get y() { return this.kart.y; } get z() { return this.kart.z; }
 }
@@ -72,7 +73,7 @@ function use(p) { cur = p; bean = p.m; kart = p.kart; S = p.S; cam = p.cam; trai
 function each(fn) { for (const p of players) { use(p); fn(p); } use(players[0]); }
 function setPlayers(n) {
   if (n > 1 && !all[1]) all.push(new Player(1, who[1])); players = all.slice(0, n); all.forEach((p, i) => { p.el.root.hidden = i >= n; p.m.root.visible = i < n; p.shield.visible = false; p.trail.hide(); p.kart.help = 1; p.r = {}; }); use(players[0]); setDuo(n > 1);
-  const t = startTier(n); tuner = gfx === 'auto' ? new Tuner(t) : null; frames = slowT = 0; setTier(t);
+  const t = startTier(n); tuner = gfx === 'auto' ? new Tuner(t, store.get('scale' + players.length, 1)) : null; frames = slowT = 0; setTier(t);
 }
 const showTouch = on => players.forEach(p => { p.el.touch.hidden = !on; }), wantTouch = () => isTouch() || (players.length > 1 && navigator.maxTouchPoints > 0), finished = () => mode.done ?? mode.over;
 const group = new THREE.Group(); scene.add(group); // per-mode objects
@@ -92,13 +93,13 @@ async function boot() {
   world = await buildWorld(scene, town, BASE + 'data/ground.jpg', new Int16Array(far), say);
   say('Polishing the Del Oro'); await new Promise(r => setTimeout(r)); marks = buildLandmarks(town, world, scene); world.cull(marks.group);
   say('Fluffing the dog'); await new Promise(r => setTimeout(r));
-  setDetail(startTier(1) < 3); puffs = new Puffs(scene); snow = new Snow(scene);
+  setDetail(startTier(1) === 2); balloons = new Balloons(scene, world.plain, HOME[0], HOME[1], town.terrain(HOME[0], HOME[1])); puffs = new Puffs(scene); snow = new Snow(scene);
   all.push(new Player(0, who[0])); setPlayers(1); mapImg = drawMap(); town.ramps = [];
   setTheme(THEMES[theme] ? theme : 'day'); addEventListener('resize', resize);
   initInput({ bark, reset: respawn, pause: () => { if (mode && !finished()) paused ? resume() : pause(); }, mute: () => snd.setMuted(!snd.isMuted()), nav, touch: () => { if (mode && !menuOpen) showTouch(true); } });
   $('btnPause').onclick = pause; document.addEventListener('visibilitychange', () => { if (document.hidden && !window.__bk && mode && !paused && !finished()) pause(); snd.suspend(document.hidden); });
   addEventListener('pointerdown', () => snd.start(), { once: true }); addEventListener('keydown', () => snd.start(), { once: true });
-  title(); renderer.compile(scene, cam); last = performance.now(); requestAnimationFrame(frame); $('load').classList.add('done'); setTimeout(() => $('load').remove(), 600);
+  scene.matrixWorldAutoUpdate = false; world.group.updateMatrixWorld(true); scene.updateMatrixWorld(true); title(); renderer.compile(scene, cam); setTimeout(prepare, 1500); last = performance.now(); requestAnimationFrame(frame); $('load').classList.add('done'); setTimeout(() => $('load').remove(), 600);
   if (new URLSearchParams(location.search).has('debug')) window.__bk = {
     town, scene, renderer, who, snd, begin, setTheme, setTier, LANDMARKS, inputs, GPU, get players() { return players; }, get kart() { return kart; }, get S() { return S; }, get cam() { return cam; }, get mode() { return mode; }, get tuner() { return tuner; }, get tier() { return TIERS.indexOf(Q); },
     tick: (n, ...i) => { for (let k = 0; k < n; k++) update(1 / 60, i); }, frame: () => render(1 / 60), hold: v => { paused = v; each(() => { S.snap = true; }); render(1 / 60); hudT = 1; hud(1); },
@@ -124,6 +125,11 @@ let menuBack = null;
 function menu(html, { dim = true, back = null } = {}) {
   const m = $('menu'); m.innerHTML = html; m.className = 'on' + (dim ? ' dim' : ''); menuOpen = true; menuBack = back; m.scrollTop = 0; showTouch(false); for (const b of m.querySelectorAll('button')) b.addEventListener('click', () => snd.play.ui()); setFocus(m.querySelector('.sel') || m.querySelector('button'), true); return m;
 }
+/** Cover the screen, swap what is behind it, then uncover. */
+let wiping = false;
+function wipe(fn) { if (wiping) return; wiping = true; const w = $('wipe'); w.className = 'in'; setTimeout(() => { fn(); w.className = 'out'; setTimeout(() => { w.className = ''; wiping = false; }, 420); }, 300); }
+/** Build the rivals a few at a time while the menu is up, so races start without a pause. */
+function prepare() { const id = Object.keys(CAST).find(k => !racers[k]); if (!id) return; if (!mode && !document.hidden) { const m = racers[id] = makeRacer(id); m.root.visible = false; scene.add(m.root); } setTimeout(prepare, 250); }
 function closeMenu() { $('menu').className = ''; $('menu').innerHTML = ''; menuOpen = false; showTouch(wantTouch()); }
 function setFocus(b, quiet) { document.querySelectorAll('#menu .focus').forEach(x => x.classList.remove('focus')); if (!b) return; b.focus({ preventScroll: quiet }); if (!quiet) b.classList.add('focus'); }
 function nav(dir) {
@@ -144,7 +150,7 @@ const pick = { mode: 'race', course: store.get('start', 'high'), diff: store.get
 const duoText = () => `${CAST[who[0]].name} drives on the left, ${CAST[who[1]].name} on the right. Everyone goes by themselves: slide the paddle to steer, and use the buttons for tricks.`;
 let closeup = false;
 const gfxName = () => `✨ Graphics: ${gfx === 'auto' ? 'Auto' : TIERS[gfx].name}`;
-function cycleGfx(e) { const o = ['auto', 3, 2, 1, 0]; gfx = o[(o.indexOf(gfx) + 1) % o.length]; store.set('gfx', gfx); if (gfx === 'auto') { store.set('tier1', forPlayers(GUESS, 1)); store.set('tier2', forPlayers(GUESS, 2)); } e.currentTarget.textContent = gfxName(); const t = startTier(players.length); tuner = gfx === 'auto' ? new Tuner(t) : null; setTier(t); }
+function cycleGfx(e) { const o = ['auto', 3, 2, 1, 0]; gfx = o[(o.indexOf(gfx) + 1) % o.length]; store.set('gfx', gfx); if (gfx === 'auto') { store.set('tier1', forPlayers(GUESS, 1)); store.set('tier2', forPlayers(GUESS, 2)); store.set('scale1', 1); store.set('scale2', 1); } e.currentTarget.textContent = gfxName(); const t = startTier(players.length); tuner = gfx === 'auto' ? new Tuner(t, store.get('scale' + players.length, 1)) : null; setTier(t); }
 function title() {
   endMode(); closeup = false; players[0].setChar(who[0]); const f = store.get('stamps', []).length;
   const m = menu(`<div class="logo"><span>BEAN</span><span>KART</span></div><p class="sub">One very fluffy dog, his family, and one real town: Grass Valley, California.</p><div class="gap"></div>
@@ -157,11 +163,11 @@ function title() {
 }
 /** Pick a driver, with the real model on show behind the menu. */
 function choose(i) {
-  const duo = pick.mode === 'duo', free = Object.keys(WHO).filter(id => !i || id !== who[0]); if (!free.includes(who[i])) who[i] = free.find(id => id === 'tiger') || free[0]; players[0].setChar(who[i]); closeup = true;
+  const duo = pick.mode === 'duo', free = Object.keys(WHO).filter(id => !i || id !== who[0]); if (!free.includes(who[i])) who[i] = free.find(id => id === 'tiger') || free[0]; players[0].setChar(who[i]); closeup = true; kick(players[0].m, 3);
   const m = menu(`<h1>${duo ? `Player ${i + 1}: ` : ''}Pick your driver</h1><div class="gap"></div><p class="sub" data-text>${WHO[who[i]].text}</p>
     <div class="row cast">${free.map(id => `<button class="pick who ${id === who[i] ? 'sel' : ''}" data-w="${id}"><em>${WHO[id].icon}</em><b>${CAST[id].name}</b></button>`).join('')}</div>
     <div class="row"><button class="go alt" data-b>← Back</button><button class="go" data-go>Next</button></div>`, { dim: false, back: title }); m.classList.add('title');
-  m.querySelectorAll('[data-w]').forEach(b => { b.onclick = () => { who[i] = b.dataset.w; store.set('who' + (i + 1), who[i]); players[0].setChar(who[i]); m.querySelectorAll('[data-w]').forEach(x => x.classList.toggle('sel', x === b)); m.querySelector('[data-text]').textContent = WHO[who[i]].text; snd.start(); snd.shout(who[i]); S.bark = 1; }; });
+  m.querySelectorAll('[data-w]').forEach(b => { b.onclick = () => { who[i] = b.dataset.w; store.set('who' + (i + 1), who[i]); players[0].setChar(who[i]); m.querySelectorAll('[data-w]').forEach(x => x.classList.toggle('sel', x === b)); m.querySelector('[data-text]').textContent = WHO[who[i]].text; snd.start(); snd.shout(who[i]); S.bark = 1; kick(players[0].m, 4); flourish(who[i], kart.x, kart.y + 1.6, kart.z, 16); }; });
   m.querySelector('[data-b]').onclick = () => i ? choose(0) : title(); m.querySelector('[data-go]').onclick = () => duo && !i ? choose(1) : setup();
 }
 function setup() {
@@ -173,7 +179,7 @@ function setup() {
     <div class="row"><button class="go alt" data-b>← Back</button><button class="go" data-go>GO!</button></div>`, { back: title });
   const sel = (q, b) => { m.querySelectorAll(q).forEach(x => x.classList.toggle('sel', x === b)); };
   m.querySelectorAll('[data-c]').forEach(b => { b.onclick = () => { pick.course = b.dataset.c; store.set('start', pick.course); sel('[data-c]', b); }; }); m.querySelectorAll('[data-d]').forEach(b => { b.onclick = () => { pick.diff = b.dataset.d; store.set('diff', pick.diff); sel('[data-d]', b); }; }); m.querySelectorAll('[data-t]').forEach(b => { b.onclick = () => { setTheme(b.dataset.t); sel('[data-t]', b); }; });
-  m.querySelector('[data-b]').onclick = () => choose(duo ? 1 : 0); m.querySelector('[data-go]').onclick = () => begin(pick.mode); setFocus(m.querySelector('[data-go]'), true);
+  m.querySelector('[data-b]').onclick = () => choose(duo ? 1 : 0); m.querySelector('[data-go]').onclick = () => wipe(() => begin(pick.mode)); setFocus(m.querySelector('[data-go]'), true);
 }
 function passport() {
   const s = store.get('stamps', []), m = menu(`<h1>📖 Grass Valley Passport</h1><p class="sub">${s.length} of ${LANDMARKS.length} landmarks · ${store.get('bones', []).length} of 50 golden bones · ${store.get('boops', 0)} squirrels booped</p><div class="stamps">${LANDMARKS.map(l => `<div class="stamp ${s.includes(l.id) ? '' : 'no'}"><em>${s.includes(l.id) ? l.icon : '❔'}</em>${l.name}</div>`).join('')}</div><button class="go" data-b>Back</button>`, { back: title });
@@ -221,20 +227,29 @@ class Race extends Mode {
     if (this.c.start) { const d = P.map(p => Math.hypot(p.x - this.c.start[0], p.z - this.c.start[1])); b = d.indexOf(Math.min(...d)); }
     P = [...P.slice(b), ...P.slice(0, b)]; this.P = P; this.n = n; this.V = speedProfile(P); const skill = DIFF[pick.diff][1], grid = [[-8.4, 1.7], [-6.9, -1.7], [-5.4, 1.7], [-3.9, -1.7], [-2.4, 1.7]], duo = players.length > 1, mix = Object.keys(CAST).filter(k => !players.some(p => p.id === k)).map(k => [Math.random(), k]).sort((a, b) => a[0] - b[0]), ids = mix.slice(0, duo ? 4 : 5).map(q => q[1]); if (duo) grid.shift();
     this.rivals = ids.map((r, i) => { const v = new Rival(town, P, this.V, r, grid[i][1], skill * (CAST[r].speed || 1) * (1 + (i - 2) * .008)); v.lap = -1; v.s = n + grid[i][0]; v.step(0, 0, false); const q = v.at(v.s, v.lane); v.a = q.h; v.y = town.surface(q.x, q.z, q.y + 1.6).h; const m = racers[r] ||= makeRacer(r); if (!m.root.parent) scene.add(m.root); m.root.visible = true; v.m = m; return v; });
-    each(p => { const g = this.rivals[0].at(n - 10, p.i ? 1.7 : -1.7); kart.reset(g.x, g.z, g.h, g.y + 1.6); this.idx = n - 10; this.lap = -1; this.frac = 0; this.lost = 0; this.over = false; this.item = null; this.combo = 0; this.time = 0; this.place = 6; p.prog = this.prog; }); this.go = false; this.count = 3.9; this.clock = 0;
+    each(p => { const g = this.rivals[0].at(n - 10, p.i ? 1.7 : -1.7); kart.reset(g.x, g.z, g.h, g.y + 1.6); this.idx = n - 10; this.lap = -1; this.frac = 0; this.lost = 0; this.over = false; this.item = null; this.combo = 0; this.time = 0; this.place = 6; p.prog = this.prog; }); this.go = false; this.count = 4.6; this.clock = 0;
     const lane = (i, l) => { const q = this.rivals[0].at(i, l); return { x: q.x, z: q.z, y: town.surface(q.x, q.z, q.y + 1.6).h, a: q.h }; }, r = rand(id.length * 77 + n), tr = [];
     for (let i = 12; i < n - 8; i += 21) { const l = (r() - .5) * 5, l2 = (r() - .5) * 5; for (let k = 0; k < 5; k++) tr.push(lane(i + k * 1.2, lerp(l, l2, k / 4))); } this.addTreats(tr);
     for (let i = 30; i < n - 14; i += Math.max(48, Math.round(n / 9))) for (const l of [-2.6, 0, 2.6]) { const q = lane(i, l), m = boxMesh(); m.position.set(q.x, q.y + 1, q.z); group.add(m); this.boxes.push({ ...q, m, t: 0 }); }
     const st = this.straights(P).filter(i => i > 16 && i < n - 24); let prev = -99, alt = 0; for (const i of st) { if (i - prev < 34) continue; prev = i; const q = lane(i, (alt % 4 < 2 ? 1 : -1) * 2); if (alt++ % 2) this.addPad(q.x, q.z, q.a); else if (Math.abs(P[i].y - P[(i + 6) % n].y) < 1.6) this.addRamp(q.x, q.z, q.a, 3.6, 6, 1.5); }
     this.gate(); this.finish = [];
+    const fans = []; for (let i = -11; i < 9; i += .55) for (const s of [-1, 1]) { const q = this.rivals[0].at(i, s * (7.4 + r() * 2.6)); if (r() < .8 && !town.inBuilding(q.x, q.z, .8)) fans.push({ x: q.x, z: q.z, y: town.surface(q.x, q.z, q.y + 1.6).h, a: q.h - s * Math.PI / 2 }); } this.fans = crowd(Q.shadow ? fans : fans.filter((_, i) => i % 2)); group.add(this.fans);
   }
-  gate() { const a = this.rivals[0].at(0, 0), G = new THREE.Group(), k = new Kit(); for (const s of [-1, 1]) { k.cyl(s * 6.6, -1, 0, .28, .28, 8, '#e23b3b', 10); k.ball(s * 6.6, 7.2, 0, .55, '#ffc93c'); } for (let i = 0; i < 22; i++) for (let j = 0; j < 2; j++) k.box(-6.3 + i * .6, .01, j * .6 - .3, .6, .02, .6, (i + j) % 2 ? '#111' : '#fff'); G.add(k.mesh(world.plain, world.glow)); const s = sign('🐾 ' + this.c.name.toUpperCase() + ' 🐾', 13, 1.7, { bg: '#e23b3b', fg: '#fff4dc', font: 'Arial Rounded MT Bold, system-ui, sans-serif', weight: 900 }); s.position.set(0, 6, .05); const b = s.clone(); b.rotation.y = Math.PI; b.position.z = -.05; G.add(s, b); G.position.set(a.x, town.surface(a.x, a.z, a.y + 1.6).h, a.z); G.rotation.y = a.h; group.add(G); }
+  /** Put the top three on the winners' blocks, with any other players beside them. */
+  celebrate(rows) {
+    const q = this.rivals[0].at(5, 0), { G, spots } = podium(world.plain), a = q.h + Math.PI, y = town.surface(q.x, q.z, q.y + 1.6).h, c = Math.cos(a), s = Math.sin(a), of = id => players.find(p => p.id === id)?.m || racers[id]; G.position.set(q.x, y, q.z); G.rotation.y = a; group.add(G);
+    for (const r of this.rivals) { r.m.root.visible = false; r.m.ribbon?.update(0, 0, 0, false); } for (const p of players) { p.m.root.visible = false; p.shield.visible = false; p.trail.hide(); p.m.ribbon?.update(0, 0, 0, false); } this.banner.visible = false; if (this.tm) this.tm.visible = false; for (const o of [...this.boxes, ...this.muds, ...this.balls]) o.m.visible = false;
+    const put = (id, x, h, z, place) => { const px = q.x + x * c + z * s, pz = q.z - x * s + z * c; return { m: of(id), id, place, x: px, y: h === null ? town.surface(px, pz, y + 1).h : y + h, z: pz, a: a - x * .06 }; };
+    const cast = rows.slice(0, 3).map((r, i) => put(r.id, spots[i].x, spots[i].y, 0, i)); rows.slice(3).filter(r => r.me).forEach((r, i) => cast.push(put(r.id, i ? 6 : -6, null, 1.5, 3)));
+    for (const o of cast) { o.m.root.visible = true; o.m.far = false; for (const e of o.m.extras) e.visible = true; } this.podium = { cast, x: q.x, y, z: q.z, a, next: 0 }; players.forEach(p => { p.el.root.hidden = true; }); $('tr').hidden = true;
+  }
+  gate() { const a = this.rivals[0].at(0, 0), G = new THREE.Group(), k = new Kit(); for (const s of [-1, 1]) { k.cyl(s * 6.6, -1, 0, .28, .28, 8, '#e23b3b', 10); k.ball(s * 6.6, 7.2, 0, .55, '#ffc93c'); } for (let i = 0; i < 22; i++) for (let j = 0; j < 2; j++) k.box(-6.3 + i * .6, .01, j * .6 - .3, .6, .02, .6, (i + j) % 2 ? '#111' : '#fff'); G.add(k.mesh(world.plain, world.glow)); const s = sign('🐾 ' + this.c.name.toUpperCase() + ' 🐾', 13, 1.7, { bg: '#e23b3b', fg: '#fff4dc', font: 'Arial Rounded MT Bold, system-ui, sans-serif', weight: 900 }); s.position.set(0, 6, .05); const b = s.clone(); b.rotation.y = Math.PI; b.position.z = -.05; G.add(s, b); G.position.set(a.x, town.surface(a.x, a.z, a.y + 1.6).h, a.z); G.rotation.y = a.h; group.add(this.banner = G); }
   /** Everyone on the course ahead of or behind the current player. */
   get field() { return [...this.rivals, ...players.filter(p => p !== cur)]; }
   get done() { return players.every(p => p.r.over); }
   get prog() { return this.lap * this.n + this.idx + this.frac; }
   update(dt) {
-    if (!this.go) { const c = Math.ceil(this.count); this.count -= dt; const d = Math.ceil(this.count), start = this.count <= 0; if (start) { this.go = true; snd.play.count(true); snd.shout(players[0].id, true); } else if (d !== c && d < 4) snd.play.count(false); each(() => { if (start) { big('ZOOM!'); S.bark = 1; if (input.gas && this.rev > .1 && this.rev < 1.1) { kart.boost = 1; toast('Perfect start!'); } } else if (d !== c && d < 4) big(d); this.rev = input.gas ? (this.rev || 0) + dt : 0; }); }
+    if (!this.go) { const c = Math.ceil(this.count); this.count -= dt; const d = Math.ceil(this.count), start = this.count <= 0; if (start) { this.go = true; snd.play.count(true); snd.shout(players[0].id, true); } else if (d !== c && d < 4) { snd.play.count(false); for (const m of [...players.map(p => p.m), ...this.rivals.map(r => r.m)]) kick(m, 1.5 + Math.random()); } each(() => { if (start) { big('ZOOM!'); S.bark = 1; if (input.gas && this.rev > .1 && this.rev < 1.1) { kart.boost = 1; toast('Perfect start!'); } } else if (d !== c && d < 4) big(d); this.rev = input.gas ? (this.rev || 0) + dt : 0; }); }
     else this.clock += dt;
     this.common(dt); each(p => { if (this.go && !this.over) this.time += dt; this.track(dt); p.prog = this.prog; });
     if (players.length > 1) { const lead = Math.max(...players.map(p => p.prog)); each(p => { kart.help = 1 + clamp(((lead - p.prog) * 4 - 20) / 700, 0, .14); }); this.nudge(); if (this.clock > this.deadline && !this.done) each(() => { if (!this.over) this.end(true); }); }
@@ -245,7 +260,7 @@ class Race extends Mode {
       if (r.item > 0 && (r.item -= dt) <= 0 && this.go) { const near = [...pace].sort((a, b) => Math.abs(a.prog - r.prog) - Math.abs(b.prog - r.prog))[0], pd = near.prog - r.prog; if (pd > 0 && pd < 30 && Math.random() < .55 * DIFF[pick.diff][1]) this.throwBall(r, near); else if (pd < 0 && pd > -14 && Math.random() < .5) this.drop(r); else r.boost = 1.4; }
       if (r.boost > 0 && Math.random() < .5) puffs.add(r.x - Math.sin(r.a) * 1.2, r.y + .7, r.z - Math.cos(r.a) * 1.2, 0, .5, 0, .5, .3, 1, .6, .2);
     }
-    for (const b of this.boxes) { b.t -= dt; b.m.visible = b.t <= 0; if (b.t > 0) continue; b.m.rotation.y = T * 1.6; b.m.position.y = b.y + 1.05 + Math.sin(T * 2.4 + b.x) * .12; const p = players.find(p => Math.hypot(b.x - p.x, b.z - p.z) < 1.9 && Math.abs(b.y - p.y) < 2); if (p) { use(p); b.t = 6; if (!this.item) this.roll(); snd.play.item(); sparkle(b.x, b.y + 1, b.z, 14); } else for (const r of this.rivals) if (!(r.item > 0) && Math.hypot(b.x - r.x, b.z - r.z) < 1.7) { b.t = 6; r.item = 1.5 + Math.random() * 4; } }
+    for (const b of this.boxes) { b.t -= dt; b.m.visible = b.t <= 0 && players.some(p => Math.abs(b.x - p.x) + Math.abs(b.z - p.z) < 170); if (b.t > 0) continue; b.m.rotation.y = T * 1.6; b.m.position.y = b.y + 1.05 + Math.sin(T * 2.4 + b.x) * .12; const p = players.find(p => Math.hypot(b.x - p.x, b.z - p.z) < 1.9 && Math.abs(b.y - p.y) < 2); if (p) { use(p); b.t = 6; if (!this.item) this.roll(); snd.play.item(); sparkle(b.x, b.y + 1, b.z, 14); } else for (const r of this.rivals) if (!(r.item > 0) && Math.hypot(b.x - r.x, b.z - r.z) < 1.7) { b.t = 6; r.item = 1.5 + Math.random() * 4; } }
     for (const m of this.muds) { if ((m.t -= dt) < 0) { m.m.visible = false; m.dead = true; continue; } if (m.arm > 0) { m.arm -= dt; continue; } const hit = (o, f) => { if (Math.hypot(o.x - m.x, o.z - m.z) < 1.8 && Math.abs(o.y - m.y) < 1) { m.t = 0; if (f()) { snd.play.spin(); } } }; each(() => hit(kart, () => { const ok = kart.hit(); if (ok) toast('Ewww!'); return ok; })); this.rivals.forEach(r => hit(r, () => r.hit())); } this.muds = this.muds.filter(m => !m.dead);
     this.fly(dt); each(() => this.board());
   }
@@ -274,7 +289,7 @@ class Race extends Mode {
   }
   board() {
     const n = this.n, pl = this.over ? this.place : 1 + this.rivals.filter(r => r.done || r.prog > this.prog).length + players.filter(p => p !== cur && (p.r.over || p.prog > this.prog)).length; if (pl < this.place && this.go && this.time > 3 && !this.over) snd.play.item(); this.place = pl;
-    const sfx = ['st', 'nd', 'rd', 'th', 'th', 'th'][pl - 1]; if (this.shown !== pl) { this.shown = pl; $('place').innerHTML = `${pl}<sup>${sfx}</sup>`; } setText('lap', this.c.laps > 1 ? `Lap ${clamp(this.lap + 1, 1, this.c.laps)}/${this.c.laps}` : `${Math.max(0, (1 - clamp(this.prog / n, 0, 1)) * n * 4 / 1609).toFixed(1)} mi to go`); const left = this.deadline - this.clock; setText('timer', left > 0 && !this.over ? `⏱ ${Math.ceil(left)}` : fmt(this.time));
+    const sfx = ['st', 'nd', 'rd', 'th', 'th', 'th'][pl - 1]; if (this.shown !== pl) { this.shown = pl; const up = pl < this.shownBefore; this.shownBefore = pl; $('place').innerHTML = `${pl}<sup>${sfx}</sup>`; if (this.go && up) { $('place').classList.remove('up'); void $('place').offsetWidth; $('place').classList.add('up'); flourish(cur.id, kart.x, kart.y + 2, kart.z, 5, 3); } } setText('lap', this.c.laps > 1 ? `Lap ${clamp(this.lap + 1, 1, this.c.laps)}/${this.c.laps}` : `${Math.max(0, (1 - clamp(this.prog / n, 0, 1)) * n * 4 / 1609).toFixed(1)} mi to go`); const left = this.deadline - this.clock; setText('timer', left > 0 && !this.over ? `⏱ ${Math.ceil(left)}` : fmt(this.time));
   }
   lapDone() { this.lap++; if (this.lap > 0 && this.lap < this.c.laps) { big(this.lap === this.c.laps - 1 ? 'FINAL LAP!' : `LAP ${this.lap + 1}`); if (this.lap === this.c.laps - 1) snd.hurry(true); snd.play.gold(); } if (this.lap >= this.c.laps && !this.over) this.end(); }
   roll() { const p = this.place, w = p <= 1 ? ['mud', 'mud', 'steak', 'ball'] : p >= 5 ? ['steak', 'howl', 'steak', 'ball'] : ['ball', 'ball', 'mud', 'howl', 'steak']; this.item = w[Math.random() * w.length | 0]; $('item').textContent = ITEMS[this.item]; $('item').classList.remove('on'); void $('item').offsetWidth; $('item').classList.add('on'); }
@@ -285,18 +300,19 @@ class Race extends Mode {
     this.over = true; const solo = players.length < 2, best = store.get('best', {}), rec = solo && (!best[this.c.id] || this.time < best[this.c.id]); this.place = 1 + this.rivals.filter(r => r.done || late && r.prog > this.prog).length + players.filter(p => p !== cur && p.r.over).length; if (rec) { best[this.c.id] = this.time; store.set('best', best); }
     if (!late) this.finish.push({ n: cur.name, t: this.clock, id: cur.id, me: 1 }); big(late ? 'TIME!' : this.place === 1 ? WHO[cur.id].cheer : 'FINISH!'); this.place <= 3 ? snd.play.win() : snd.play.gold(); $('wrong').classList.remove('on'); $('card').hidden = true; for (let i = 0; i < 90; i++) confetti(); const me = this, place = this.place;
     if (!this.done) { this.deadline = this.clock + 60; toast(`Waiting for ${players.find(p => !p.r.over).name}…`, 60); const c = cur; use(players.find(p => !p.r.over)); toast('60 seconds to finish!', 3); use(c); return; }
-    setTimeout(() => {
+    setTimeout(() => mode === me && wipe(() => {
       if (mode !== me) return; const lead = Math.max(...players.map(p => p.prog)), base = Math.max(me.clock, ...me.finish.map(f => f.t)), rest = [...me.rivals.map(r => ({ n: r.m.name, id: r.id, prog: r.prog })), ...players.map(p => ({ n: p.name, id: p.id, prog: p.prog, me: 1 }))].filter(r => !me.finish.some(f => f.id === r.id)).sort((a, b) => b.prog - a.prog).map((r, i) => ({ ...r, t: base + 2 + i * 2.4 + Math.max(0, lead - r.prog) * 4 / 26 }));
-      const rows = [...me.finish, ...rest].sort((a, b) => a.t - b.t), first = solo ? null : rows.find(r => r.me); const head = solo ? `${['🥇', '🥈', '🥉', '🦴', '🦴', '🦴'][place - 1]} ${place === 1 ? WHO[players[0].id].best : place <= 3 ? 'On the podium!' : WHO[players[0].id].still}` : `${WHO[first.id].icon} ${first.n} wins!`;
-      const m = menu(`<h1>${head}</h1><div class="table">${rows.map((r, i) => `<div class="${r.me ? 'me' : ''}"><span>${i + 1}. ${r.n}</span><span>${fmt(r.t)}</span></div>`).join('')}</div>${rec ? '<p class="sub">⭐ New best time!</p>' : ''}<div class="row"><button class="go" data-a>Race again</button><button class="go alt" data-n>Pick a course</button><button class="go alt" data-q>Title</button></div>`); m.querySelector('[data-a]').onclick = () => begin(pick.mode); m.querySelector('[data-n]').onclick = () => { title(); setup(); }; m.querySelector('[data-q]').onclick = title;
-    }, 3200);
+      const rows = [...me.finish, ...rest].sort((a, b) => a.t - b.t), first = solo ? null : rows.find(r => r.me); const head = solo ? `${['🥇', '🥈', '🥉', '🦴', '🦴', '🦴'][place - 1]} ${place === 1 ? WHO[players[0].id].best : place <= 3 ? 'On the podium!' : WHO[players[0].id].still}` : `${WHO[first.id].icon} ${first.n} ${first === rows[0] ? 'wins the race' : 'beats ' + rows.find(r => r.me && r !== first).n}!`;
+      me.celebrate(rows);
+      const m = menu(`<h1>${head}</h1><div class="gap"></div><div class="table">${rows.map((r, i) => `<div class="${r.me ? 'me' : ''}"><span>${i + 1}. ${r.n}</span><span>${fmt(r.t)}</span></div>`).join('')}</div>${rec ? '<p class="sub">⭐ New best time!</p>' : ''}<div class="row"><button class="go" data-a>Race again</button><button class="go alt" data-n>Pick a course</button><button class="go alt" data-q>Title</button></div>`, { dim: false }); m.classList.add('results'); m.querySelector('[data-a]').onclick = () => wipe(() => begin(pick.mode)); m.querySelector('[data-n]').onclick = () => wipe(() => { title(); setup(); }); m.querySelector('[data-q]').onclick = () => wipe(title);
+    }), 2600);
   }
   respawn() { const i = this.idx, p = this.P[i], q = this.P[(i + 1) % this.n]; kart.reset(p.x, p.z, Math.atan2(q.x - p.x, q.z - p.z), p.y + 1.6); }
   mapDots(dot) { this.field.forEach(r => dot(r.x, r.z, CAST[r.id].dot || CAST[r.id].kart[0], r instanceof Player ? 8 : 5)); }
   mapPath() { return this.P; }
 }
 // Each player's own race state lives on the player, and reads as if it were the mode's.
-for (const k of ['idx', 'lap', 'frac', 'lost', 'item', 'over', 'place', 'shown', 'rev', 'combo', 'comboT', 'time']) Object.defineProperty(Race.prototype, k, { get() { return cur.r[k]; }, set(v) { cur.r[k] = v; } });
+for (const k of ['idx', 'lap', 'frac', 'lost', 'item', 'over', 'place', 'shown', 'rev', 'shownBefore', 'combo', 'comboT', 'time']) Object.defineProperty(Race.prototype, k, { get() { return cur.r[k]; }, set(v) { cur.r[k] = v; } });
 
 // ---- open-world shared bits -----------------------------------------------------------
 class Open extends Mode {
@@ -389,14 +405,18 @@ function updateSquirrels(dt) {
 }
 
 // ---- effects ---------------------------------------------------------------------------
-function sparkle(x, y, z, n) { for (let i = 0; i < n; i++) { const a = Math.random() * 6.28, v = 2 + Math.random() * 4; puffs.add(x, y, z, Math.cos(a) * v, 2 + Math.random() * 4, Math.sin(a) * v, .35, .5 + Math.random() * .3, 1, .8 + Math.random() * .2, .3, .95, -.6, 9); } }
-function hearts(x, y, z) { for (let i = 0; i < 12; i++) puffs.add(x, y, z, (Math.random() - .5) * 4, 2 + Math.random() * 3, (Math.random() - .5) * 4, .5, .8, 1, .35, .6, .95, -.5, 2); }
-function confetti(w = 14) { const c = new THREE.Color().setHSL(Math.random(), .9, .6); puffs.add(kart.x + (Math.random() - .5) * w, kart.y + (w < 9 ? 2 : 6) + Math.random() * 5, kart.z + (Math.random() - .5) * w, (Math.random() - .5) * 5, 2, (Math.random() - .5) * 5, .4, 2.6, c.r, c.g, c.b, 1, 0, 4); }
+const tint = {}, rgb = c => { if (!tint[c]) { const k = new THREE.Color(c); tint[c] = [k.r, k.g, k.b]; } return tint[c]; };
+/** A burst of the driver's own shapes: Lola's hearts and notes, Indigo's flowers, Asa's footballs and so on. */
+function flourish(id, x, y, z, n, v = 4) { const F = WHO[id]?.fx || [['star', '#ffd23f']]; for (let i = 0; i < n; i++) { const [s, c] = F[i % F.length], a = Math.random() * 6.28; puffs.add(x, y, z, Math.cos(a) * v * Math.random(), 2 + Math.random() * v, Math.sin(a) * v * Math.random(), .55, .9 + Math.random() * .4, ...rgb(c), 1, .2, 5, SHAPE[s], (Math.random() - .5) * 5); } }
+function firework(x, y, z) { const c = new THREE.Color().setHSL(Math.random(), 1, .65), s = Math.random() < .3 ? SHAPE.heart : SHAPE.star; for (let i = 0; i < 34; i++) { const u = Math.random() * 2 - 1, a = Math.random() * 6.28, q = Math.sqrt(1 - u * u), v = 5 + Math.random(); puffs.add(x, y, z, Math.cos(a) * q * v, u * v, Math.sin(a) * q * v, .5, 1.1 + Math.random() * .4, c.r, c.g, c.b, 1, -.4, 3, s, 2); } }
+function sparkle(x, y, z, n) { for (let i = 0; i < n; i++) { const a = Math.random() * 6.28, v = 2 + Math.random() * 4; puffs.add(x, y, z, Math.cos(a) * v, 2 + Math.random() * 4, Math.sin(a) * v, .35, .5 + Math.random() * .3, 1, .8 + Math.random() * .2, .3, 1, -.4, 9, SHAPE.star, 6); } }
+function hearts(x, y, z) { for (let i = 0; i < 12; i++) puffs.add(x, y, z, (Math.random() - .5) * 4, 2 + Math.random() * 3, (Math.random() - .5) * 4, .55, .9, 1, .35, .6, 1, -.3, 2, SHAPE.heart); }
+function confetti(w = 14) { const c = new THREE.Color().setHSL(Math.random(), .9, .6); puffs.add(kart.x + (Math.random() - .5) * w, kart.y + (w < 9 ? 2 : 6) + Math.random() * 5, kart.z + (Math.random() - .5) * w, (Math.random() - .5) * 5, 2, (Math.random() - .5) * 5, .4, 2.6, c.r, c.g, c.b, 1, 0, 4, SHAPE.paper, 7); }
 const rings = []; function ring(R) { const m = new THREE.Mesh(new THREE.TorusGeometry(1, .035, 6, 48).rotateX(Math.PI / 2), new THREE.MeshBasicMaterial({ color: 0xffe27a, transparent: true })); m.position.set(kart.x, kart.y + .9, kart.z); scene.add(m); rings.push({ m, R, t: 0 }); }
 function boxMesh() { const G = new THREE.Group(); G.add(new THREE.Mesh(boxMesh.g ||= new THREE.BoxGeometry(1.25, 1.25, 1.25), boxMesh.m ||= new THREE.MeshLambertMaterial({ color: 0xff8fc4, transparent: true, opacity: .55, emissive: 0xff2f86, emissiveIntensity: .35 }))); const b = makeBone(true, .75); b.rotation.z = .6; G.add(b); return G; }
 function bark(i = 0) { if (!mode || menuOpen || !players[i]) return; use(players[i]); woof(); use(players[0]); }
 function woof() {
-  if (mode.over) return; if (mode.item && mode.use()) { S.bark = 1; return; } if (S.barkCd > 0) return; S.barkCd = .55; S.bark = 1; snd.shout(cur.id); ring(14); if (cur.id === 'tiger') hearts(kart.x, kart.y + 2, kart.z); else if (cur.id === 'lola') for (let i = 0; i < 14; i++) confetti(4);
+  if (mode.over) return; if (mode.item && mode.use()) { S.bark = 1; return; } if (S.barkCd > 0) return; S.barkCd = .55; S.bark = 1; snd.shout(cur.id); ring(14); flourish(cur.id, kart.x, kart.y + 2, kart.z, 12);
   for (const c of traffic) if (c.live && Math.hypot(c.x - kart.x, c.z - kart.z) < 22 && c.hop <= 0) { c.hop = 1; setTimeout(snd.play.honk, 200); } for (const s of squirrels) if (s.live && Math.hypot(s.x - kart.x, s.z - kart.z) < 30) { s.fear = 2; s.a = Math.random() * 6.28; }
   if (mode.rivals) for (const r of mode.rivals) if (Math.hypot(r.x - kart.x, r.z - kart.z) < 7) { r.want = clamp(r.lane + (Math.random() < .5 ? -3 : 3), -4, 4); r.v *= .8; }
 }
@@ -405,10 +425,11 @@ function woof() {
 /** forced: optional list of inputs, one per player, for tests. */
 function update(dt, forced) {
   T += dt; uniforms.time.value = T; if (forced) players.forEach((p, i) => forced[i] && Object.assign(p.input, forced[i]));
+  if (mode?.podium) { const P = mode.podium; if ((P.next -= dt) < 0) { P.next = .55 + Math.random() * .5; const s = (Math.random() - .5) * 16; firework(P.x + Math.cos(P.a) * s - Math.sin(P.a) * 4, P.y + 5 + Math.random() * 4, P.z - Math.sin(P.a) * s - Math.cos(P.a) * 4); } puffs.update(dt); balloons.update(T); return; }
   each(() => drive(dt)); if (mode) { mode.update(dt); use(players[0]); if (traffic.length) updateTraffic(dt); if (squirrels.length) updateSquirrels(dt); each(() => smoke()); }
   if (cardT > 0 && (cardT -= dt) <= 0) $('card').hidden = true;
   for (let i = rings.length; i--;) { const r = rings[i]; r.t += dt * 2.2; r.m.scale.setScalar(1 + r.R * r.t); r.m.material.opacity = 1 - r.t; if (r.t >= 1) { scene.remove(r.m); r.m.geometry.dispose(); rings.splice(i, 1); } }
-  puffs.update(dt); marks.update(T);
+  puffs.update(dt); marks.update(T); balloons.update(T);
 }
 function drive(dt) {
   S.barkCd -= dt; S.bark = Math.max(0, S.bark - dt * 3.2); S.shake = Math.max(0, S.shake - dt * 1.6); if ((S.toastT -= dt) < 0) $('toast').classList.remove('on'); if (!mode) return;
@@ -420,22 +441,33 @@ function drive(dt) {
 function smoke() {
   const f = [Math.sin(kart.a), Math.cos(kart.a)], bx = kart.x - f[0] * .75, bz = kart.z - f[1] * .75, v = Math.abs(kart.speed), sn = theme === 'xmas';
   if (!kart.air) { if (kart.drift || Math.abs(kart.lat) > 4.5) { for (const s of bean.bike ? [0] : [-.68, .68]) { const x = bx + f[1] * s, z = bz - f[0] * s; if (kart.road) skids.mark(s, x, kart.y + .06, z, kart.a); const c = kart.charge > 1.7 ? [1, .35, .75] : kart.charge > .75 ? [.35, .8, 1] : [.9, .88, .85]; puffs.add(x, kart.y + .2, z, (Math.random() - .5) * 2, 1 + Math.random() * 2, (Math.random() - .5) * 2, kart.charge > .75 ? .34 : .7, .4, ...c, kart.charge > .75 ? .95 : .4, 1.4); } } else skids.lift(); if (!kart.road && v > 7 && Math.random() < .7) puffs.add(bx, kart.y + .2, bz, (Math.random() - .5) * 3, 1.5, (Math.random() - .5) * 3, .9, .7, ...(sn ? [.95, .97, 1] : [.72, .6, .42]), .5, 2); } else skids.lift();
+  if (kart.boost > 0 && (S.fx = (S.fx || 0) + 1) % 4 === 0) { const F = WHO[cur.id].fx, [k, c] = F[(S.fx >> 2) % F.length], q = Math.random() - .5; puffs.add(kart.x - f[0] * 1.5 + f[1] * q * 1.8, kart.y + .6, kart.z - f[1] * 1.5 - f[0] * q * 1.8, f[1] * q * 4, 1.5 + Math.random() * 2, -f[0] * q * 4, .5, .9, ...rgb(c), 1, .5, 2, SHAPE[k], q * 8); }
+  if (kart.drift && kart.charge > .75 && (S.fx = (S.fx || 0) + 1) % 5 === 0) puffs.add(bx, kart.y + .3, bz, (Math.random() - .5) * 5, 3, (Math.random() - .5) * 5, .3, .5, ...(kart.charge > 1.7 ? [1, .35, .75] : [.35, .8, 1]), 1, -.5, 9, SHAPE.star, 9);
   if (kart.boost > 0) for (const s of [-.27, .27]) puffs.add(kart.x - f[0] * 1.45 + f[1] * s, kart.y + .85, kart.z - f[1] * 1.45 - f[0] * s, -f[0] * 3, .4, -f[1] * 3, .55, .22, 1, .5 + Math.random() * .4, .25, .95, -.7);
 }
 const eu = new THREE.Euler(0, 0, 0, 'YXZ');
 function pose(r, x, y, z, a, p, q) { r.root.position.set(x, y, z); eu.set(p, a, q); r.root.quaternion.setFromEuler(eu); }
+/** Drivers glance at whoever is close beside them. */
+function glance(m, x, z, a) { let best = 9, look = 0; const see = (o, X, Z) => { if (o === m) return; const dx = X - x, dz = Z - z, d = Math.hypot(dx, dz); if (d < best) { const w = wrapA(Math.atan2(dx, dz) - a); if (Math.abs(w) < 2.2) { best = d; look = clamp(w, -.95, .95); } } }; for (const p of players) see(p.m, p.x, p.z); if (mode?.rivals) for (const r of mode.rivals) see(r.m, r.x, r.z); return look; }
+function settle() { for (const c of scene.children) if (c.visible && c !== world.group) c.updateMatrixWorld(); }
+function celebrate(dt) {
+  const P = mode.podium, tall = innerHeight > innerWidth, w = Math.sin(T * .35) * .3, R = Math.max(11.5, 12.8 * innerHeight / innerWidth); for (const o of P.cast) { const beat = Math.max(0, Math.sin(T * (o.place ? 5 : 7) + o.place * 2)), jump = o.place > 2 ? 0 : beat * (o.place ? .16 : .42); if (jump < .02 && o.up) kick(o.m, 1.3); o.up = jump > .05; pose(o.m, o.x, o.y + jump, o.z, o.a, 0, 0); animateRacer(o.m, { speed: 0, steer: Math.sin(T * 2 + o.place) * .5, bark: 0 }, T, dt); o.m.blob.visible = !Q.shadow; coat(o.m, Math.min(o.m.layers, Q.fur)); }
+  use(players[0]); cam.fov = 45; cam.aspect = innerWidth / innerHeight; cam.position.set(P.x + Math.sin(P.a + w) * R, P.y + 3.1 + (R - 11.5) * .18, P.z + Math.cos(P.a + w) * R); cam.lookAt(P.x, P.y + (tall ? .4 : .15), P.z); cam.updateProjectionMatrix(); const H = innerHeight * ratio / (2 * Math.tan(cam.fov * Math.PI / 360)); puffs.m.uniforms.h.value = snow.u.h.value = H; sky.mesh.position.copy(cam.position); snow.u.c.value.copy(cam.position); snow.u.t.value = T;
+  const d = sky.u.sun.value; sun.target.position.set(P.x, P.y, P.z); sun.position.set(P.x + d.x * 200, P.y + d.y * 200, P.z + d.z * 200); world.lod(cam.position.x, cam.position.z, scene.fog.far, Q.near); settle(); renderer.setViewport(0, 0, innerWidth, innerHeight); renderer.setScissor(0, 0, innerWidth, innerHeight); renderer.render(scene, cam);
+}
 function render(dt) {
+  if (mode?.podium) return celebrate(dt);
   each(() => drawPlayer(dt));
-  if (mode?.rivals) for (const r of mode.rivals) { const f = r.at(r.s), slope = Math.atan2(r.P[(Math.floor(r.s) + 1) % r.n].y - r.P[Math.floor(r.s) % r.n].y, f.l); pose(r.m, r.x, r.y, r.z, r.a + (r.spin > 0 ? r.spin * 11 : 0), -slope, 0); animateRacer(r.m, { speed: r.v, steer: r.steer, lean: r.steer * .08, boost: r.boost > 0, bark: 0 }, T, dt); }
-  for (const m of [...players.map(p => p.m), ...Object.values(racers)]) m.blob.visible = !Q.shadow;
+  if (mode?.rivals) for (const r of mode.rivals) { const f = r.at(r.s), slope = Math.atan2(r.P[(Math.floor(r.s) + 1) % r.n].y - r.P[Math.floor(r.s) % r.n].y, f.l); pose(r.m, r.x, r.y, r.z, r.a + (r.spin > 0 ? r.spin * 11 : 0), -slope, 0); animateRacer(r.m, { speed: r.v, steer: r.steer, lean: r.steer * .08, boost: r.boost > 0, bark: 0, look: glance(r.m, r.x, r.z, r.a) }, T, dt); }
+  for (const m of [...players.map(p => p.m), ...Object.values(racers)]) { m.blob.visible = !Q.shadow; m.caster.visible = Q.shadow > 0; }
   // Light cycles leave a wall of light behind them.
   const glow = (m, x, y, z, a, v) => { if (m.bike) (m.ribbon ||= new Ribbon(scene, m.glow)).update(x - Math.sin(a) * 1.3, y, z - Math.cos(a) * 1.3, !!mode && Math.abs(v) > 5); };
   if (mode?.rivals) for (const r of mode.rivals) glow(r.m, r.x, r.y, r.z, r.a, r.v); for (const p of players) glow(p.m, p.x, p.y, p.z, p.kart.a, p.kart.speed);
-  each(() => view(dt));
+  settle(); each(() => view(dt));
 }
 function drawPlayer(dt) {
   const spin = kart.spin > 0 ? kart.spin * 12 : 0; pose(bean, kart.x, kart.y, kart.z, kart.a + spin, kart.pitch, -kart.roll);
-  animateRacer(bean, { speed: kart.speed, steer: mode && !mode.over ? kart.steer : Math.sin(T) * .3, lean: kart.drift ? kart.drift * .13 : kart.steer * Math.min(1, kart.speed / 30) * .07, air: kart.air && !kart.hop, boost: kart.boost > 0, bark: S.bark }, T, dt);
+  animateRacer(bean, { speed: kart.speed, steer: mode && !mode.over ? kart.steer : Math.sin(T) * .3, lean: kart.drift ? kart.drift * .13 : kart.steer * Math.min(1, kart.speed / 30) * .07, air: kart.air && !kart.hop, boost: kart.boost > 0, bark: S.bark, look: mode ? glance(bean, kart.x, kart.z, kart.a) : 0 }, T, dt);
   if (kart.drift) bean.body.rotation.y += (kart.drift * .3 - bean.body.rotation.y) * Math.min(1, dt * 9); else bean.body.rotation.y += -bean.body.rotation.y * Math.min(1, dt * 9);
   shield.visible = kart.shield > 0; shield.position.set(kart.x, kart.y + 1, kart.z);
 }
@@ -450,14 +482,16 @@ function view(dt) {
     // A ramp between Bean and the camera (or right beside it) would fill the screen: look over the top of it.
     for (let d = 1; d <= S.camD + 1; d += 1) for (const o of [-1.3, 0, 1.3]) { const q = town.surface(kart.x - Math.sin(S.camA) * d + Math.cos(S.camA) * o, kart.z - Math.cos(S.camA) * d - Math.sin(S.camA) * o, S.camY + 2.5, {}); if (q.ramp) lift = Math.max(lift, q.h + 1.7 - S.camY - H); }
     S.lift = lerp(S.lift || 0, lift, S.snap ? 1 : Math.min(1, dt * 6)); floor = Math.max(floor, S.camY + H + S.lift); cam.position.set(cx + (Math.random() - .5) * sh, Math.max(floor, S.camY + H) + (Math.random() - .5) * sh, cz + (Math.random() - .5) * sh); cam.lookAt(kart.x + Math.sin(S.camA) * 3.5, S.camY + 1.35, kart.z + Math.cos(S.camA) * 3.5); const fov = 60 + v * 12 + (kart.boost > 0 ? 9 : 0); cam.fov += (fov - cam.fov) * (S.snap ? 1 : Math.min(1, dt * 5)); S.snap = false;
-    if (mode.rivals) trail.show(mode.P, mode.idx, true, T, town);
+    // While the lights count down, swing round from the driver's face to the starting view.
+    if (mode.rivals && !mode.go) { const e = clamp((4.6 - mode.count) / 3.3, 0, 1), q = 1 - e * e * (3 - 2 * e); if (q > 0) { const a = S.camA + (cur.i ? 1 : -1) * q * 2.75, r = lerp(S.camD, 4.1, q), h = lerp(H, 1.7, q); cam.position.set(kart.x - Math.sin(a) * r, Math.max(kart.y + h, town.surface(kart.x - Math.sin(a) * r, kart.z - Math.cos(a) * r, kart.y + 2.5, {}).h + .7), kart.z - Math.cos(a) * r); const f = 3.5 * (1 - q); cam.lookAt(kart.x + Math.sin(S.camA) * f, S.camY + lerp(1.35, 1.05, q), kart.z + Math.cos(S.camA) * f); cam.fov = lerp(cam.fov, 50, q); } }
+    if (mode.rivals && (S.odd = !S.odd)) trail.show(mode.P, mode.idx, true, T, town);
     $('speedlines').style.opacity = kart.boost > 0 ? .55 : 0;
   }
   if (!mode) $('speedlines').style.opacity = 0;
   if (cam.aspect < 1) { const f = cam.fov; cam.fov = Math.min(84, f + (1 - cam.aspect) * 26); cam.updateProjectionMatrix(); cam.fov = f; } else cam.updateProjectionMatrix();
-  const v = cur.view, H = v.h * ratio / (2 * Math.tan(cam.fov * Math.PI / 360)); puffs.m.uniforms.h.value = snow.u.h.value = H; sky.mesh.position.copy(cam.position); const d = sky.u.sun.value, g = 150 / 1024 * 8, sx = Math.round((kart.x + Math.sin(S.camA) * 30) / g) * g, sz = Math.round((kart.z + Math.cos(S.camA) * 30) / g) * g; sun.target.position.set(sx, kart.y, sz); sun.position.set(sx + d.x * 200, kart.y + d.y * 200, sz + d.z * 200); snow.u.c.value.copy(cam.position); snow.u.t.value = T;
+  const v = cur.view, H = v.h * ratio / (2 * Math.tan(cam.fov * Math.PI / 360)); puffs.m.uniforms.h.value = snow.u.h.value = H; sky.mesh.position.copy(cam.position); const d = sky.u.sun.value, g = 150 / 1024 * 8, sx = Math.round((kart.x + Math.sin(S.camA) * 30) / g) * g, sz = Math.round((kart.z + Math.cos(S.camA) * 30) / g) * g; sun.target.position.set(sx, kart.y, sz); sun.position.set(sx + d.x * 200, kart.y + d.y * 200, sz + d.z * 200); snow.u.c.value.copy(cam.position); snow.u.t.value = T; for (const o of [sky.mesh, sun, sun.target]) o.updateMatrixWorld();
   world.lod(cam.position.x, cam.position.z, scene.fog.far, Q.near); for (const p of players) p.trail.m.visible = p === cur && !!p.trail.on;
-  const fx = Math.sin(S.camA), fz = Math.cos(S.camA), fur = (m, x, z, max) => { const dx = x - cam.position.x, dz = z - cam.position.z, far = Math.hypot(dx, dz); m.root.visible = !mode || (far < scene.fog.far && dx * fx + dz * fz > -3); for (const f of m.furs) f.count = Math.min(max, far > 70 ? 2 : far > 30 ? 5 : m.layers); }; if (mode?.rivals) for (const r of mode.rivals) fur(r.m, r.x, r.z, 10); for (const p of players) fur(p.m, p.x, p.z, p === cur ? 99 : 10);
+  cam.updateMatrixWorld(); const e = cam.matrixWorld.elements, fl = Math.hypot(e[8], e[10]) || 1; const fx = -e[8] / fl, fz = -e[10] / fl, fur = (m, x, z, max) => { const dx = x - cam.position.x, dz = z - cam.position.z, far = Math.hypot(dx, dz); m.root.visible = !mode || (far < scene.fog.far && dx * fx + dz * fz > -3); coat(m, Math.min(max, Q.fur, far > 70 ? 2 : far > 30 ? 5 : m.layers)); if (m.far !== (m.far = far > 34)) for (const q of m.extras) q.visible = !m.far; }; if (mode?.rivals) for (const r of mode.rivals) fur(r.m, r.x, r.z, 10); for (const p of players) fur(p.m, p.x, p.z, p === cur ? 99 : 10);
   const y = innerHeight - v.y - v.h; renderer.setViewport(v.x, y, v.w, v.h); renderer.setScissor(v.x, y, v.w, v.h); renderer.render(scene, cam);
 }
 let hudT = 0;
@@ -465,8 +499,9 @@ function hud(dt) { if (!mode || (hudT += dt) < .05) return; hudT = 0; each(gauge
 const ACTS = { ball: 'THROW', mud: 'DROP', steak: 'EAT', howl: 'HOWL' };
 function gauges() {
   const it = mode.item, face = it ? ITEMS[it] : WHO[cur.id].icon; if (S.face !== face) { S.face = face; $('act').firstElementChild.textContent = face; $('act').lastElementChild.textContent = it ? ACTS[it] : WHO[cur.id].act; $('act').classList.toggle('hot', !!it); }
-  const mph = $('mph').firstElementChild, s = String(Math.round(Math.abs(kart.speed) * 2.05)); if (mph.textContent !== s) mph.textContent = s; $('meter').firstElementChild.style.transform = `scaleX(${kart.meter / 100})`;
+  const mph = $('mph').firstElementChild, s = String(Math.round(Math.abs(kart.speed) * 2.05)); if (mph.textContent !== s) mph.textContent = s; $('meter').firstElementChild.style.transform = `scaleX(${kart.meter / 100})`; $('meter').classList.toggle('full', kart.meter > 99);
   const w = town.ways[kart.way], nm = kart.road && w ? town.names[w.name] : ''; if (nm) { setText('street', nm); S.st = 1.5; } S.st = (S.st || 0) - .05; $('street').style.opacity = S.st > 0 ? 1 : 0;
+  if (Q === TIERS[0] || Q === TIERS[1]) { if ((S.mapN = (S.mapN || 0) + 1) % 2) return; }
   const c = $('map'), g = c.getContext('2d'), R = 110, z = .62; g.setTransform(1, 0, 0, 1, 0, 0); g.fillStyle = '#5a7746'; g.fillRect(0, 0, 220, 220); g.translate(R, R + 26); g.rotate(kart.a + Math.PI); g.scale(z, z); g.translate(-kart.x, -kart.z); g.drawImage(mapImg, town.x0, town.z0, town.w, town.h); const P = mode.mapPath?.(); if (P) { g.strokeStyle = '#ff5fa2'; g.lineWidth = 9; g.beginPath(); P.forEach(p => g.lineTo(p.x, p.z)); if (mode.rivals) g.closePath(); g.stroke(); }
   mode.mapDots?.((x, zz, col, r) => { const dx = x - kart.x, dz = zz - kart.z, l = Math.hypot(dx, dz), m = 148, q = l > m ? m / l : 1; g.fillStyle = col; g.strokeStyle = '#fff'; g.lineWidth = 3; g.beginPath(); g.arc(kart.x + dx * q, kart.z + dz * q, r / z, 0, 7); g.fill(); g.stroke(); }); g.setTransform(1, 0, 0, 1, R, R + 26); g.fillStyle = '#e23b3b'; g.strokeStyle = '#fff'; g.lineWidth = 3; g.beginPath(); g.moveTo(0, -13); g.lineTo(9, 10); g.lineTo(0, 5); g.lineTo(-9, 10); g.closePath(); g.fill(); g.stroke();
 }
@@ -476,8 +511,8 @@ function frame(now) {
   if (!paused) { acc += dt; let n = 0; while (acc >= 1 / 60 - 1e-4 && n++ < 6) { update(1 / 60); acc -= 1 / 60; } if (n >= 6) acc = 0; }
   render(paused ? 0 : dt); hud(dt); const loud = players.reduce((a, p) => Math.abs(p.kart.speed) > Math.abs(a.kart.speed) ? p : a); snd.engine(loud.kart.speed, loud.input.gas, players.some(p => p.kart.drift && !p.kart.air), !!mode && !paused && !finished(), !loud.kart.road);
   // Trade detail for frame rate on slower machines, and remember what worked.
-  if (tuner && mode && !paused && real < .5) { slowT += real; if (++frames >= 60 && slowT > 1.5) { const t = tuner.feed(frames / slowT); if (t !== null) { store.set('tier' + players.length, t); setTier(t); } frames = slowT = 0; } }
-  if (fpsEl) { fpsN++; if (now - fpsT > 1000) { fpsEl.textContent = `${Math.round(fpsN * 1000 / (now - fpsT))} fps · ${Q.name} · ${innerWidth}×${innerHeight} @${devicePixelRatio} · ${GPU}`; fpsT = now; fpsN = 0; } }
+  if (tuner && mode && !paused && real < .5) { slowT += real; if (++frames >= 60 && slowT > 1.5) { if (tuner.feed(frames / slowT)) { store.set('tier' + players.length, tuner.tier); store.set('scale' + players.length, tuner.scale); setTier(tuner.tier); } frames = slowT = 0; } }
+  if (fpsEl) { fpsN++; if (now - fpsT > 1000) { fpsEl.textContent = `${Math.round(fpsN * 1000 / (now - fpsT))} fps · ${Q.name}${tuner && tuner.scale < 1 ? ' ×' + tuner.scale : ''} · ${innerWidth}×${innerHeight} @${devicePixelRatio} · ${GPU}`; fpsT = now; fpsN = 0; } }
 }
 // Add ?fps to the address to see speed and hardware details.
 let fpsEl = null, fpsT = 0, fpsN = 0; if (new URLSearchParams(location.search).has('fps')) { fpsEl = document.createElement('div'); fpsEl.id = 'fps'; document.body.append(fpsEl); }

@@ -309,13 +309,13 @@ export const THEMES = {
   xmas: { name: 'Cornish Christmas', icon: '🎄', top: '#0a1233', mid: '#26346b', low: '#6d6a97', sun: '#a9bfff', sunI: 1.15, hemi: '#7f92d8', ground: '#7a82b4', hemiI: 2.0, dir: [.4, .7, -.45], fog: '#46507f', near: 90, far: 950, win: 1.35, exp: 1.1, snow: 1 },
 };
 export function makeSky(scene) {
-  const u = { top: { value: new THREE.Color() }, mid: { value: new THREE.Color() }, low: { value: new THREE.Color() }, sunC: { value: new THREE.Color() }, sun: { value: new THREE.Vector3(0, 1, 0) }, t: uniforms.time, stars: { value: 0 } };
+  const u = { top: { value: new THREE.Color() }, mid: { value: new THREE.Color() }, low: { value: new THREE.Color() }, sunC: { value: new THREE.Color() }, sun: { value: new THREE.Vector3(0, 1, 0) }, t: uniforms.time, stars: { value: 0 }, oct: { value: 5 } };
   const m = new THREE.Mesh(new THREE.SphereGeometry(3200, 32, 20), new THREE.ShaderMaterial({ side: THREE.BackSide, depthWrite: false, fog: false, uniforms: u,
     vertexShader: 'varying vec3 d; void main(){ d = position; gl_Position = projectionMatrix*modelViewMatrix*vec4(position,1.); }',
-    fragmentShader: `varying vec3 d; uniform vec3 top,mid,low,sunC,sun; uniform float t,stars;
+    fragmentShader: `varying vec3 d; uniform vec3 top,mid,low,sunC,sun; uniform float t,stars,oct;
       float h(vec2 p){ return fract(sin(dot(p,vec2(127.1,311.7)))*43758.5453); }
       float n(vec2 p){ vec2 i=floor(p),f=fract(p); f=f*f*(3.-2.*f); return mix(mix(h(i),h(i+vec2(1,0)),f.x),mix(h(i+vec2(0,1)),h(i+vec2(1,1)),f.x),f.y); }
-      float fbm(vec2 p){ float a=.5,s=0.; for(int i=0;i<5;i++){ s+=a*n(p); p=p*2.03+7.1; a*=.5; } return s; }
+      float fbm(vec2 p){ float a=.5,s=0.; for(int i=0;i<5;i++){ if(float(i)>=oct){ s+=a; break; } s+=a*n(p); p=p*2.03+7.1; a*=.5; } return s; }
       void main(){ vec3 v=normalize(d); float y=v.y; vec3 c=mix(low,mid,smoothstep(-.02,.22,y)); c=mix(c,top,smoothstep(.15,.75,y));
         float s=max(dot(v,sun),0.); c+=sunC*(pow(s,900.)*3.+pow(s,24.)*.28+pow(s,5.)*.12);
         if(y>.02){ vec2 q=v.xz/(y+.16)*1.25; float f=smoothstep(.5,.82,fbm(q+t*.006)); vec3 cc=mix(mix(low,vec3(1.),.45),sunC,.35*pow(s,3.)); c=mix(c,cc*(stars>.5?.35:1.),f*smoothstep(.02,.2,y)*.75);

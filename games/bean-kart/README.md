@@ -7,7 +7,7 @@ Vite + Three.js. Published at `/bean-kart/`.
 
 Bean (kart), Lola (pink electric car), Asa (game-controller buggy), Indigo (green pickup), Dan (angular steel truck)
 and Tiger (light cycle). They all drive the same; each has their own shout and victory line. Rivals are picked from
-whoever is left, plus the wild animals.
+whoever is left, plus the wild animals. Boosts and shouts leave each driver's own shapes behind.
 
 ## Modes
 
@@ -38,8 +38,9 @@ The game has its own keyboard, touch and gamepad handling, so it does not load `
 ## Tesla and other slow screens
 
 `src/quality.js` holds four graphics levels. **Graphics: Auto** picks a starting level from the browser (Teslas
-have an Intel or a faster AMD screen computer), steps down when the frame rate is low and remembers the result for
-one and two players separately. Players can also choose a level on the title or pause screen. Add `?fps` to the
+have an Intel or a faster AMD screen computer), lowers the resolution a little and then the
+detail when the frame rate is low, and remembers the result for
+one and two players separately. The two lowest levels draw smooth coats in place of layered fur. Players can also choose a level on the title or pause screen. Add `?fps` to the
 address to show the frame rate, level, screen size and graphics chip. A web page cannot read a Tesla's steering
 wheel or pedals.
 

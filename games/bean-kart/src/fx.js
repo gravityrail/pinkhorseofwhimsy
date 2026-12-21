@@ -2,15 +2,34 @@
 import * as THREE from 'three';
 import { canvas, tex } from './kit.js';
 
+/** Particle shapes. 0 is a soft puff; the rest are tiles in a small picture sheet. */
+export const SHAPE = { puff: 0, star: 1, heart: 2, note: 3, flower: 4, paw: 5, paper: 6, ball: 7 };
+function sheet() {
+  const t = tex(canvas(256, 128, g => {
+    const at = (i, f) => { g.save(); g.translate((i % 4) * 64 + 32, (i >> 2) * 64 + 32); g.fillStyle = '#fff'; f(); g.restore(); }, dot = (x, y, r, r2 = r) => { g.beginPath(); g.ellipse(x, y, r, r2, 0, 0, 7); g.fill(); };
+    at(1, () => { g.beginPath(); for (let k = 0; k < 10; k++) { const a = k * Math.PI / 5 - Math.PI / 2, r = k % 2 ? 12 : 27; g.lineTo(Math.cos(a) * r, Math.sin(a) * r); } g.fill(); });
+    at(2, () => { g.beginPath(); g.moveTo(0, 24); g.bezierCurveTo(-42, -6, -20, -34, 0, -12); g.bezierCurveTo(20, -34, 42, -6, 0, 24); g.fill(); });
+    at(3, () => { dot(-12, 16, 9, 7); dot(14, 11, 9, 7); g.fillRect(-7, -20, 5, 36); g.fillRect(18, -24, 5, 36); g.beginPath(); g.moveTo(-7, -20); g.lineTo(23, -26); g.lineTo(23, -15); g.lineTo(-7, -9); g.fill(); });
+    at(4, () => { for (let k = 0; k < 6; k++) { const a = k * 1.047; dot(Math.cos(a) * 14, Math.sin(a) * 14, 10); } g.fillStyle = '#777'; dot(0, 0, 8); });
+    at(5, () => { dot(0, 10, 14, 12); for (const [x, y] of [[-18, -4], [-7, -16], [7, -16], [18, -4]]) dot(x, y, 6, 8); });
+    at(6, () => g.fillRect(-18, -12, 36, 24));
+    at(7, () => { dot(0, 0, 25); g.fillStyle = '#222'; dot(0, 0, 8); for (let k = 0; k < 5; k++) { const a = k * 1.2566 - 1.57; dot(Math.cos(a) * 20, Math.sin(a) * 20, 5); } });
+  }), false); t.flipY = false; return t;
+}
 export class Puffs {
   constructor(scene, n = 420) {
-    this.n = n; this.i = 0; this.p = new Float32Array(n * 3).fill(-9999); this.c = new Float32Array(n * 4); this.s = new Float32Array(n); this.d = Array.from({ length: n }, () => ({ life: 0 }));
-    const g = this.g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.BufferAttribute(this.p, 3)); g.setAttribute('col', new THREE.BufferAttribute(this.c, 4)); g.setAttribute('size', new THREE.BufferAttribute(this.s, 1));
-    const m = new THREE.ShaderMaterial({ transparent: true, depthWrite: false, uniforms: { h: { value: 800 } }, vertexShader: 'attribute vec4 col; attribute float size; varying vec4 v; uniform float h; void main(){ v=col; vec4 q=modelViewMatrix*vec4(position,1.); gl_Position=projectionMatrix*q; gl_PointSize=min(180.,size*h/-q.z); }', fragmentShader: 'varying vec4 v; void main(){ float d=length(gl_PointCoord-.5); gl_FragColor=vec4(v.rgb,v.a*smoothstep(.5,.12,d)); }' });
-    this.m = m; const o = new THREE.Points(g, m); o.frustumCulled = false; scene.add(o);
+    this.n = n; this.i = 0; this.alive = 0; this.p = new Float32Array(n * 3).fill(-9999); this.c = new Float32Array(n * 4); this.s = new Float32Array(n); this.k = new Float32Array(n * 2); this.d = Array.from({ length: n }, () => ({ life: 0 }));
+    const g = this.g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.BufferAttribute(this.p, 3)); g.setAttribute('col', new THREE.BufferAttribute(this.c, 4)); g.setAttribute('size', new THREE.BufferAttribute(this.s, 1)); g.setAttribute('kind', new THREE.BufferAttribute(this.k, 2));
+    const m = new THREE.ShaderMaterial({ transparent: true, depthWrite: false, uniforms: { h: { value: 800 }, t: { value: sheet() } }, vertexShader: 'attribute vec4 col; attribute float size; attribute vec2 kind; varying vec4 v; varying vec4 r; uniform float h; void main(){ v=col; r=vec4(floor(mod(kind.x,4.)),floor(kind.x/4.),cos(kind.y),sin(kind.y)); vec4 q=modelViewMatrix*vec4(position,1.); gl_Position=projectionMatrix*q; gl_PointSize=min(180.,size*h/-q.z); }',
+      fragmentShader: 'varying vec4 v; varying vec4 r; uniform sampler2D t; void main(){ vec2 q=gl_PointCoord-.5; if(r.x+r.y<.5){ gl_FragColor=vec4(v.rgb,v.a*smoothstep(.5,.12,length(q))); return; } q=vec2(q.x*r.z-q.y*r.w,q.x*r.w+q.y*r.z); if(max(abs(q.x),abs(q.y))>.49) discard; vec4 c=texture2D(t,(floor(r.xy+.5)+q+.5)/vec2(4.,2.)); if(c.a<.05) discard; gl_FragColor=vec4(v.rgb*c.rgb,min(1.,v.a*1.6)*c.a); }' });
+    this.m = m; const o = this.o = new THREE.Points(g, m); o.frustumCulled = false; scene.add(o);
   }
-  add(x, y, z, vx, vy, vz, size, life, r, g, b, a = .6, grow = 1.5, grav = 0) { const k = this.i = (this.i + 1) % this.n; Object.assign(this.d[k], { life, max: life, vx, vy, vz, size, a, grow, grav }); this.p.set([x, y, z], k * 3); this.c.set([r, g, b, a], k * 4); this.s[k] = size; }
-  update(dt) { for (let k = 0; k < this.n; k++) { const d = this.d[k]; if (d.life <= 0) continue; d.life -= dt; if (d.life <= 0) { this.p[k * 3 + 1] = -9999; continue; } d.vy -= d.grav * dt; this.p[k * 3] += d.vx * dt; this.p[k * 3 + 1] += d.vy * dt; this.p[k * 3 + 2] += d.vz * dt; const t = d.life / d.max; this.c[k * 4 + 3] = d.a * t; this.s[k] = d.size * (1 + (1 - t) * d.grow); } for (const a of ['position', 'col', 'size']) this.g.attributes[a].needsUpdate = true; }
+  add(x, y, z, vx, vy, vz, size, life, r, g, b, a = .6, grow = 1.5, grav = 0, shape = 0, spin = 0) { const k = this.i = (this.i + 1) % this.n; Object.assign(this.d[k], { life, max: life, vx, vy, vz, size, a, grow, grav, spin }); this.p[k * 3] = x; this.p[k * 3 + 1] = y; this.p[k * 3 + 2] = z; this.c[k * 4] = r; this.c[k * 4 + 1] = g; this.c[k * 4 + 2] = b; this.c[k * 4 + 3] = a; this.s[k] = size; this.k[k * 2] = shape; this.k[k * 2 + 1] = spin ? Math.random() * 6 : (Math.random() - .5) * .5; this.alive = 1; }
+  update(dt) {
+    if (!this.alive) { this.o.visible = false; return; } this.o.visible = true; this.alive = 0;
+    for (let k = 0; k < this.n; k++) { const d = this.d[k]; if (d.life <= 0) continue; this.alive++; d.life -= dt; if (d.life <= 0) { this.p[k * 3 + 1] = -9999; continue; } d.vy -= d.grav * dt; this.p[k * 3] += d.vx * dt; this.p[k * 3 + 1] += d.vy * dt; this.p[k * 3 + 2] += d.vz * dt; const t = d.life / d.max; this.c[k * 4 + 3] = d.a * t; this.s[k] = d.size * (1 + (1 - t) * d.grow); this.k[k * 2 + 1] += d.spin * dt; }
+    for (const a of ['position', 'col', 'size', 'kind']) this.g.attributes[a].needsUpdate = true;
+  }
 }
 export class PawTrail {
   constructor(scene, n = 34) {

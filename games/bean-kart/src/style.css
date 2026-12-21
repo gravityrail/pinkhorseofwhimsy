@@ -88,3 +88,15 @@ body.touching #card{bottom:auto;top:84px;max-width:46vw}
 #menu.title .who{width:146px;text-align:center;padding:10px 6px}#menu.title .who em{float:none;margin:0;font-size:36px}#menu.title .who b{margin:2px 0;font-size:19px}
 @media (max-width:700px){#menu.title .cast{gap:8px}#menu.title .who{width:calc(33% - 8px)}#menu.title .who em{font-size:28px}#menu.title .who b{font-size:16px}}
 @media (max-height:520px){#menu.title .cast{gap:8px}#menu.title .who{width:106px;padding:5px}#menu.title .who em{font-size:22px}#menu.title .who b{font-size:15px}#menu.title .go{min-height:44px;padding:8px 26px}}
+/* Paw-print wipe between screens. */
+#wipe{position:fixed;inset:-2px;background:radial-gradient(circle at 50% 45%,#ff7fb5,#e2397f);display:grid;place-items:center;font-size:30vmin;pointer-events:none;transform:translateY(101%);visibility:hidden;z-index:8}
+#wipe.in{visibility:visible;pointer-events:auto;transform:none;transition:transform .28s cubic-bezier(.3,.8,.4,1)}#wipe.out{visibility:visible;transform:translateY(-101%);transition:transform .4s cubic-bezier(.6,0,.8,.4)}
+.place{transform-origin:0 50%}.place.up{animation:up1 .5s}@keyframes up1{30%{transform:scale(1.55) rotate(-6deg)}}
+.meter.full{animation:full .7s infinite alternate}@keyframes full{to{border-color:var(--gold);transform:scale(1.04)}}
+.go,.chip{transition:transform .1s}.go:active,.chip:active{transform:translateY(4px)}
+/* Results sit under the winners' podium. */
+#menu.results{justify-content:flex-start}#menu.results h1{font-size:clamp(30px,6vmin,58px);text-shadow:0 3px 0 var(--ink),0 6px 18px rgba(0,0,0,.5);color:var(--gold);-webkit-text-stroke:.03em var(--ink);paint-order:stroke fill}#menu.results .gap{flex:1 1 0;min-height:120px}
+#menu.results .table{display:grid;grid-template-rows:repeat(3,auto);grid-auto-flow:column;grid-auto-columns:1fr;column-gap:36px;width:min(640px,100%);padding:10px 22px}
+@media (max-height:520px){#menu.results .table{font-size:14px;padding:5px 18px}#menu.results .table div{padding:1px 0}#menu.results .go{min-height:44px;padding:8px 22px;font-size:18px}#menu.results{gap:8px}}
+@media (max-width:600px){#menu.results .table{column-gap:16px;font-size:14px;padding:8px 12px}#menu.results .table div{gap:8px}#menu.results .go{padding:10px 16px;font-size:17px}}
+@media (prefers-reduced-motion:reduce){.meter.full,.place.up{animation:none}}

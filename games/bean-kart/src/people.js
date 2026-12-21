@@ -10,7 +10,7 @@ export function buildPerson(c, { Fur, BALL, BIG, L, D, mat, glowMat, shiny }) {
   if (c.dress) {
     b.add(BALL, c.top, 0, .42, .03, 0, 0, 0, .25, .19, .2); b.add(BALL, c.top, 0, .25, 0, 0, 0, 0, .2, .2, .17); b.add(BALL, c.top, 0, .06, 0, 0, 0, 0, .34, .2, .28); b.add(BALL, c.top, 0, .08, .26, 0, 0, 0, .33, .14, .36);
     b.add(new THREE.TorusGeometry(.195, .022, 6, 20), c.trim, 0, .27, 0, Math.PI / 2, 0, 0, 1, .87, 1);
-    const r = rand(12), petal = new THREE.SphereGeometry(1, 6, 4), cols = ['#ff7fb0', '#ffd23f', '#ffffff', '#ff9a5a']; // a garden's worth of flowers
+    const r = rand(12), petal = new THREE.OctahedronGeometry(1.15), cols = ['#ff7fb0', '#ffd23f', '#ffffff', '#ff9a5a']; // a garden's worth of flowers
     for (const [cx, cy, cz, sx, sy, sz, n] of [[0, .42, .03, .25, .19, .2, 16], [0, .06, 0, .34, .2, .28, 22], [0, .08, .26, .33, .14, .36, 18]]) for (let i = 0; i < n; i++) { const a = r() * 6.283, v = r() * 1.5 - .5, q = Math.sqrt(Math.max(0, 1 - v * v)), x = Math.cos(a) * q, z = Math.sin(a) * q, col = cols[i % 4]; for (let j = 0; j < 5; j++) { const t = j * 1.2566; b.add(petal, col, cx + x * sx * 1.01 + Math.cos(t) * .02 * -z, cy + v * sy * 1.01 + Math.sin(t) * .02, cz + z * sz * 1.01 + Math.cos(t) * .02 * x, 0, 0, 0, .014); } b.add(petal, col === '#ffd23f' ? '#c4572a' : '#ffd23f', cx + x * sx * 1.03, cy + v * sy * 1.03, cz + z * sz * 1.03, 0, 0, 0, .012); }
   } else {
     b.add(BIG, c.top, 0, .3 + up * .35, 0, 0, 0, 0, .235 * w, .3 + up * .35, .17 * w); b.add(BALL, c.pants, 0, .05, .02, 0, 0, 0, .23 * w, .13, .2); if (c.trim) b.add(new THREE.TorusGeometry(.1, .025, 6, 16), c.trim, 0, sh + .07, .02, Math.PI / 2);
@@ -44,5 +44,6 @@ export function buildPerson(c, { Fur, BALL, BIG, L, D, mat, glowMat, shiny }) {
   if (c.extra === 'pop') { for (const s of [-1, 1]) { k.add(BALL, '#ff3f98', s * .1, .345, .16, -.75, 0, 0, .085, .07, .02); k.ball(s * .262, -.045, .02, .022, '#ffe27a', true); } k.beam([-.03, .35, .17], [.03, .35, .17], .012, '#ffe27a'); k.beam([.26, .03, .04], [.12, -.1, .27], .008, '#2a2a33'); k.ball(.11, -.105, .275, .022, '#2a2a33'); }
   if (c.extra === 'flower') { for (let i = 0; i < 6; i++) { const a = i * 1.047; k.add(BALL, '#ff6fa8', -.235 + Math.cos(a) * .05, .23 + Math.sin(a) * .06, .15, 0, -.6, 0, .042, .042, .02); } k.ball(-.245, .23, .17, .028, '#ffd23f'); }
   if (c.extra === 'band') k.add(new THREE.TorusGeometry(.262, .026, 6, 26), '#ffffff', 0, .2, -.01, Math.PI / 2 - .12, 0, 0, 1, 1, 1.6);
-  head.add(fur(h), k.mesh(mat, glowMat)); an.scale.setScalar(c.big || 1); return { an, head, tail, furs };
+  const lids = new Kit(); for (const s of [-1, 1]) lids.add(BALL, c.skin, s * .099, .078, .216, 0, s * .28, 0, .07, .083, .066); const lid = lids.mesh(mat); lid.visible = false;
+  head.add(fur(h), k.mesh(mat, glowMat), lid); an.scale.setScalar(c.big || 1); return { an, head, tail, furs, lids: lid };
 }
