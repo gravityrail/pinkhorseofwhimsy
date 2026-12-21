@@ -78,9 +78,12 @@ test('graphics start low on Tesla computers and lower still for two players', ()
   assert.equal(amd, 2); assert.equal(intel, 1); assert.equal(forPlayers(amd, 2), 1); assert.equal(forPlayers(intel, 2), 0); assert.equal(guessTier('Macintosh', 'Apple M5'), 3);
 });
 
-test('the tuner steps down when slow, keeps what helps, and undoes a step that does not', () => {
-  const a = new Tuner(3); a.feed(10); assert.equal(a.feed(25), 2); a.feed(5); assert.equal(a.feed(35), 1); a.feed(5); assert.equal(a.feed(55), null); assert.equal(a.tier, 1);
-  const capped = new Tuner(3); capped.feed(30); assert.equal(capped.feed(30), 2); capped.feed(30); assert.equal(capped.feed(30), 3); assert.equal(capped.feed(30), null);
+test('the tuner lowers resolution before detail, keeps what helps, and undoes steps that do not', () => {
+  const run = (t, ...f) => { for (const x of f) { t.feed(x); t.feed(x); } return [t.tier, t.scale]; };
+  assert.deepEqual(run(new Tuner(2), 60), [2, 1]); assert.deepEqual(run(new Tuner(2), 48, 58), [2, .85]);
+  const slow = new Tuner(2); slow.feed(20); slow.feed(20); slow.feed(0); slow.feed(24); assert.deepEqual([slow.tier, slow.scale], [2, .72]); slow.feed(0); slow.feed(28); assert.deepEqual([slow.tier, slow.scale], [1, .85]);
+  const capped = new Tuner(2); for (let i = 0; i < 9; i++) capped.feed(30); assert.deepEqual([capped.tier, capped.scale, capped.done], [2, 1, true]);
+  const floor = new Tuner(0, .72); for (let i = 0; i < 9; i++) assert.equal(floor.feed(15), false);
 });
 
 test('the first race lines up on High Street', () => {
