@@ -33,3 +33,22 @@ export class Skids {
 export class Snow {
   constructor(scene, n = 1600) { const p = new Float32Array(n * 3); for (let i = 0; i < n * 3; i++) p[i] = Math.random() * 60; const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.BufferAttribute(p, 3)); this.u = { c: { value: new THREE.Vector3() }, t: { value: 0 }, h: { value: 800 } }; this.o = new THREE.Points(g, new THREE.ShaderMaterial({ transparent: true, depthWrite: false, uniforms: this.u, vertexShader: 'uniform vec3 c; uniform float t,h; void main(){ vec3 p=position; p.y-=t*3.2; p.x+=sin(t*.8+position.z)*1.2+t*.7; p=mod(p-c,60.)-30.+c; vec4 q=viewMatrix*vec4(p,1.); gl_Position=projectionMatrix*q; gl_PointSize=min(16.,h*.075/-q.z); }', fragmentShader: 'void main(){ float d=length(gl_PointCoord-.5); gl_FragColor=vec4(1.,1.,1.,.85*smoothstep(.5,.1,d)); }' })); this.o.frustumCulled = false; scene.add(this.o); }
 }
+/** The glowing wall of light left behind a light cycle, with a strip on the road so its rider sees it too. */
+export class Ribbon {
+  constructor(scene, color, n = 44) {
+    this.n = n; this.pts = []; this.p = new Float32Array(n * 12); this.c = new Float32Array(n * 12); this.col = new THREE.Color(color); const g = this.g = new THREE.BufferGeometry(), ix = [];
+    for (let i = 0; i + 1 < n; i++) for (const o of [0, 2]) { const a = i * 4 + o; ix.push(a, a + 1, a + 4, a + 1, a + 5, a + 4); }
+    g.setAttribute('position', new THREE.BufferAttribute(this.p, 3)); g.setAttribute('color', new THREE.BufferAttribute(this.c, 3)); g.setIndex(ix); this.m = new THREE.Mesh(g, new THREE.MeshBasicMaterial({ vertexColors: true, transparent: true, opacity: .8, blending: THREE.AdditiveBlending, depthWrite: false, side: THREE.DoubleSide, fog: false })); this.m.frustumCulled = false; scene.add(this.m);
+  }
+  update(x, y, z, on) {
+    const q = this.pts; this.m.visible = on; if (!on) { q.length = 0; return; } if (q[0] && Math.hypot(x - q[0][0], z - q[0][2]) > 9) q.length = 0;
+    const l = q[0]; if (!l || Math.hypot(x - l[0], z - l[2]) > .8) { q.unshift([x, y, z]); if (q.length > this.n - 1) q.pop(); }
+    const at = i => i ? q[Math.min(i - 1, q.length - 1)] : [x, y, z]; let rx = .2, rz = 0;
+    for (let i = 0; i < this.n; i++) {
+      const e = at(i), b = at(i + 1), dx = e[0] - b[0], dz = e[2] - b[2], d = Math.hypot(dx, dz), f = (1 - i / this.n) ** 1.5 * .75; if (d > .05) { rx = dz / d * .2; rz = -dx / d * .2; }
+      this.p.set([e[0], e[1] + .12, e[2], e[0], e[1] + .85, e[2], e[0] - rx, e[1] + .13, e[2] - rz, e[0] + rx, e[1] + .13, e[2] + rz], i * 12);
+      for (let o = 0; o < 4; o++) { const v = o ? f : f * .35; this.c.set([this.col.r * v, this.col.g * v, this.col.b * v], i * 12 + o * 3); }
+    }
+    this.g.attributes.position.needsUpdate = this.g.attributes.color.needsUpdate = true;
+  }
+}

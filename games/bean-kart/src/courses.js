@@ -1,5 +1,7 @@
 // Race circuits are waypoints on the real street graph; the router fills in the roads.
 export const COURSES = [
+  { id: 'high', name: 'High Street Home Run', icon: '🏡', laps: 3, start: [-309, -96], blurb: 'Off the line on High Street, along Main, down Mill and home up Neal.',
+    pts: [[-298, -124], [4, -66], [-23, 137], [-169, 46], [-350, -14]] },
   { id: 'mill', name: 'Mill Street Dash', icon: '🏘️', laps: 3, blurb: 'Past the Del Oro, down to Lola’s corner and back by the Holbrooke.',
     pts: [[2, -30], [-23, 137], [-146, 290], [-232, 226], [-143, -77]] },
   { id: 'freeway', name: 'Golden Center Zoomies', icon: '🛣️', laps: 1, blurb: 'Flat-out down the freeway, then home along Auburn Street.',

@@ -1,12 +1,18 @@
 # Bean Kart
 
-Bean, a very fluffy white dog, drives a go-kart around a 3D Grass Valley, California.
+Bean, a very fluffy white dog, drives a go-kart around a 3D Grass Valley, California, with his family.
 Vite + Three.js. Published at `/bean-kart/`.
+
+## Drivers
+
+Bean (kart), Lola (pink electric car), Asa (game-controller buggy), Indigo (green pickup), Dan (angular steel truck)
+and Tiger (light cycle). They all drive the same; each has their own shout and victory line. Rivals are picked from
+whoever is left, plus the wild animals.
 
 ## Modes
 
-- **Grand Prix**: four courses on real streets against five rivals, with items and drift boosts.
-- **2 Players**: Bean against Tiger on a split screen, on the same four courses with four rivals. The trailing player gets a small speed boost, and has 60 seconds to finish once the other is home.
+- **Grand Prix**: five courses on real streets, starting on High Street, against five rivals, with items and drift boosts.
+- **2 Players**: any two drivers on a split screen, on the same courses with four rivals. The trailing player gets a small speed boost, and has 60 seconds to finish once the other is home.
 - **Pasty Express**: deliver hot pasties before the clock runs out.
 - **Sniff Around**: free roam. Stamp 18 landmarks, find 50 golden bones, bark at squirrels.
 
@@ -59,6 +65,8 @@ sh tools/fetch-map.sh
 python3 tools/build-map.py
 ```
 
+`python3 tools/build-music.py` re-renders the soundtrack into `public/audio/` (needs numpy and ffmpeg).
+
 Building fronts, heights without data, and the hand-built landmark models are stylised rather than surveyed.
 `src/town.js`, `src/kart.js` and `src/courses.js` hold the map, driving and course logic without Three.js, so
 the tests run in plain Node.
@@ -67,4 +75,5 @@ the tests run in plain Node.
 
 - Map data © [OpenStreetMap contributors](https://www.openstreetmap.org/copyright), available under the ODbL. The derived `public/data/town.json` is shared under the same licence.
 - Elevation: Mapzen/AWS Terrain Tiles, using USGS 3DEP data.
-- Models, textures, sound effects and music are generated in code.
+- Models, textures and sound effects are generated in code.
+- Music: rendered by `tools/build-music.py`. "Zoomies" and "Golden Hour" are original; "Cornish Christmas" arranges Deck the Halls and Jingle Bells, both public domain.

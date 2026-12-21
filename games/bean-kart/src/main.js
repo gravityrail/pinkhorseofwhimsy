@@ -5,7 +5,7 @@ import { buildLandmarks, LANDMARKS } from './landmarks.js';
 import { makeRacer, setDetail, animateRacer, makeSquirrel, makeBone, makeCar, CAST } from './critters.js';
 import { Kart, Rival, speedProfile, TOP, BOOST } from './kart.js';
 import { COURSES } from './courses.js';
-import { Puffs, PawTrail, Skids, Snow } from './fx.js';
+import { Puffs, PawTrail, Skids, Snow, Ribbon } from './fx.js';
 import { inputs, initInput, bindPads, setDuo, poll, isTouch } from './input.js';
 import { TIERS, guessTier, forPlayers, Tuner } from './quality.js';
 import { Kit, rand, sign, canvas, tex } from './kit.js';
@@ -41,13 +41,29 @@ function fog() { const t = THEMES[theme]; scene.fog.near = t.near * Q.reach; sce
 // The names on this line always belong to the player being updated or drawn; use(p) switches them.
 let bean, kart, S, cam, trail, skids, shield, input;
 let all = [], players = [], town, world, marks, puffs, snow, mapImg, theme = store.get('theme', 'day'), mode = null, paused = false, menuOpen = true, T = 0;
-const racers = {};
+/** Where the title screen and the free-driving modes begin: x, z, heading. */
+const HOME = [-311, -90, 2.726];
+const racers = {}, heroes = {};
+/** Playable drivers, in menu order. */
+const WHO = {
+  bean: { icon: '🐶', act: 'BARK', cheer: 'GOOD DOG!', best: 'Best dog in Grass Valley!', still: 'Still a very good dog.', text: 'Fluffy, fearless and full of zoomies.' },
+  lola: { icon: '💖', act: 'SING', cheer: 'ICONIC!', best: 'Number one hit!', still: 'Still the best dressed.', text: 'Pink electric ride, squishies on the back and K-pop turned all the way up.' },
+  asa: { icon: '⚽', act: 'WHISTLE', cheer: 'GOAAAL!', best: 'High score!', still: 'Rematch! Rematch!', text: 'Soccer, basketball, video games: this buggy has all three.' },
+  indigo: { icon: '🌺', act: 'CLANG', cheer: 'DELICIOUS!', best: '100% correct!', still: 'Solid working. Needs more salt.', text: 'Dinner is in the back of the green pickup, and she has done the maths.' },
+  dan: { icon: '🦘', act: 'COO-EE', cheer: 'TOO EASY!', best: 'Bonza! Fair dinkum winner!', still: 'No worries, mate.', text: 'Tall Aussie, stainless-steel truck, surfboard just in case.' },
+  tiger: { icon: '🐯', act: 'PURR', cheer: 'PURRFECT!', best: 'The cat’s whiskers!', still: 'Tiger meant to do that.', text: 'Rides a light cycle. Will drool on you. Snuggles available.' },
+};
+const who = [store.get('who1', 'bean'), store.get('who2', 'tiger')].map((id, i) => WHO[id] ? id : ['bean', 'tiger'][i]); if (who[0] === who[1]) who[1] = who[0] === 'tiger' ? 'bean' : 'tiger';
 const HUD = ['speedlines', 'hud', 'touch', 'place', 'lap', 'timer', 'street', 'map', 'mph', 'meter', 'item', 'goal', 'big', 'toast', 'wrong', 'act'];
 class Player {
   constructor(i, id) {
-    this.i = i; this.id = id; this.name = CAST[id].name; this.r = {}; this.S = { bark: 0, barkCd: 0, shake: 0, camA: 0, camY: 0, camD: 6, toastT: 0 }; this.kart = new Kart(town); this.input = inputs[i]; this.cam = new THREE.PerspectiveCamera(62, 1, .5, 4200);
-    this.m = makeRacer(id, true, TIERS[startTier(1)].fur); this.trail = new PawTrail(scene); this.skids = new Skids(scene); this.shield = new THREE.Mesh(new THREE.SphereGeometry(1.75, 24, 16), new THREE.MeshBasicMaterial({ color: 0xffd84b, transparent: true, opacity: .2, depthWrite: false })); scene.add(this.m.root, this.shield);
+    this.i = i; this.r = {}; this.S = { bark: 0, barkCd: 0, shake: 0, camA: 0, camY: 0, camD: 6, toastT: 0 }; this.kart = new Kart(town); this.input = inputs[i]; this.cam = new THREE.PerspectiveCamera(62, 1, .5, 4200);
+    this.setChar(id); this.trail = new PawTrail(scene); this.skids = new Skids(scene); this.shield = new THREE.Mesh(new THREE.SphereGeometry(1.75, 24, 16), new THREE.MeshBasicMaterial({ color: 0xffd84b, transparent: true, opacity: .2, depthWrite: false })); scene.add(this.shield);
     const root = $('viewT').content.firstElementChild.cloneNode(true); $('views').append(root); this.el = { root }; for (const k of HUD) this.el[k] = root.querySelector('.' + k); bindPads(root, i);
+  }
+  setChar(id) {
+    if (this.id === id) return; if (this.m) { this.m.root.visible = false; this.m.ribbon?.update(0, 0, 0, false); }
+    this.id = id; this.name = CAST[id].name; this.S.face = null; this.m = heroes[id] ||= makeRacer(id, true, TIERS[startTier(1)].fur); if (!this.m.root.parent) scene.add(this.m.root); this.m.root.visible = true; if (cur === this) use(this);
   }
   get x() { return this.kart.x; } get y() { return this.kart.y; } get z() { return this.kart.z; }
 }
@@ -55,7 +71,7 @@ function use(p) { cur = p; bean = p.m; kart = p.kart; S = p.S; cam = p.cam; trai
 /** Run fn once as each player. */
 function each(fn) { for (const p of players) { use(p); fn(p); } use(players[0]); }
 function setPlayers(n) {
-  if (n > 1 && !all[1]) all.push(new Player(1, 'tiger')); players = all.slice(0, n); all.forEach((p, i) => { p.el.root.hidden = i >= n; p.m.root.visible = i < n; p.shield.visible = false; p.trail.hide(); p.kart.help = 1; p.r = {}; }); use(players[0]); setDuo(n > 1);
+  if (n > 1 && !all[1]) all.push(new Player(1, who[1])); players = all.slice(0, n); all.forEach((p, i) => { p.el.root.hidden = i >= n; p.m.root.visible = i < n; p.shield.visible = false; p.trail.hide(); p.kart.help = 1; p.r = {}; }); use(players[0]); setDuo(n > 1);
   const t = startTier(n); tuner = gfx === 'auto' ? new Tuner(t) : null; frames = slowT = 0; setTier(t);
 }
 const showTouch = on => players.forEach(p => { p.el.touch.hidden = !on; }), wantTouch = () => isTouch() || (players.length > 1 && navigator.maxTouchPoints > 0), finished = () => mode.done ?? mode.over;
@@ -77,14 +93,14 @@ async function boot() {
   say('Polishing the Del Oro'); await new Promise(r => setTimeout(r)); marks = buildLandmarks(town, world, scene); world.cull(marks.group);
   say('Fluffing the dog'); await new Promise(r => setTimeout(r));
   setDetail(startTier(1) < 3); puffs = new Puffs(scene); snow = new Snow(scene);
-  all.push(new Player(0, 'bean')); setPlayers(1); mapImg = drawMap(); town.ramps = [];
+  all.push(new Player(0, who[0])); setPlayers(1); mapImg = drawMap(); town.ramps = [];
   setTheme(THEMES[theme] ? theme : 'day'); addEventListener('resize', resize);
   initInput({ bark, reset: respawn, pause: () => { if (mode && !finished()) paused ? resume() : pause(); }, mute: () => snd.setMuted(!snd.isMuted()), nav, touch: () => { if (mode && !menuOpen) showTouch(true); } });
   $('btnPause').onclick = pause; document.addEventListener('visibilitychange', () => { if (document.hidden && !window.__bk && mode && !paused && !finished()) pause(); snd.suspend(document.hidden); });
   addEventListener('pointerdown', () => snd.start(), { once: true }); addEventListener('keydown', () => snd.start(), { once: true });
   title(); renderer.compile(scene, cam); last = performance.now(); requestAnimationFrame(frame); $('load').classList.add('done'); setTimeout(() => $('load').remove(), 600);
   if (new URLSearchParams(location.search).has('debug')) window.__bk = {
-    town, scene, renderer, begin, setTheme, setTier, LANDMARKS, inputs, GPU, get players() { return players; }, get kart() { return kart; }, get S() { return S; }, get cam() { return cam; }, get mode() { return mode; }, get tuner() { return tuner; }, get tier() { return TIERS.indexOf(Q); },
+    town, scene, renderer, who, snd, begin, setTheme, setTier, LANDMARKS, inputs, GPU, get players() { return players; }, get kart() { return kart; }, get S() { return S; }, get cam() { return cam; }, get mode() { return mode; }, get tuner() { return tuner; }, get tier() { return TIERS.indexOf(Q); },
     tick: (n, ...i) => { for (let k = 0; k < n; k++) update(1 / 60, i); }, frame: () => render(1 / 60), hold: v => { paused = v; each(() => { S.snap = true; }); render(1 / 60); hudT = 1; hud(1); },
     // Drives every player along the route; skill scales each one's speed.
     auto: (sec, skill = [1, 1]) => {
@@ -118,34 +134,46 @@ function nav(dir) {
   setFocus(best || cur); return true;
 }
 const MODES = {
-  race: { icon: '🏁', name: 'Grand Prix', text: 'Race Tiger, Major the Bear and the gang on four real street courses.' },
-  duo: { icon: '🐶🐯', name: '2 Players', text: 'Bean races Tiger on a split screen. One half of the touchscreen each.' },
+  race: { icon: '🏁', name: 'Grand Prix', text: 'Race the whole gang on five real street courses.' },
+  duo: { icon: '👯', name: '2 Players', text: 'Race a friend on a split screen. One half of the touchscreen each.' },
   pasty: { icon: '🥟', name: 'Pasty Express', text: 'Deliver hot Cornish pasties across town before the clock runs out.' },
   sniff: { icon: '🐾', name: 'Sniff Around', text: 'Explore freely. Find 18 landmarks, 50 golden bones and a lot of squirrels.' },
 };
 const DIFF = { pup: ['Puppy', .84], good: ['Good Dog', .95], wild: ['Zoomies!', 1.05] };
-const pick = { mode: 'race', course: store.get('course', 'mill'), diff: store.get('diff', 'good') };
+const pick = { mode: 'race', course: store.get('start', 'high'), diff: store.get('diff', 'good') };
+const duoText = () => `${CAST[who[0]].name} drives on the left, ${CAST[who[1]].name} on the right. Everyone goes by themselves: slide the paddle to steer, and use the buttons for tricks.`;
+let closeup = false;
 const gfxName = () => `✨ Graphics: ${gfx === 'auto' ? 'Auto' : TIERS[gfx].name}`;
 function cycleGfx(e) { const o = ['auto', 3, 2, 1, 0]; gfx = o[(o.indexOf(gfx) + 1) % o.length]; store.set('gfx', gfx); if (gfx === 'auto') { store.set('tier1', forPlayers(GUESS, 1)); store.set('tier2', forPlayers(GUESS, 2)); } e.currentTarget.textContent = gfxName(); const t = startTier(players.length); tuner = gfx === 'auto' ? new Tuner(t) : null; setTier(t); }
 function title() {
-  endMode(); const f = store.get('stamps', []).length;
-  const m = menu(`<div class="logo"><span>BEAN</span><span>KART</span></div><p class="sub">One very fluffy dog. One real town: Grass Valley, California.</p><div class="gap"></div>
+  endMode(); closeup = false; players[0].setChar(who[0]); const f = store.get('stamps', []).length;
+  const m = menu(`<div class="logo"><span>BEAN</span><span>KART</span></div><p class="sub">One very fluffy dog, his family, and one real town: Grass Valley, California.</p><div class="gap"></div>
     <div class="row">${Object.entries(MODES).map(([k, v]) => `<button class="pick" data-m="${k}"><em>${v.icon}</em><b>${v.name}</b><small>${v.text}</small></button>`).join('')}</div>
     <div class="row"><button class="go alt" data-p>📖 Passport ${f}/${LANDMARKS.length}</button><button class="go alt" data-mute>${snd.isMuted() ? '🔇 Sound off' : '🔊 Sound on'}</button><button class="go alt" data-gfx>${gfxName()}</button>${document.fullscreenEnabled ? '<button class="go alt" data-full>⛶ Full screen</button>' : ''}<button class="go alt" data-home>🐴 Arcade</button></div>
     <p class="keys"><kbd>↑↓←→</kbd> / <kbd>WASD</kbd> drive · <kbd>Space</kbd> drift · <kbd>Shift</kbd> zoomies · <kbd>B</kbd> bark / use item · <kbd>R</kbd> reset · <kbd>P</kbd> pause</p>
     <p class="credit">Map data © <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">OpenStreetMap contributors</a> · Elevation: Mapzen/AWS Terrain Tiles, USGS 3DEP</p>`, { dim: false }); m.classList.add('title');
   m.querySelector('[data-gfx]').onclick = cycleGfx; const fs = m.querySelector('[data-full]'); if (fs) fs.onclick = () => { document.fullscreenElement ? document.exitFullscreen() : document.documentElement.requestFullscreen().catch(() => {}); };
-  m.querySelectorAll('[data-m]').forEach(b => { b.onclick = () => { pick.mode = b.dataset.m; setup(); }; }); m.querySelector('[data-p]').onclick = passport; m.querySelector('[data-home]').onclick = () => { location.href = '/arcade/'; }; m.querySelector('[data-mute]').onclick = e => { snd.setMuted(!snd.isMuted()); e.currentTarget.textContent = snd.isMuted() ? '🔇 Sound off' : '🔊 Sound on'; };
+  m.querySelectorAll('[data-m]').forEach(b => { b.onclick = () => { pick.mode = b.dataset.m; choose(0); }; }); m.querySelector('[data-p]').onclick = passport; m.querySelector('[data-home]').onclick = () => { location.href = '/arcade/'; }; m.querySelector('[data-mute]').onclick = e => { snd.setMuted(!snd.isMuted()); e.currentTarget.textContent = snd.isMuted() ? '🔇 Sound off' : '🔊 Sound on'; };
+}
+/** Pick a driver, with the real model on show behind the menu. */
+function choose(i) {
+  const duo = pick.mode === 'duo', free = Object.keys(WHO).filter(id => !i || id !== who[0]); if (!free.includes(who[i])) who[i] = free.find(id => id === 'tiger') || free[0]; players[0].setChar(who[i]); closeup = true;
+  const m = menu(`<h1>${duo ? `Player ${i + 1}: ` : ''}Pick your driver</h1><div class="gap"></div><p class="sub" data-text>${WHO[who[i]].text}</p>
+    <div class="row cast">${free.map(id => `<button class="pick who ${id === who[i] ? 'sel' : ''}" data-w="${id}"><em>${WHO[id].icon}</em><b>${CAST[id].name}</b></button>`).join('')}</div>
+    <div class="row"><button class="go alt" data-b>← Back</button><button class="go" data-go>Next</button></div>`, { dim: false, back: title }); m.classList.add('title');
+  m.querySelectorAll('[data-w]').forEach(b => { b.onclick = () => { who[i] = b.dataset.w; store.set('who' + (i + 1), who[i]); players[0].setChar(who[i]); m.querySelectorAll('[data-w]').forEach(x => x.classList.toggle('sel', x === b)); m.querySelector('[data-text]').textContent = WHO[who[i]].text; snd.start(); snd.shout(who[i]); S.bark = 1; }; });
+  m.querySelector('[data-b]').onclick = () => i ? choose(0) : title(); m.querySelector('[data-go]').onclick = () => duo && !i ? choose(1) : setup();
 }
 function setup() {
+  players[0].setChar(who[0]);
   const duo = pick.mode === 'duo', race = pick.mode === 'race' || duo, best = store.get('best', {});
   const m = menu(`<h1>${MODES[pick.mode].icon} ${MODES[pick.mode].name}</h1>
-    ${duo ? '<p class="sub">Bean drives on the left, Tiger on the right. Karts go by themselves: slide the paddle to steer, and use the buttons to bark, drift and zoom.</p>' : ''}${race ? `<div class="row">${COURSES.map(c => `<button class="pick ${c.id === pick.course ? 'sel' : ''}" data-c="${c.id}"><em>${c.icon}</em><b>${c.name}</b><small>${c.blurb}<br>${c.laps > 1 ? c.laps + ' laps' : '1 big lap'}${!duo && best[c.id] ? ` · Best ${fmt(best[c.id])}` : ''}</small></button>`).join('')}</div><div class="row">${Object.entries(DIFF).map(([k, v]) => `<button class="chip ${k === pick.diff ? 'sel' : ''}" data-d="${k}">${v[0]}</button>`).join('')}</div>` : `<p class="sub">${pick.mode === 'pasty' ? `Follow the paw prints to each customer. Every delivery buys more time. Best: $${store.get('pasty', 0)}` : 'No clock, no rivals. Bark at squirrels, hit the ramps and fill your passport.'}</p>`}
+    ${duo ? `<p class="sub">${duoText()}</p>` : ''}${race ? `<div class="row">${COURSES.map(c => `<button class="pick ${c.id === pick.course ? 'sel' : ''}" data-c="${c.id}"><em>${c.icon}</em><b>${c.name}</b><small>${c.blurb}<br>${c.laps > 1 ? c.laps + ' laps' : '1 big lap'}${!duo && best[c.id] ? ` · Best ${fmt(best[c.id])}` : ''}</small></button>`).join('')}</div><div class="row">${Object.entries(DIFF).map(([k, v]) => `<button class="chip ${k === pick.diff ? 'sel' : ''}" data-d="${k}">${v[0]}</button>`).join('')}</div>` : `<p class="sub">${pick.mode === 'pasty' ? `Follow the paw prints to each customer. Every delivery buys more time. Best: $${store.get('pasty', 0)}` : 'No clock, no rivals. Bark at squirrels, hit the ramps and fill your passport.'}</p>`}
     <div class="row">${Object.entries(THEMES).map(([k, v]) => `<button class="chip ${k === theme ? 'sel' : ''}" data-t="${k}">${v.icon} ${v.name}</button>`).join('')}</div>
     <div class="row"><button class="go alt" data-b>← Back</button><button class="go" data-go>GO!</button></div>`, { back: title });
   const sel = (q, b) => { m.querySelectorAll(q).forEach(x => x.classList.toggle('sel', x === b)); };
-  m.querySelectorAll('[data-c]').forEach(b => { b.onclick = () => { pick.course = b.dataset.c; store.set('course', pick.course); sel('[data-c]', b); }; }); m.querySelectorAll('[data-d]').forEach(b => { b.onclick = () => { pick.diff = b.dataset.d; store.set('diff', pick.diff); sel('[data-d]', b); }; }); m.querySelectorAll('[data-t]').forEach(b => { b.onclick = () => { setTheme(b.dataset.t); sel('[data-t]', b); }; });
-  m.querySelector('[data-b]').onclick = title; m.querySelector('[data-go]').onclick = () => begin(pick.mode); setFocus(m.querySelector('[data-go]'), true);
+  m.querySelectorAll('[data-c]').forEach(b => { b.onclick = () => { pick.course = b.dataset.c; store.set('start', pick.course); sel('[data-c]', b); }; }); m.querySelectorAll('[data-d]').forEach(b => { b.onclick = () => { pick.diff = b.dataset.d; store.set('diff', pick.diff); sel('[data-d]', b); }; }); m.querySelectorAll('[data-t]').forEach(b => { b.onclick = () => { setTheme(b.dataset.t); sel('[data-t]', b); }; });
+  m.querySelector('[data-b]').onclick = () => choose(duo ? 1 : 0); m.querySelector('[data-go]').onclick = () => begin(pick.mode); setFocus(m.querySelector('[data-go]'), true);
 }
 function passport() {
   const s = store.get('stamps', []), m = menu(`<h1>📖 Grass Valley Passport</h1><p class="sub">${s.length} of ${LANDMARKS.length} landmarks · ${store.get('bones', []).length} of 50 golden bones · ${store.get('boops', 0)} squirrels booped</p><div class="stamps">${LANDMARKS.map(l => `<div class="stamp ${s.includes(l.id) ? '' : 'no'}"><em>${s.includes(l.id) ? l.icon : '❔'}</em>${l.name}</div>`).join('')}</div><button class="go" data-b>Back</button>`, { back: title });
@@ -165,7 +193,7 @@ function big(t) { const b = $('big'); b.textContent = t; b.classList.remove('ban
 function card(l) { $('card').hidden = false; $('card').innerHTML = `<em>${l.icon}</em><div><h3>${l.name}</h3><p>${l.fact}</p><q>${l.bean}</q></div>`; $('card').style.animation = 'none'; void $('card').offsetWidth; $('card').style.animation = ''; cardT = 9; }
 
 // ---- mode plumbing ---------------------------------------------------------------
-function endMode() { mode = null; paused = false; group.clear(); Object.values(racers).forEach(r => { r.root.visible = false; }); town.ramps = []; $('tr').hidden = true; $('card').hidden = true; setPlayers(1); all.forEach(p => { p.el.hud.hidden = true; }); traffic.length = 0; squirrels.length = 0; kart.reset(2, -8, Math.PI); kart.meter = 50; S.t0 = T; }
+function endMode() { mode = null; snd.hurry(false); paused = false; group.clear(); Object.values(racers).forEach(r => { r.root.visible = false; r.ribbon?.update(0, 0, 0, false); }); town.ramps = []; $('tr').hidden = true; $('card').hidden = true; setPlayers(1); all.forEach(p => { p.el.hud.hidden = true; }); traffic.length = 0; squirrels.length = 0; kart.reset(...HOME); kart.meter = 50; S.t0 = T; }
 const traffic = [], squirrels = [];
 const ITEMS = { ball: '🎾', mud: '💩', steak: '🥩', howl: '📣' };
 
@@ -190,7 +218,8 @@ class Race extends Mode {
     super('race'); this.c = COURSES.find(c => c.id === id); let P = town.loop(this.c.pts); const n = P.length;
     // Start on the straightest stretch near the course's first waypoint.
     let b = 0, bs = 1e9; for (let i = -14; i < 40; i++) { let s = 0; for (let k = -9; k < 6; k++) { const q = j => P[((i + k + j) % n + n) % n], h = Math.atan2(q(1).x - q(0).x, q(1).z - q(0).z), h2 = Math.atan2(q(2).x - q(1).x, q(2).z - q(1).z); s += Math.abs(wrapA(h2 - h)); } if (s < bs) { bs = s; b = (i + n) % n; } }
-    P = [...P.slice(b), ...P.slice(0, b)]; this.P = P; this.n = n; this.V = speedProfile(P); const skill = DIFF[pick.diff][1], grid = [[-8.4, 1.7], [-6.9, -1.7], [-5.4, 1.7], [-3.9, -1.7], [-2.4, 1.7]], duo = players.length > 1, ids = ['griff', 'nugget', 'major', 'pinky', 'tiger'].slice(0, duo ? 4 : 5); if (duo) grid.shift();
+    if (this.c.start) { const d = P.map(p => Math.hypot(p.x - this.c.start[0], p.z - this.c.start[1])); b = d.indexOf(Math.min(...d)); }
+    P = [...P.slice(b), ...P.slice(0, b)]; this.P = P; this.n = n; this.V = speedProfile(P); const skill = DIFF[pick.diff][1], grid = [[-8.4, 1.7], [-6.9, -1.7], [-5.4, 1.7], [-3.9, -1.7], [-2.4, 1.7]], duo = players.length > 1, mix = Object.keys(CAST).filter(k => !players.some(p => p.id === k)).map(k => [Math.random(), k]).sort((a, b) => a[0] - b[0]), ids = mix.slice(0, duo ? 4 : 5).map(q => q[1]); if (duo) grid.shift();
     this.rivals = ids.map((r, i) => { const v = new Rival(town, P, this.V, r, grid[i][1], skill * (CAST[r].speed || 1) * (1 + (i - 2) * .008)); v.lap = -1; v.s = n + grid[i][0]; v.step(0, 0, false); const q = v.at(v.s, v.lane); v.a = q.h; v.y = town.surface(q.x, q.z, q.y + 1.6).h; const m = racers[r] ||= makeRacer(r); if (!m.root.parent) scene.add(m.root); m.root.visible = true; v.m = m; return v; });
     each(p => { const g = this.rivals[0].at(n - 10, p.i ? 1.7 : -1.7); kart.reset(g.x, g.z, g.h, g.y + 1.6); this.idx = n - 10; this.lap = -1; this.frac = 0; this.lost = 0; this.over = false; this.item = null; this.combo = 0; this.time = 0; this.place = 6; p.prog = this.prog; }); this.go = false; this.count = 3.9; this.clock = 0;
     const lane = (i, l) => { const q = this.rivals[0].at(i, l); return { x: q.x, z: q.z, y: town.surface(q.x, q.z, q.y + 1.6).h, a: q.h }; }, r = rand(id.length * 77 + n), tr = [];
@@ -205,7 +234,7 @@ class Race extends Mode {
   get done() { return players.every(p => p.r.over); }
   get prog() { return this.lap * this.n + this.idx + this.frac; }
   update(dt) {
-    if (!this.go) { const c = Math.ceil(this.count); this.count -= dt; const d = Math.ceil(this.count), start = this.count <= 0; if (start) { this.go = true; snd.play.count(true); snd.bark(true); } else if (d !== c && d < 4) snd.play.count(false); each(() => { if (start) { big('ZOOM!'); S.bark = 1; if (input.gas && this.rev > .1 && this.rev < 1.1) { kart.boost = 1; toast('Perfect start!'); } } else if (d !== c && d < 4) big(d); this.rev = input.gas ? (this.rev || 0) + dt : 0; }); }
+    if (!this.go) { const c = Math.ceil(this.count); this.count -= dt; const d = Math.ceil(this.count), start = this.count <= 0; if (start) { this.go = true; snd.play.count(true); snd.shout(players[0].id, true); } else if (d !== c && d < 4) snd.play.count(false); each(() => { if (start) { big('ZOOM!'); S.bark = 1; if (input.gas && this.rev > .1 && this.rev < 1.1) { kart.boost = 1; toast('Perfect start!'); } } else if (d !== c && d < 4) big(d); this.rev = input.gas ? (this.rev || 0) + dt : 0; }); }
     else this.clock += dt;
     this.common(dt); each(p => { if (this.go && !this.over) this.time += dt; this.track(dt); p.prog = this.prog; });
     if (players.length > 1) { const lead = Math.max(...players.map(p => p.prog)); each(p => { kart.help = 1 + clamp(((lead - p.prog) * 4 - 20) / 700, 0, .14); }); this.nudge(); if (this.clock > this.deadline && !this.done) each(() => { if (!this.over) this.end(true); }); }
@@ -247,23 +276,23 @@ class Race extends Mode {
     const n = this.n, pl = this.over ? this.place : 1 + this.rivals.filter(r => r.done || r.prog > this.prog).length + players.filter(p => p !== cur && (p.r.over || p.prog > this.prog)).length; if (pl < this.place && this.go && this.time > 3 && !this.over) snd.play.item(); this.place = pl;
     const sfx = ['st', 'nd', 'rd', 'th', 'th', 'th'][pl - 1]; if (this.shown !== pl) { this.shown = pl; $('place').innerHTML = `${pl}<sup>${sfx}</sup>`; } setText('lap', this.c.laps > 1 ? `Lap ${clamp(this.lap + 1, 1, this.c.laps)}/${this.c.laps}` : `${Math.max(0, (1 - clamp(this.prog / n, 0, 1)) * n * 4 / 1609).toFixed(1)} mi to go`); const left = this.deadline - this.clock; setText('timer', left > 0 && !this.over ? `⏱ ${Math.ceil(left)}` : fmt(this.time));
   }
-  lapDone() { this.lap++; if (this.lap > 0 && this.lap < this.c.laps) { big(this.lap === this.c.laps - 1 ? 'FINAL LAP!' : `LAP ${this.lap + 1}`); snd.play.gold(); } if (this.lap >= this.c.laps && !this.over) this.end(); }
+  lapDone() { this.lap++; if (this.lap > 0 && this.lap < this.c.laps) { big(this.lap === this.c.laps - 1 ? 'FINAL LAP!' : `LAP ${this.lap + 1}`); if (this.lap === this.c.laps - 1) snd.hurry(true); snd.play.gold(); } if (this.lap >= this.c.laps && !this.over) this.end(); }
   roll() { const p = this.place, w = p <= 1 ? ['mud', 'mud', 'steak', 'ball'] : p >= 5 ? ['steak', 'howl', 'steak', 'ball'] : ['ball', 'ball', 'mud', 'howl', 'steak']; this.item = w[Math.random() * w.length | 0]; $('item').textContent = ITEMS[this.item]; $('item').classList.remove('on'); void $('item').offsetWidth; $('item').classList.add('on'); }
-  use() { const i = this.item; if (!i || !this.go) return false; this.item = null; $('item').textContent = ''; if (i === 'steak') { kart.shield = 6; kart.boost = 2; snd.play.turbo(); toast('STEAK POWER!'); } if (i === 'mud') this.drop({ x: kart.x, z: kart.z, a: kart.a, y: kart.y }); if (i === 'ball') { const t = this.field.filter(r => !(r.done || r.r?.over) && r.prog > this.prog).sort((a, b) => a.prog - b.prog)[0]; this.throwBall({ x: kart.x, y: kart.y, z: kart.z, prog: this.prog }, t, cur); } if (i === 'howl') { let k = 0; for (const r of this.rivals) if (Math.hypot(r.x - kart.x, r.z - kart.z) < 75 && r.hit(1.6)) k++; const me = cur; for (const p of players) if (p !== me && !p.r.over && Math.hypot(p.x - me.x, p.z - me.z) < 75 && p.kart.hit(1.2)) { k++; use(p); toast('Spooked by a mega bark!'); } use(me); ring(75); snd.bark(true, .7); toast(k ? `MEGA BARK! ${k} spooked` : 'MEGA BARK!'); S.shake = .6; } return true; }
+  use() { const i = this.item; if (!i || !this.go) return false; this.item = null; $('item').textContent = ''; if (i === 'steak') { kart.shield = 6; kart.boost = 2; snd.play.turbo(); toast('STEAK POWER!'); } if (i === 'mud') this.drop({ x: kart.x, z: kart.z, a: kart.a, y: kart.y }); if (i === 'ball') { const t = this.field.filter(r => !(r.done || r.r?.over) && r.prog > this.prog).sort((a, b) => a.prog - b.prog)[0]; this.throwBall({ x: kart.x, y: kart.y, z: kart.z, prog: this.prog }, t, cur); } if (i === 'howl') { let k = 0; for (const r of this.rivals) if (Math.hypot(r.x - kart.x, r.z - kart.z) < 75 && r.hit(1.6)) k++; const me = cur; for (const p of players) if (p !== me && !p.r.over && Math.hypot(p.x - me.x, p.z - me.z) < 75 && p.kart.hit(1.2)) { k++; use(p); toast(`Spooked by ${me.name}!`); } use(me); ring(75); snd.shout(cur.id, true); toast(`MEGA ${WHO[cur.id].act}!${k ? ` ${k} spooked` : ''}`); S.shake = .6; } return true; }
   throwBall(from, to, by) { const m = new THREE.Mesh(Race.bg ||= new THREE.SphereGeometry(.34, 14, 10), Race.bm ||= new THREE.MeshLambertMaterial({ color: 0xd4f03a, emissive: 0x556600 })); group.add(m); this.balls.push({ m, x: from.x, y: from.y + .8, z: from.z, s: from.prog + 1, to, by, life: 5 }); if (to instanceof Player) { const me = cur; use(to); toast('Incoming ball!', 1.2); use(me); } snd.play.hop(); }
   drop(o) { const x = o.x - Math.sin(o.a) * 2.6, z = o.z - Math.cos(o.a) * 2.6, k = new Kit(); for (const [y, r] of [[.12, .75], [.4, .52], [.66, .3]]) k.ball(0, y, 0, r, '#6b4226', false, .42); const m = k.mesh(world.plain); const y = town.surface(x, z, o.y + 1).h; m.position.set(x, y, z); group.add(m); this.muds.push({ x, y, z, m, t: 40, arm: .5 }); snd.play.boop(); }
   end(late = false) {
     this.over = true; const solo = players.length < 2, best = store.get('best', {}), rec = solo && (!best[this.c.id] || this.time < best[this.c.id]); this.place = 1 + this.rivals.filter(r => r.done || late && r.prog > this.prog).length + players.filter(p => p !== cur && p.r.over).length; if (rec) { best[this.c.id] = this.time; store.set('best', best); }
-    if (!late) this.finish.push({ n: cur.name, t: this.clock, id: cur.id, me: 1 }); big(late ? 'TIME!' : this.place === 1 ? (cur.i ? 'GOOD KITTY!' : 'GOOD DOG!') : 'FINISH!'); this.place <= 3 ? snd.play.win() : snd.play.gold(); $('wrong').classList.remove('on'); $('card').hidden = true; for (let i = 0; i < 90; i++) confetti(); const me = this, place = this.place;
+    if (!late) this.finish.push({ n: cur.name, t: this.clock, id: cur.id, me: 1 }); big(late ? 'TIME!' : this.place === 1 ? WHO[cur.id].cheer : 'FINISH!'); this.place <= 3 ? snd.play.win() : snd.play.gold(); $('wrong').classList.remove('on'); $('card').hidden = true; for (let i = 0; i < 90; i++) confetti(); const me = this, place = this.place;
     if (!this.done) { this.deadline = this.clock + 60; toast(`Waiting for ${players.find(p => !p.r.over).name}…`, 60); const c = cur; use(players.find(p => !p.r.over)); toast('60 seconds to finish!', 3); use(c); return; }
     setTimeout(() => {
       if (mode !== me) return; const lead = Math.max(...players.map(p => p.prog)), base = Math.max(me.clock, ...me.finish.map(f => f.t)), rest = [...me.rivals.map(r => ({ n: r.m.name, id: r.id, prog: r.prog })), ...players.map(p => ({ n: p.name, id: p.id, prog: p.prog, me: 1 }))].filter(r => !me.finish.some(f => f.id === r.id)).sort((a, b) => b.prog - a.prog).map((r, i) => ({ ...r, t: base + 2 + i * 2.4 + Math.max(0, lead - r.prog) * 4 / 26 }));
-      const rows = [...me.finish, ...rest].sort((a, b) => a.t - b.t), first = solo ? null : rows.find(r => r.me); const head = solo ? `${['🥇', '🥈', '🥉', '🦴', '🦴', '🦴'][place - 1]} ${place === 1 ? 'Best dog in Grass Valley!' : place <= 3 ? 'On the podium!' : 'Still a very good dog.'}` : `${first.id === 'bean' ? '🐶' : '🐯'} ${first.n} wins!`;
+      const rows = [...me.finish, ...rest].sort((a, b) => a.t - b.t), first = solo ? null : rows.find(r => r.me); const head = solo ? `${['🥇', '🥈', '🥉', '🦴', '🦴', '🦴'][place - 1]} ${place === 1 ? WHO[players[0].id].best : place <= 3 ? 'On the podium!' : WHO[players[0].id].still}` : `${WHO[first.id].icon} ${first.n} wins!`;
       const m = menu(`<h1>${head}</h1><div class="table">${rows.map((r, i) => `<div class="${r.me ? 'me' : ''}"><span>${i + 1}. ${r.n}</span><span>${fmt(r.t)}</span></div>`).join('')}</div>${rec ? '<p class="sub">⭐ New best time!</p>' : ''}<div class="row"><button class="go" data-a>Race again</button><button class="go alt" data-n>Pick a course</button><button class="go alt" data-q>Title</button></div>`); m.querySelector('[data-a]').onclick = () => begin(pick.mode); m.querySelector('[data-n]').onclick = () => { title(); setup(); }; m.querySelector('[data-q]').onclick = title;
     }, 3200);
   }
   respawn() { const i = this.idx, p = this.P[i], q = this.P[(i + 1) % this.n]; kart.reset(p.x, p.z, Math.atan2(q.x - p.x, q.z - p.z), p.y + 1.6); }
-  mapDots(dot) { this.field.forEach(r => dot(r.x, r.z, CAST[r.id].kart[0], r instanceof Player ? 8 : 5)); }
+  mapDots(dot) { this.field.forEach(r => dot(r.x, r.z, CAST[r.id].dot || CAST[r.id].kart[0], r instanceof Player ? 8 : 5)); }
   mapPath() { return this.P; }
 }
 // Each player's own race state lives on the player, and reads as if it were the mode's.
@@ -274,7 +303,7 @@ class Open extends Mode {
   constructor(id) {
     super(id); const r = rand(99); let c = 0;
     for (let t = 0; t < 4000 && c < 46; t++) { // ramps on quiet, straight streets
-      const w = town.ways[r() * town.ways.length | 0]; if (w.h || !/residential|tertiary|unclassified/.test(w.c)) continue; const i = r() * (w.n.length - 1) | 0, a = town.nodes[w.n[i]], b = town.nodes[w.n[i + 1]], l = Math.hypot(b[0] - a[0], b[1] - a[1]); if (l < 46) continue; const x = lerp(a[0], b[0], .4), z = lerp(a[1], b[1], .4), h = Math.atan2(b[0] - a[0], b[1] - a[1]), up = town.terrain(b[0], b[1]) > town.terrain(a[0], a[1]); if (town.ramps.some(q => Math.hypot(q.x - x, q.z - z) < 170)) continue; const A = up ? h + Math.PI : h, ox = Math.cos(A) * -1.8, oz = -Math.sin(A) * -1.8; if (Math.hypot(x, z) < 90 || town.inBuilding(x + ox, z + oz, 3)) continue; this.addRamp(x + ox, z + oz, A, 4, 7, 2); c++;
+      const w = town.ways[r() * town.ways.length | 0]; if (w.h || !/residential|tertiary|unclassified/.test(w.c)) continue; const i = r() * (w.n.length - 1) | 0, a = town.nodes[w.n[i]], b = town.nodes[w.n[i + 1]], l = Math.hypot(b[0] - a[0], b[1] - a[1]); if (l < 46) continue; const x = lerp(a[0], b[0], .4), z = lerp(a[1], b[1], .4), h = Math.atan2(b[0] - a[0], b[1] - a[1]), up = town.terrain(b[0], b[1]) > town.terrain(a[0], a[1]); if (town.ramps.some(q => Math.hypot(q.x - x, q.z - z) < 170)) continue; const A = up ? h + Math.PI : h, ox = Math.cos(A) * -1.8, oz = -Math.sin(A) * -1.8; if (Math.hypot(x - HOME[0], z - HOME[1]) < 90 || town.inBuilding(x + ox, z + oz, 3)) continue; this.addRamp(x + ox, z + oz, A, 4, 7, 2); c++;
     }
     const tr = []; for (let t = 0; t < 3000 && tr.length < 420; t++) { const w = town.ways[r() * town.ways.length | 0]; if (w.h || w.c === 'track') continue; const i = r() * (w.n.length - 1) | 0, a = town.nodes[w.n[i]], b = town.nodes[w.n[i + 1]], l = Math.hypot(b[0] - a[0], b[1] - a[1]); if (l < 24) continue; for (let k = 0; k < 4; k++) { const x = lerp(a[0], b[0], .2 + k * 4 / l), z = lerp(a[1], b[1], .2 + k * 4 / l); tr.push({ x, z, y: town.surface(x, z).h }); } } this.addTreats(tr);
     this.beacon = new THREE.Group(); const cy = new THREE.Mesh(new THREE.CylinderGeometry(6, 6, 26, 32, 1, true).translate(0, 13, 0), new THREE.ShaderMaterial({ transparent: true, side: THREE.DoubleSide, depthWrite: false, uniforms: { t: uniforms.time }, vertexShader: 'varying vec2 u; void main(){ u=uv; gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.); }', fragmentShader: 'varying vec2 u; uniform float t; void main(){ float b=.5+.5*sin(u.y*26.-t*6.); gl_FragColor=vec4(mix(vec3(1.,.37,.63),vec3(1.,.82,.3),u.y),(1.-u.y)*(1.-u.y)*(.35+.35*b)); }' })); this.beacon.add(cy); const bn = makeBone(true, 2.6); bn.position.y = 9; this.beacon.add(bn); this.bn = bn; this.beacon.visible = false; group.add(this.beacon);
@@ -297,7 +326,7 @@ class Open extends Mode {
   mapPath() { return this.route; }
 }
 class Pasty extends Open {
-  constructor() { super('pasty'); this.money = 0; this.n = 0; this.left = 40; this.next(); kart.reset(-23, 118, Math.PI); toast('Hot pasties! Follow the paw prints.', 3); }
+  constructor() { super('pasty'); kart.reset(...HOME); this.money = 0; this.n = 0; this.left = 40; this.next(); toast('Hot pasties! Follow the paw prints.', 3); }
   next() {
     const far = 350 + this.n * 110, c = LANDMARKS.filter(l => l !== this.target).map(l => ({ l, d: Math.hypot(l.sx - kart.x, l.sz - kart.z) })).filter(o => o.d > 120).sort((a, b) => Math.abs(a.d - far) - Math.abs(b.d - far)); const p = c[Math.random() * Math.min(4, c.length) | 0]; this.aim(p.l); const len = this.route ? this.route.length * 4 : p.d * 1.4; this.par = len / 17 + 9; this.left += this.n ? this.par * Math.max(.5, 1 - this.n * .035) : Math.max(0, this.par - 12); this.took = 0; this.who = ['Two pasties', 'One giant pasty', 'A dozen pasties', 'An emergency pasty', 'Beef-and-turnip'][Math.random() * 5 | 0];
   }
@@ -306,12 +335,12 @@ class Pasty extends Open {
     if (this.dist() < 8.5 && kart.y < this.target.sy + 9) { const fast = Math.max(0, 1 - this.took / this.par), tip = Math.round(8 + this.par * .5 + fast * 22); this.money += tip; this.n++; snd.play.gold(); sparkle(kart.x, kart.y + 2, kart.z, 30); kart.meter = Math.min(100, kart.meter + 35); card(this.target); cardT = 5; big(`+$${tip}`); this.next(); }
     if (this.left <= 10 && Math.ceil(this.left) !== Math.ceil(this.left + dt)) snd.play.count(false);
     setText('place', '$' + this.money); setText('lap', `${this.n} delivered`); setText('timer', '⏱ ' + Math.max(0, this.left).toFixed(1)); $('timer').classList.toggle('hurry', this.left < 10); $('goal').innerHTML = `${this.who} → <b>${this.target.icon} ${this.target.name}</b> · ${Math.round(this.dist() * 1.094)} yd`;
-    if (this.left <= 0) { this.over = true; const b = store.get('pasty', 0), rec = this.money > b; if (rec) store.set('pasty', this.money); big('TIME!'); snd.play.bad(); const me = this; setTimeout(() => { if (mode !== me) return; const m = menu(`<h1>🥟 Shift over!</h1><div class="table"><div><span>Pasties delivered</span><span>${me.n}</span></div><div class="me"><span>Tips</span><span>$${me.money}</span></div><div><span>Best</span><span>$${Math.max(b, me.money)}</span></div></div>${rec ? '<p class="sub">⭐ New record! Bean ate only three of them.</p>' : ''}<div class="row"><button class="go" data-a>Again!</button><button class="go alt" data-q>Title</button></div>`); m.querySelector('[data-a]').onclick = () => begin('pasty'); m.querySelector('[data-q]').onclick = title; }, 1800); }
+    if (this.left <= 0) { this.over = true; const b = store.get('pasty', 0), rec = this.money > b; if (rec) store.set('pasty', this.money); big('TIME!'); snd.play.bad(); const me = this; setTimeout(() => { if (mode !== me) return; const m = menu(`<h1>🥟 Shift over!</h1><div class="table"><div><span>Pasties delivered</span><span>${me.n}</span></div><div class="me"><span>Tips</span><span>$${me.money}</span></div><div><span>Best</span><span>$${Math.max(b, me.money)}</span></div></div>${rec ? '<p class="sub">⭐ New record! ${CAST[who[0]].name} ate only three of them.</p>' : ''}<div class="row"><button class="go" data-a>Again!</button><button class="go alt" data-q>Title</button></div>`); m.querySelector('[data-a]').onclick = () => begin('pasty'); m.querySelector('[data-q]').onclick = title; }, 1800); }
   }
 }
 class Sniff extends Open {
   constructor() {
-    super('sniff'); this.stamps = new Set(store.get('stamps', [])); this.got = new Set(store.get('bones', [])); this.boops = store.get('boops', 0); kart.reset(3, -40, Math.PI); this.gold = []; const r = rand(4949);
+    super('sniff'); this.stamps = new Set(store.get('stamps', [])); this.got = new Set(store.get('bones', [])); this.boops = store.get('boops', 0); kart.reset(...HOME); this.gold = []; const r = rand(4949);
     for (let t = 0; t < 9000 && this.gold.length < 50; t++) { const w = town.ways[r() * town.ways.length | 0]; if (w.h) continue; const n = town.nodes[w.n[r() * w.n.length | 0]]; if (!town.main[w.n[0]] || this.gold.some(g => Math.hypot(g.x - n[0], g.z - n[1]) < 210)) continue; this.gold.push({ id: this.gold.length, x: n[0], z: n[1], y: town.surface(n[0], n[1]).h }); }
     town.ramps.slice(0, 12).forEach((q, i) => { const g = this.gold[i * 4 + 1]; if (g) { g.x = q.x + Math.sin(q.a) * 15; g.z = q.z + Math.cos(q.a) * 15; g.y = q.y + 2.4; } }); this.gold = this.gold.filter(g => !this.got.has(g.id)); for (const g of this.gold) { g.m = makeBone(true, 1.5); g.m.position.set(g.x, g.y + 1.4, g.z); group.add(g.m); } this.pickTarget(); toast('Sniff out every landmark!', 3);
   }
@@ -327,7 +356,7 @@ class Sniff extends Open {
 Pasty.prototype.mapDots = function (dot) { dot(this.target.sx, this.target.sz, '#ff5fa2', 8); };
 
 function begin(id) {
-  endMode(); setPlayers(id === 'duo' ? 2 : 1); snd.start(); closeMenu(); $('tr').hidden = false; each(() => { $('hud').hidden = false; for (const k of ['place', 'lap', 'timer', 'goal', 'item', 'big', 'toast']) $(k).textContent = ''; $('timer').classList.remove('hurry'); $('wrong').classList.remove('on'); kart.meter = 50; });
+  endMode(); setPlayers(id === 'duo' ? 2 : 1); players.forEach(p => p.setChar(who[p.i])); use(players[0]); snd.start(); closeMenu(); $('tr').hidden = false; each(() => { $('hud').hidden = false; for (const k of ['place', 'lap', 'timer', 'goal', 'item', 'big', 'toast']) $(k).textContent = ''; $('timer').classList.remove('hurry'); $('wrong').classList.remove('on'); kart.meter = 50; });
   mode = id === 'race' || id === 'duo' ? new Race(pick.course) : id === 'pasty' ? new Pasty() : new Sniff(); each(() => { S.camA = kart.a; S.camY = kart.y; S.snap = true; S.stuck = 0; skids.lift(); }); if (!mode.rivals) { spawnTraffic(); spawnSquirrels(); } last = performance.now();
 }
 function respawn(i) { if (!mode || menuOpen) return; const was = cur; if (players[i]) use(players[i]); if (!mode.over) { mode.respawn(); mode.lost = 0; S.camA = kart.a; S.snap = true; skids.lift(); } use(was); }
@@ -362,12 +391,12 @@ function updateSquirrels(dt) {
 // ---- effects ---------------------------------------------------------------------------
 function sparkle(x, y, z, n) { for (let i = 0; i < n; i++) { const a = Math.random() * 6.28, v = 2 + Math.random() * 4; puffs.add(x, y, z, Math.cos(a) * v, 2 + Math.random() * 4, Math.sin(a) * v, .35, .5 + Math.random() * .3, 1, .8 + Math.random() * .2, .3, .95, -.6, 9); } }
 function hearts(x, y, z) { for (let i = 0; i < 12; i++) puffs.add(x, y, z, (Math.random() - .5) * 4, 2 + Math.random() * 3, (Math.random() - .5) * 4, .5, .8, 1, .35, .6, .95, -.5, 2); }
-function confetti() { const c = new THREE.Color().setHSL(Math.random(), .9, .6); puffs.add(kart.x + (Math.random() - .5) * 14, kart.y + 6 + Math.random() * 5, kart.z + (Math.random() - .5) * 14, (Math.random() - .5) * 5, 2, (Math.random() - .5) * 5, .4, 2.6, c.r, c.g, c.b, 1, 0, 4); }
+function confetti(w = 14) { const c = new THREE.Color().setHSL(Math.random(), .9, .6); puffs.add(kart.x + (Math.random() - .5) * w, kart.y + (w < 9 ? 2 : 6) + Math.random() * 5, kart.z + (Math.random() - .5) * w, (Math.random() - .5) * 5, 2, (Math.random() - .5) * 5, .4, 2.6, c.r, c.g, c.b, 1, 0, 4); }
 const rings = []; function ring(R) { const m = new THREE.Mesh(new THREE.TorusGeometry(1, .035, 6, 48).rotateX(Math.PI / 2), new THREE.MeshBasicMaterial({ color: 0xffe27a, transparent: true })); m.position.set(kart.x, kart.y + .9, kart.z); scene.add(m); rings.push({ m, R, t: 0 }); }
 function boxMesh() { const G = new THREE.Group(); G.add(new THREE.Mesh(boxMesh.g ||= new THREE.BoxGeometry(1.25, 1.25, 1.25), boxMesh.m ||= new THREE.MeshLambertMaterial({ color: 0xff8fc4, transparent: true, opacity: .55, emissive: 0xff2f86, emissiveIntensity: .35 }))); const b = makeBone(true, .75); b.rotation.z = .6; G.add(b); return G; }
 function bark(i = 0) { if (!mode || menuOpen || !players[i]) return; use(players[i]); woof(); use(players[0]); }
 function woof() {
-  if (mode.over) return; if (mode.item && mode.use()) { S.bark = 1; return; } if (S.barkCd > 0) return; S.barkCd = .55; S.bark = 1; snd.bark(false, cur.i ? 1.5 : 1); ring(14);
+  if (mode.over) return; if (mode.item && mode.use()) { S.bark = 1; return; } if (S.barkCd > 0) return; S.barkCd = .55; S.bark = 1; snd.shout(cur.id); ring(14); if (cur.id === 'tiger') hearts(kart.x, kart.y + 2, kart.z); else if (cur.id === 'lola') for (let i = 0; i < 14; i++) confetti(4);
   for (const c of traffic) if (c.live && Math.hypot(c.x - kart.x, c.z - kart.z) < 22 && c.hop <= 0) { c.hop = 1; setTimeout(snd.play.honk, 200); } for (const s of squirrels) if (s.live && Math.hypot(s.x - kart.x, s.z - kart.z) < 30) { s.fear = 2; s.a = Math.random() * 6.28; }
   if (mode.rivals) for (const r of mode.rivals) if (Math.hypot(r.x - kart.x, r.z - kart.z) < 7) { r.want = clamp(r.lane + (Math.random() < .5 ? -3 : 3), -4, 4); r.v *= .8; }
 }
@@ -390,7 +419,7 @@ function drive(dt) {
 }
 function smoke() {
   const f = [Math.sin(kart.a), Math.cos(kart.a)], bx = kart.x - f[0] * .75, bz = kart.z - f[1] * .75, v = Math.abs(kart.speed), sn = theme === 'xmas';
-  if (!kart.air) { if (kart.drift || Math.abs(kart.lat) > 4.5) { for (const s of [-.68, .68]) { const x = bx + f[1] * s, z = bz - f[0] * s; if (kart.road) skids.mark(s, x, kart.y + .06, z, kart.a); const c = kart.charge > 1.7 ? [1, .35, .75] : kart.charge > .75 ? [.35, .8, 1] : [.9, .88, .85]; puffs.add(x, kart.y + .2, z, (Math.random() - .5) * 2, 1 + Math.random() * 2, (Math.random() - .5) * 2, kart.charge > .75 ? .34 : .7, .4, ...c, kart.charge > .75 ? .95 : .4, 1.4); } } else skids.lift(); if (!kart.road && v > 7 && Math.random() < .7) puffs.add(bx, kart.y + .2, bz, (Math.random() - .5) * 3, 1.5, (Math.random() - .5) * 3, .9, .7, ...(sn ? [.95, .97, 1] : [.72, .6, .42]), .5, 2); } else skids.lift();
+  if (!kart.air) { if (kart.drift || Math.abs(kart.lat) > 4.5) { for (const s of bean.bike ? [0] : [-.68, .68]) { const x = bx + f[1] * s, z = bz - f[0] * s; if (kart.road) skids.mark(s, x, kart.y + .06, z, kart.a); const c = kart.charge > 1.7 ? [1, .35, .75] : kart.charge > .75 ? [.35, .8, 1] : [.9, .88, .85]; puffs.add(x, kart.y + .2, z, (Math.random() - .5) * 2, 1 + Math.random() * 2, (Math.random() - .5) * 2, kart.charge > .75 ? .34 : .7, .4, ...c, kart.charge > .75 ? .95 : .4, 1.4); } } else skids.lift(); if (!kart.road && v > 7 && Math.random() < .7) puffs.add(bx, kart.y + .2, bz, (Math.random() - .5) * 3, 1.5, (Math.random() - .5) * 3, .9, .7, ...(sn ? [.95, .97, 1] : [.72, .6, .42]), .5, 2); } else skids.lift();
   if (kart.boost > 0) for (const s of [-.27, .27]) puffs.add(kart.x - f[0] * 1.45 + f[1] * s, kart.y + .85, kart.z - f[1] * 1.45 - f[0] * s, -f[0] * 3, .4, -f[1] * 3, .55, .22, 1, .5 + Math.random() * .4, .25, .95, -.7);
 }
 const eu = new THREE.Euler(0, 0, 0, 'YXZ');
@@ -399,6 +428,9 @@ function render(dt) {
   each(() => drawPlayer(dt));
   if (mode?.rivals) for (const r of mode.rivals) { const f = r.at(r.s), slope = Math.atan2(r.P[(Math.floor(r.s) + 1) % r.n].y - r.P[Math.floor(r.s) % r.n].y, f.l); pose(r.m, r.x, r.y, r.z, r.a + (r.spin > 0 ? r.spin * 11 : 0), -slope, 0); animateRacer(r.m, { speed: r.v, steer: r.steer, lean: r.steer * .08, boost: r.boost > 0, bark: 0 }, T, dt); }
   for (const m of [...players.map(p => p.m), ...Object.values(racers)]) m.blob.visible = !Q.shadow;
+  // Light cycles leave a wall of light behind them.
+  const glow = (m, x, y, z, a, v) => { if (m.bike) (m.ribbon ||= new Ribbon(scene, m.glow)).update(x - Math.sin(a) * 1.3, y, z - Math.cos(a) * 1.3, !!mode && Math.abs(v) > 5); };
+  if (mode?.rivals) for (const r of mode.rivals) glow(r.m, r.x, r.y, r.z, r.a, r.v); for (const p of players) glow(p.m, p.x, p.y, p.z, p.kart.a, p.kart.speed);
   each(() => view(dt));
 }
 function drawPlayer(dt) {
@@ -410,7 +442,7 @@ function drawPlayer(dt) {
 /** Draw the scene from the current player's camera into their part of the screen. */
 function view(dt) {
   // camera
-  if (!mode) { const t = (T - (S.t0 || 0)) * .05, a = Math.PI + .5 + Math.sin(t * 2.2) * .5, tall = innerHeight > innerWidth; cam.fov = 42; const R = tall ? 9 : 5.6; cam.position.set(kart.x + Math.sin(a) * R, kart.y + 1.75, kart.z + Math.cos(a) * R); cam.lookAt(kart.x, kart.y + (tall ? -.75 : .75), kart.z); S.snap = true; }
+  if (!mode) { const t = (T - (S.t0 || 0)) * .05, a = kart.a + .5 + Math.sin(t * 2.2) * .5, tall = innerHeight > innerWidth; cam.fov = 42; const R = (tall ? 9 : 5.6) * (closeup ? tall ? .8 : .86 : 1); cam.position.set(kart.x + Math.sin(a) * R, kart.y + 1.75, kart.z + Math.cos(a) * R); cam.lookAt(kart.x, kart.y + (tall ? -.75 : .75), kart.z); S.snap = true; }
   else {
     const over = mode.over && mode.id === 'race', v = clamp(kart.speed / BOOST, 0, 1), k = S.snap ? 1 : Math.min(1, dt * (kart.drift ? 3.2 : 5.5)); S.camA += wrapA((over ? kart.a + Math.PI * .85 : kart.a) - S.camA) * (over ? Math.min(1, dt * 1.8) : k); S.camY += (kart.y - S.camY) * (S.snap ? 1 : Math.min(1, dt * 9)); const want = (over ? 5 : 5.4 + v * 1.5) * (cam.aspect < 1 ? 1.15 : 1); let D = want;
     for (let d = 2; d <= want; d += .6) if (town.inBuilding(kart.x - Math.sin(S.camA) * d, kart.z - Math.cos(S.camA) * d, .35)) { D = Math.max(2.2, d - .7); break; }
@@ -432,7 +464,7 @@ let hudT = 0;
 function hud(dt) { if (!mode || (hudT += dt) < .05) return; hudT = 0; each(gauges); }
 const ACTS = { ball: 'THROW', mud: 'DROP', steak: 'EAT', howl: 'HOWL' };
 function gauges() {
-  const it = mode.item, face = it ? ITEMS[it] : cur.i ? '🐯' : '🐶'; if (S.face !== face) { S.face = face; $('act').firstElementChild.textContent = face; $('act').lastElementChild.textContent = it ? ACTS[it] : cur.i ? 'ROAR' : 'BARK'; $('act').classList.toggle('hot', !!it); }
+  const it = mode.item, face = it ? ITEMS[it] : WHO[cur.id].icon; if (S.face !== face) { S.face = face; $('act').firstElementChild.textContent = face; $('act').lastElementChild.textContent = it ? ACTS[it] : WHO[cur.id].act; $('act').classList.toggle('hot', !!it); }
   const mph = $('mph').firstElementChild, s = String(Math.round(Math.abs(kart.speed) * 2.05)); if (mph.textContent !== s) mph.textContent = s; $('meter').firstElementChild.style.transform = `scaleX(${kart.meter / 100})`;
   const w = town.ways[kart.way], nm = kart.road && w ? town.names[w.name] : ''; if (nm) { setText('street', nm); S.st = 1.5; } S.st = (S.st || 0) - .05; $('street').style.opacity = S.st > 0 ? 1 : 0;
   const c = $('map'), g = c.getContext('2d'), R = 110, z = .62; g.setTransform(1, 0, 0, 1, 0, 0); g.fillStyle = '#5a7746'; g.fillRect(0, 0, 220, 220); g.translate(R, R + 26); g.rotate(kart.a + Math.PI); g.scale(z, z); g.translate(-kart.x, -kart.z); g.drawImage(mapImg, town.x0, town.z0, town.w, town.h); const P = mode.mapPath?.(); if (P) { g.strokeStyle = '#ff5fa2'; g.lineWidth = 9; g.beginPath(); P.forEach(p => g.lineTo(p.x, p.z)); if (mode.rivals) g.closePath(); g.stroke(); }
