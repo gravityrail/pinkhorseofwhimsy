@@ -1,7 +1,7 @@
 // Keyboard, touch and gamepad merged into one input state per player.
 const blank = () => ({ steer: 0, gas: 0, brake: 0, drift: false, zoom: false });
 export const inputs = [blank(), blank()];
-const keys = new Set(), held = [new Set(), new Set()], stick = [0, 0], padSeen = [false, false], prevPad = [{}, {}]; let handlers = {}, duo = false;
+const keys = new Set(), held = [new Set(), new Set()], stick = [0, 0], padSeen = [false, false], prevPad = [{}, {}]; let handlers = {}, duo = false, auto = true;
 // The Tesla browser is a touchscreen even before the first tap tells us so.
 let touch = /Tesla|QtCar/i.test(navigator.userAgent);
 const SOLO = { ArrowLeft: '0l', KeyA: '0l', ArrowRight: '0r', KeyD: '0r', ArrowUp: '0u', KeyW: '0u', ArrowDown: '0d', KeyS: '0d', Space: '0drift', ShiftLeft: '0zoom', ShiftRight: '0zoom', KeyX: '0zoom' };
@@ -10,6 +10,8 @@ const ACT = { KeyB: ['bark', 0], KeyE: ['bark', 0], KeyZ: ['bark', 0], Comma: ['
 const NAV = { ArrowLeft: 'left', ArrowRight: 'right', ArrowUp: 'up', ArrowDown: 'down', KeyA: 'left', KeyD: 'right', KeyW: 'up', KeyS: 'down', Enter: 'ok', Space: 'ok' };
 export const isTouch = () => touch;
 export function setDuo(on) { duo = on; release(); }
+/** Whether karts drive themselves on a touchscreen. When off, players hold the GO button. */
+export function setAuto(on) { auto = on; }
 const letGo = []; function release() { keys.clear(); held.forEach(h => h.clear()); letGo.forEach(f => f()); }
 export function initInput(h) {
   handlers = h; if (touch) document.body.classList.add('touching');
@@ -38,8 +40,8 @@ export function poll() {
   const pads = [...(navigator.getGamepads?.() || [])].filter(q => q && q.connected);
   for (let i = 0; i < (duo ? 2 : 1); i++) {
     const has = k => keys.has(i + k), h = held[i];
-    let steer = (has('l') ? 1 : 0) - (has('r') ? 1 : 0) - stick[i], gas = has('u') ? 1 : 0, brake = has('d') || h.has('brake') ? 1 : 0, drift = has('drift') || h.has('drift'), zoom = has('zoom') || h.has('zoom');
-    if (touch && !padSeen[i] && !brake) gas = 1; // auto-accelerate on touch
+    let steer = (has('l') ? 1 : 0) - (has('r') ? 1 : 0) - stick[i], gas = has('u') || h.has('gas') ? 1 : 0, brake = has('d') || h.has('brake') ? 1 : 0, drift = has('drift') || h.has('drift'), zoom = has('zoom') || h.has('zoom');
+    if (auto && touch && !padSeen[i] && !brake) gas = 1;
     const p = pads[i];
     if (p) {
       const B = n => p.buttons[n]?.pressed || p.buttons[n]?.value > .4, ax = p.axes[0] || 0, ay = p.axes[1] || 0; if (p.buttons.some(b => b.pressed)) padSeen[i] = true;

@@ -14,7 +14,7 @@ whoever is left, plus the wild animals. Boosts and shouts leave each driver's ow
 - **Grand Prix**: five courses on real streets, starting on High Street, against five rivals, with items and drift boosts.
 - **2 Players**: any two drivers on a split screen, on the same courses with four rivals. The trailing player gets a small speed boost, and has 60 seconds to finish once the other is home.
 - **Pasty Express**: deliver hot pasties before the clock runs out.
-- **Sniff Around**: free roam. Stamp 18 landmarks, find 50 golden bones, bark at squirrels.
+- **Sniff Around**: free roam for one or two players, who share a passport. On touchscreens, hold GO to accelerate. Stamp 18 landmarks, find 50 golden bones, bark at squirrels.
 
 Each can be played in the afternoon, at sunset or during a snowy Cornish Christmas.
 
@@ -23,7 +23,7 @@ Each can be played in the afternoon, at sunset or during a snowy Cornish Christm
 | | Keyboard | Gamepad | Touch |
 | --- | --- | --- | --- |
 | Steer | Arrows / A D | Left stick / D-pad | Slide the paddle on the left |
-| Go / brake | Up / Down or W / S | RT or A / LT or B | Automatic / on-screen button |
+| Go / brake | Up / Down or W / S | RT or A / LT or B | Automatic (GO button in Sniff Around) / on-screen button |
 | Drift and hop | Space | LB / RB | On-screen button |
 | Zoomies | Shift or X | X | On-screen button |
 | Bark / use item | B, E or Z | Y | On-screen button |

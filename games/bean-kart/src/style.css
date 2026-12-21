@@ -100,3 +100,18 @@ body.touching #card{bottom:auto;top:84px;max-width:46vw}
 @media (max-height:520px){#menu.results .table{font-size:14px;padding:5px 18px}#menu.results .table div{padding:1px 0}#menu.results .go{min-height:44px;padding:8px 22px;font-size:18px}#menu.results{gap:8px}}
 @media (max-width:600px){#menu.results .table{column-gap:16px;font-size:14px;padding:8px 12px}#menu.results .table div{gap:8px}#menu.results .go{padding:10px 16px;font-size:17px}}
 @media (prefers-reduced-motion:reduce){.meter.full,.place.up{animation:none}}
+/* Free drive: karts wait for the GO pedal, which sits beside the brake. */
+.pads [data-k=gas]{display:none}
+.manual .pads{grid-template-columns:repeat(3,92px);grid-template-areas:"zoom bark gas" "drift brake gas"}
+.manual .pads [data-k=zoom]{grid-area:zoom}.manual .pads [data-k=bark]{grid-area:bark}.manual .pads [data-k=drift]{grid-area:drift}.manual .pads [data-k=brake]{grid-area:brake}
+.manual .pads [data-k=gas]{display:block;grid-area:gas;height:auto;border-radius:46px;background:rgba(28,140,70,.8)}.manual .pads [data-k=gas].on{background:#35c56b}.manual .pads [data-k=gas] small{font-size:1.5em;font-size:max(18px,.6em)}
+.roomy.manual .pads{grid-template-columns:repeat(3,calc(96px*var(--u)))}.roomy.manual .pads [data-k=gas]{height:auto;border-radius:calc(48px*var(--u))}
+@media (max-height:520px){.manual:not(.roomy) .pads{grid-template-columns:repeat(3,74px)}}
+@media (max-width:700px){.manual:not(.roomy) .pads{grid-template-columns:repeat(2,78px);grid-template-areas:"zoom bark" "drift brake" "gas gas"}.manual:not(.roomy) .pads [data-k=gas]{height:84px}}
+#card.small{bottom:auto;padding:8px 14px;border-radius:14px;gap:10px;width:auto}#card.small em{font-size:32px}#card.small h3{font-size:17px}#card.small p{display:none}
+.duo .goal{top:calc(12px*var(--u));font-size:calc(15px*var(--u));max-width:38%}
+/* Split-screen free drive: the goal goes under the counters, and the paddle narrows to leave room for three columns of buttons. */
+.duo.manual .goal{left:calc(14px*var(--u));right:auto;top:calc(64px*var(--u));transform:none;text-align:left;width:auto;max-width:62%}
+.duo.manual:not(.stacked) .view+.view .goal{left:calc(14px*var(--u) + 26px)}
+.duo.manual .stick{width:38%}.duo.manual .stick i{width:calc(176px*var(--u))}.duo.manual .stick i:before{left:calc(50% + var(--x,0)*42px*var(--u))}
+@media (max-width:700px){.manual:not(.roomy) .street{display:none}.manual:not(.roomy) .goal{left:max(18px,env(safe-area-inset-left));top:calc(max(14px,env(safe-area-inset-top)) + 62px);transform:none;text-align:left;max-width:52vw}}
