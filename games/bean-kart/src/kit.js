@@ -64,3 +64,8 @@ export function sign(text, w, h, { bg = '#22351f', fg = '#ffe9b8', font = 'Georg
   const t = tex(c, false);
   return new THREE.Mesh(new THREE.PlaneGeometry(w, h), new THREE.MeshLambertMaterial({ map: t, emissive: 0xffffff, emissiveMap: t, emissiveIntensity: glow }));
 }
+/** Free-standing sign letters on a clear background, facing both ways. */
+export function letters(text, w, h, fg, edge, font = 'Impact, sans-serif') {
+  const c = canvas(1024, Math.round(1024 * h / w), (g, W, H) => { g.textAlign = 'center'; g.textBaseline = 'middle'; let fs = H * .92; g.font = `700 ${fs}px ${font}`; const m = g.measureText(text).width; if (m > W * .94) { fs *= W * .94 / m; g.font = `700 ${fs}px ${font}`; } g.lineJoin = 'round'; g.lineWidth = fs * .13; g.strokeStyle = edge; g.strokeText(text, W / 2, H / 2); g.fillStyle = fg; g.fillText(text, W / 2, H / 2); });
+  return new THREE.Mesh(new THREE.PlaneGeometry(w, h), new THREE.MeshBasicMaterial({ map: tex(c, false), alphaTest: .5, side: THREE.DoubleSide }));
+}

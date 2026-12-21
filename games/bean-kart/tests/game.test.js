@@ -3,6 +3,7 @@ import assert from 'node:assert/strict';
 import { loadTown } from './load.js';
 import { COURSES } from '../src/courses.js';
 import { Kart, Rival, speedProfile, TOP, BOOST } from '../src/kart.js';
+import { HANDMADE } from '../src/downtown.js';
 import { guessTier, forPlayers, Tuner } from '../src/quality.js';
 
 const town = loadTown(), DT = 1 / 60, off = { steer: 0, gas: 0, brake: 0 };
@@ -89,4 +90,9 @@ test('the tuner lowers resolution before detail, keeps what helps, and undoes st
 test('the first race lines up on High Street', () => {
   const c = COURSES[0], P = paths[c.id], n = P.length, d = P.map(p => Math.hypot(p.x - c.start[0], p.z - c.start[1])), b = d.indexOf(Math.min(...d));
   for (let i = 0; i <= 10; i++) { const p = P[(b - i + n) % n], w = town.surface(p.x, p.z, p.y + 1).way; assert.equal(town.names[town.ways[w].name], 'High Street', `${i} back: ${p.x | 0},${p.z | 0}`); }
+});
+
+test('every hand-made building still exists in the map', () => {
+  const ids = new Set(town.buildings.map(b => b.osm)); for (const id of HANDMADE) assert.ok(ids.has(id), `building ${id}`);
+  assert.equal(town.buildings.find(b => b.lm === 'union').osm, 911104480);
 });

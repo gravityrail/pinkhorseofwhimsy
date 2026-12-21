@@ -209,7 +209,7 @@ for e in els:
 # ---- buildings -----------------------------------------------------------
 LM = {1339138908: 'holbrooke', 911104476: 'deloro', 825913165: 'arts', 387057756: 'library', 825616520: 'lola',
       96718083: 'cottage', 96718098: 'clubhouse', 815184574: 'headframe', 116945688: 'stampmill', 1120607562: 'stpatrick',
-      826405085: 'love', 893179001: 'cityhall', 911104478: 'union', 527024972: 'goldminers', 825731030: 'stjoseph'}
+      826405085: 'love', 893179001: 'cityhall', 911104480: 'union', 527024972: 'goldminers', 825731030: 'stjoseph'}
 north_star, emmanuel = xy(dict(lat=39.2079, lon=-121.0697)), xy(dict(lat=39.2166, lon=-121.0649))
 def area(g): return abs(sum(a[0]*b[1]-b[0]*a[1] for a, b in zip(g, g[1:]+g[:1])))/2
 def clean(g):
@@ -248,6 +248,8 @@ for e in els:
         o = dict(k=k, p=[[round(x, 1), round(z, 1)] for x, z in g])
         if t.get('building:levels', '').isdigit(): o['l'] = int(t['building:levels'])
         if e['id'] in LM: o['lm'] = LM[e['id']]
+        # Downtown and the school/Safeway blocks have hand-made fronts in src/downtown.js, keyed by OSM id.
+        if -100 < cx < 330 and -100 < cz < 480: o['osm'] = e['id']
         o['_c'] = (cx, cz); blds.append(o)
 for key, pt in (('northstar', north_star), ('emmanuel', emmanuel)):
     b = min((b for b in blds if 'lm' not in b and area(b['p']) > 90), key=lambda b: math.dist(b['_c'], pt)); b['lm'] = key
@@ -285,7 +287,16 @@ for e in els:
     t = e.get('tags', {})
     if t.get('highway') in ('path', 'track', 'footway') and e['type'] == 'way':
         D.line(px(geo(e)), fill=(176, 146, 104) if t['highway'] != 'footway' else (168, 162, 150), width=1)
+for w in ways: # ivy banks along the freeway through town
+    if w['c'] in HW and not w['b']:
+        run = [nodes[n] for n in w['n'] if -330 < nodes[n][0] < 430 and -130 < nodes[n][1] < 720]
+        if len(run) > 1: D.line(px(run), fill=(72, 98, 44), width=int((w['w']+24)/S), joint='curve')
 for w in ways: D.line(px([nodes[n] for n in w['n']]), fill=(140, 130, 104), width=int((w['w']+4)/S), joint='curve')
+for e in els: # car parks are tarmac right across, not just along their lanes
+    if e.get('tags', {}).get('amenity') == 'parking' and e['type'] == 'way' and len(e.get('nodes', e.get('geometry', []))) > 3: D.polygon(px(geo(e)), fill=(100, 100, 104))
+D.polygon(px([(0, 208), (27, 183), (60, 206), (92, 227), (96, 250), (44, 285), (-40, 288), (-46, 258), (-20, 226)]), fill=(100, 100, 104)) # Safeway
+for w in ways: # Mill Street plaza is paved right up to the shops
+    if w['c'] == 'pedestrian' and all(-60 < nodes[n][0] < 60 and -90 < nodes[n][1] < 170 for n in w['n']): D.line(px([nodes[n] for n in w['n']]), fill=(158, 148, 134), width=int(26/S), joint='curve')
 for b in blds: D.polygon(px(b['p']), fill=(110, 104, 92))
 img = img.filter(ImageFilter.GaussianBlur(1.0))
 sh = Image.new('L', (TW, TH), 0); DS = ImageDraw.Draw(sh)

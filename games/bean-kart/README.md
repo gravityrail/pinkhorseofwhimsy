@@ -69,6 +69,11 @@ python3 tools/build-map.py
 `python3 tools/build-music.py` re-renders the soundtrack into `public/audio/` (needs numpy and ffmpeg).
 
 Building fronts, heights without data, and the hand-built landmark models are stylised rather than surveyed.
+
+`src/downtown.js` holds the real shopfronts of Mill Street plus the charter school, Safeway, the corner petrol
+station and the freeway viaduct. Each row of `FRONTS` is one building, keyed by its OpenStreetMap id (`osm` in
+`town.json`). To update a shop that has changed hands, edit the name in its row. Fronts are painted from scratch by
+code after looking at the street; no photos are used in the game.
 `src/town.js`, `src/kart.js` and `src/courses.js` hold the map, driving and course logic without Three.js, so
 the tests run in plain Node.
 
