@@ -82,3 +82,8 @@ test('the tuner steps down when slow, keeps what helps, and undoes a step that d
   const a = new Tuner(3); a.feed(10); assert.equal(a.feed(25), 2); a.feed(5); assert.equal(a.feed(35), 1); a.feed(5); assert.equal(a.feed(55), null); assert.equal(a.tier, 1);
   const capped = new Tuner(3); capped.feed(30); assert.equal(capped.feed(30), 2); capped.feed(30); assert.equal(capped.feed(30), 3); assert.equal(capped.feed(30), null);
 });
+
+test('the first race lines up on High Street', () => {
+  const c = COURSES[0], P = paths[c.id], n = P.length, d = P.map(p => Math.hypot(p.x - c.start[0], p.z - c.start[1])), b = d.indexOf(Math.min(...d));
+  for (let i = 0; i <= 10; i++) { const p = P[(b - i + n) % n], w = town.surface(p.x, p.z, p.y + 1).way; assert.equal(town.names[town.ways[w].name], 'High Street', `${i} back: ${p.x | 0},${p.z | 0}`); }
+});

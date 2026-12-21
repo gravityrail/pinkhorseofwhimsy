@@ -85,3 +85,6 @@ body.touching #card{bottom:auto;top:84px;max-width:46vw}
 .duo:not(.stacked) .view+.view .tl,.duo:not(.stacked) .view+.view .dash{left:calc(14px*var(--u) + 26px)}
 .pads .hot{border-color:var(--gold);background:rgba(120,70,10,.75)}
 .touching .item{display:none}
+#menu.title .who{width:146px;text-align:center;padding:10px 6px}#menu.title .who em{float:none;margin:0;font-size:36px}#menu.title .who b{margin:2px 0;font-size:19px}
+@media (max-width:700px){#menu.title .cast{gap:8px}#menu.title .who{width:calc(33% - 8px)}#menu.title .who em{font-size:28px}#menu.title .who b{font-size:16px}}
+@media (max-height:520px){#menu.title .cast{gap:8px}#menu.title .who{width:106px;padding:5px}#menu.title .who em{font-size:22px}#menu.title .who b{font-size:15px}#menu.title .go{min-height:44px;padding:8px 26px}}
