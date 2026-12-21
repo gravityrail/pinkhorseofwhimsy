@@ -78,14 +78,14 @@ export function obb(P) {
 }
 const area = P => { let s = 0; P.forEach((a, i) => { const b = P[(i + 1) % P.length]; s += a[0] * b[1] - b[0] * a[1]; }); return Math.abs(s) / 2; };
 
-class Soup {
+export class Soup {
   constructor() { this.p = []; this.n = []; this.c = []; this.u = []; }
   tri(a, b, c, n, col, ua = [0, 0], ub = [0, 0], uc = [0, 0]) { this.p.push(...a, ...b, ...c); for (let i = 0; i < 3; i++) { this.n.push(...n); this.c.push(col.r, col.g, col.b); } this.u.push(...ua, ...ub, ...uc); }
   quad(a, b, c, d, n, col, u0 = 0, v0 = 0, u1 = 1, v1 = 1) { this.tri(a, b, c, n, col, [u0, v0], [u1, v0], [u1, v1]); this.tri(a, c, d, n, col, [u0, v0], [u1, v1], [u0, v1]); }
   geo() { const g = new THREE.BufferGeometry(), f = (k, a, n) => g.setAttribute(k, new THREE.Float32BufferAttribute(a, n)); f('position', this.p, 3); f('normal', this.n, 3); f('color', this.c, 3); f('uv', this.u, 2); return g; }
 }
 
-export async function buildWorld(scene, town, groundURL, farHeights, onStep) {
+export async function buildWorld(scene, town, groundURL, farHeights, onStep, handmade = new Set()) {
   const W = { group: new THREE.Group(), night: [], chunks: [], blocks: [] }; scene.add(W.group);
   const plain = W.plain = snowy(new THREE.MeshLambertMaterial({ vertexColors: true }));
   const glow = W.glow = new THREE.MeshBasicMaterial({ vertexColors: true });
@@ -134,7 +134,7 @@ export async function buildWorld(scene, town, groundURL, farHeights, onStep) {
   // ---- streets -------------------------------------------------------------
   await step('Paving Main Street');
   const roads = chunked(), col = c => new THREE.Color(c), up = [0, 1, 0];
-  const RC = { pedestrian: col('#a4624c'), service: col('#66656a'), track: col('#a08258'), motorway: col('#77767a'), trunk: col('#747377'), motorway_link: col('#737276') }, ASPH = col('#5d5d63'), KERB = col('#b9b2a6'), YEL = col('#f0b429'), WHT = col('#e9e6dc'), CONC = col('#a9a59c');
+  const RC = { pedestrian: col('#a3988a'), service: col('#66656a'), track: col('#a08258'), motorway: col('#77767a'), trunk: col('#747377'), motorway_link: col('#737276') }, ASPH = col('#5d5d63'), KERB = col('#b9b2a6'), YEL = col('#f0b429'), WHT = col('#e9e6dc'), CONC = col('#a9a59c');
   // Sample each way densely so the ribbon hugs the terrain.
   const ribbon = (pts, off0, off1, lift, color, ci) => {
     for (let i = 0; i + 1 < pts.length; i++) {
@@ -168,7 +168,7 @@ export async function buildWorld(scene, town, groundURL, farHeights, onStep) {
       if (major && !w.o) { ribbon(sl, .1, .26, .1, YEL); ribbon(sl, -.26, -.1, .1, YEL); }
       if (major || hiway || w.c === 'motorway_link') { ribbon(sl, hw - .5, hw - .34, .1, WHT); ribbon(sl, -hw + .34, -hw + .5, .1, hiway || w.c === 'motorway_link' ? YEL : WHT); }
       if ((hiway || major && w.o) && (i % 3 === 0)) ribbon(sl, -.09, .09, .1, WHT);
-      if (w.c === 'pedestrian' && downtown && i % 2) ribbon(sl, -hw + .4, hw - .4, .05, col('#8d4f3d'));
+      if (w.c === 'pedestrian' && downtown && i % 2) ribbon(sl, -hw + .4, hw - .4, .05, col('#968b7e'));
     }
     if (w.b) { // bridge deck sides, rails and piers
       const S = roads, H = w.h.length > 2;
@@ -217,7 +217,7 @@ export async function buildWorld(scene, town, groundURL, farHeights, onStep) {
   const R = rand(1850), pick = a => a[R() * a.length | 0], K = 1 / 1;
   for (const b of town.buildings) {
     const y0 = Math.min(b.lo, b.floor) - 1, g0 = (b.lo + b.hi) / 2; b.top = 6;
-    if (b.lm) continue;
+    if (b.lm || handmade.has(b.osm)) continue;
     const c = col('#fff');
     if (b.k === 'brick') {
       const fl = b.l ? Math.max(1, b.l) : R() < .72 ? 2 : 1, h = b.floor + 4 + (fl - 1) * 4; c.set(pick(BRICK)).offsetHSL(0, 0, (R() - .5) * .06);
@@ -262,6 +262,8 @@ export async function buildWorld(scene, town, groundURL, farHeights, onStep) {
     });
     m.computeBoundingSphere(); W.group.add(m); trees.push({ m, near: treeGeo[kind], far: farGeo[kind], c: m.boundingSphere.center, r: m.boundingSphere.radius });
   }
+  /** Fell the scattered trees around a spot that a hand-made model needs. */
+  const none = new THREE.Matrix4().makeScale(0, 0, 0); W.clearTrees = (x, z, R) => { for (const t of town.trees) if (!t.gone && Math.hypot(t.x - x, t.z - z) < R) { t.gone = true; t.mesh.setMatrixAt(t.i, none); t.mesh.instanceMatrix.needsUpdate = true; } };
   // Distant chunks swap to a ~20-triangle stand-in and leave the shadow pass.
   W.lod = (x, z, reach, near = 130) => { for (const b of blocks) if (!b.m.userData.off) b.m.visible = Math.hypot(b.c.x - x, b.c.z - z) - b.r < reach; for (const t of trees) { const d = Math.hypot(t.c.x - x, t.c.z - z) - t.r, g = d > near ? t.far : t.near; if (t.m.geometry !== g) t.m.geometry = g; t.m.castShadow = d < 90; t.m.visible = d < reach; } };
 

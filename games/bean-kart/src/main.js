@@ -2,6 +2,7 @@ import * as THREE from 'three';
 import { Town } from './town.js';
 import { buildWorld, makeSky, THEMES, uniforms } from './world.js';
 import { buildLandmarks, LANDMARKS } from './landmarks.js';
+import { buildDowntown, HANDMADE } from './downtown.js';
 import { makeRacer, setDetail, animateRacer, makeSquirrel, makeBone, makeCar, CAST, coat, kick } from './critters.js';
 import { Kart, Rival, speedProfile, TOP, BOOST } from './kart.js';
 import { COURSES } from './courses.js';
@@ -81,7 +82,7 @@ const group = new THREE.Group(); scene.add(group); // per-mode objects
 function setTheme(id) {
   theme = id; store.set('theme', id); const t = THEMES[id], u = sky.u;
   u.top.value.set(t.top); u.mid.value.set(t.mid); u.low.value.set(t.low); u.sunC.value.set(t.sun); u.sun.value.set(...t.dir).normalize(); u.stars.value = t.snow; sun.color.set(t.sun); sun.intensity = t.sunI; hemi.color.set(t.hemi); hemi.groundColor.set(t.ground); hemi.intensity = t.hemiI; scene.fog.color.set(t.fog); fog(); renderer.toneMappingExposure = t.exp; uniforms.snow.value = t.snow;
-  world.facadeMats.forEach(m => { m.emissiveIntensity = t.win; }); world.paneMat.emissiveIntensity = t.win > .5 ? .85 : 0; world.lampGlow.color.set(t.win > .5 ? 0xffdf9a : 0xf4eee0); world.setBulbs(!!t.snow); world.xmasTree.visible = !!t.snow; world.xmasTree.userData.off = !t.snow; snow.o.visible = !!t.snow; snd.setTheme(id);
+  world.facadeMats.forEach(m => { m.emissiveIntensity = t.win; }); world.paneMat.emissiveIntensity = t.win > .5 ? .85 : 0; world.lampGlow.color.set(t.win > .5 ? 0xffdf9a : 0xf4eee0); world.setBulbs(!!t.snow); world.xmasTree.visible = !!t.snow; world.mill.festive.visible = !!t.snow; world.mill.festive.userData.off = !t.snow; world.xmasTree.userData.off = !t.snow; snow.o.visible = !!t.snow; snd.setTheme(id);
 }
 
 // ---- boot ------------------------------------------------------------------
@@ -90,8 +91,8 @@ async function boot() {
   say('Fetching the map of Grass Valley'); const get = async (f, k) => { const r = await fetch(BASE + 'data/' + f); if (!r.ok) throw new Error(`${f}: ${r.status}`); return r[k](); };
   const [json, h, far, trees] = await Promise.all([get('town.json', 'json'), get('height.bin', 'arrayBuffer'), get('far.bin', 'arrayBuffer'), get('trees.bin', 'arrayBuffer')]);
   town = new Town(json, new Int16Array(h), new Uint16Array(trees));
-  world = await buildWorld(scene, town, BASE + 'data/ground.jpg', new Int16Array(far), say);
-  say('Polishing the Del Oro'); await new Promise(r => setTimeout(r)); marks = buildLandmarks(town, world, scene); world.cull(marks.group);
+  world = await buildWorld(scene, town, BASE + 'data/ground.jpg', new Int16Array(far), say, HANDMADE);
+  say('Polishing the Del Oro'); await new Promise(r => setTimeout(r)); marks = buildLandmarks(town, world, scene); world.cull(marks.group); say('Painting Mill Street'); await new Promise(r => setTimeout(r)); world.mill = buildDowntown(town, world); scene.add(world.mill.group); world.cull(world.mill.group);
   say('Fluffing the dog'); await new Promise(r => setTimeout(r));
   setDetail(startTier(1) === 2); balloons = new Balloons(scene, world.plain, HOME[0], HOME[1], town.terrain(HOME[0], HOME[1])); puffs = new Puffs(scene); snow = new Snow(scene);
   all.push(new Player(0, who[0])); setPlayers(1); mapImg = drawMap(); town.ramps = [];
@@ -101,7 +102,7 @@ async function boot() {
   addEventListener('pointerdown', () => snd.start(), { once: true }); addEventListener('keydown', () => snd.start(), { once: true });
   scene.matrixWorldAutoUpdate = false; world.group.updateMatrixWorld(true); scene.updateMatrixWorld(true); title(); renderer.compile(scene, cam); setTimeout(prepare, 1500); last = performance.now(); requestAnimationFrame(frame); $('load').classList.add('done'); setTimeout(() => $('load').remove(), 600);
   if (new URLSearchParams(location.search).has('debug')) window.__bk = { poll,
-    town, scene, renderer, who, snd, begin, setTheme, setTier, LANDMARKS, inputs, GPU, get players() { return players; }, get kart() { return kart; }, get S() { return S; }, get cam() { return cam; }, get mode() { return mode; }, get tuner() { return tuner; }, get tier() { return TIERS.indexOf(Q); },
+    town, world, scene, renderer, who, snd, begin, setTheme, setTier, LANDMARKS, inputs, GPU, get players() { return players; }, get kart() { return kart; }, get S() { return S; }, get cam() { return cam; }, get mode() { return mode; }, get tuner() { return tuner; }, get tier() { return TIERS.indexOf(Q); },
     tick: (n, ...i) => { for (let k = 0; k < n; k++) update(1 / 60, i); }, frame: () => render(1 / 60), hold: v => { paused = v; each(() => { S.snap = true; }); render(1 / 60); hudT = 1; hud(1); },
     // Drives every player along the route; skill scales each one's speed.
     auto: (sec, skill = [1, 1]) => {
