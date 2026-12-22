@@ -5,12 +5,19 @@ import { shell, goHome } from './shell.js';
 import { size, pieces } from './split.js';
 const V = '/arcade/vendor/scummvm/', CACHE = 'phx-adventures-v1', g = allGames().find(x => x.scumm && x.id === new URLSearchParams(location.search).get('g')), $ = q => document.querySelector(q), realFetch = window.fetch.bind(window);
 if (!Response.prototype.bytes) Response.prototype.bytes = async function () { return new Uint8Array(await this.arrayBuffer()); };
-let ui; const seen = { got: 0, want: 0 };
+let ui, busy = 0; const seen = { got: 0, want: 0 };
 /** Fetches a file piece by piece, keeping big ones in the browser so the car only downloads them once. */
 async function pull(path) {
+  busy++; clearTimeout(pull.t);
+  try { return await grab(path); } finally {
+    // The curtain lifts only once a game file has arrived and nothing else is on its way.
+    busy--; if (path.includes('/games/') && !path.endsWith('index.json')) pull.game = true;
+    if (!busy && pull.game) pull.t = setTimeout(() => window.phxShow && window.phxShow(), 900);
+  }
+}
+async function grab(path) {
   const parts = pieces(path), total = size(path), store = total && window.caches ? await caches.open(CACHE).catch(() => null) : null, out = []; if (total) seen.want += total;
   for (const p of parts) { const u = V + p; let r = store && await store.match(u); if (!r) { r = await realFetch(u); if (!r.ok) return r; if (store) await store.put(u, r.clone()).catch(() => {}); } if (!total || !r.body) { out.push(new Uint8Array(await r.arrayBuffer())); continue; } const rd = r.body.getReader(); for (;;) { const { done, value } = await rd.read(); if (done) break; out.push(value); seen.got += value.length; ui && ui.progress(.1 + .85 * seen.got / seen.want, `Fetching the game… ${Math.round(seen.got / 1048576)} of ${Math.round(seen.want / 1048576)} MB. Only the first time!`); } }
-  if (path.includes('/games/') && !path.endsWith('index.json') && window.phxShow) { clearTimeout(pull.t); pull.t = setTimeout(window.phxShow, 900); }
   return new Response(new Blob(out), { status: 200 });
 }
 // ScummVM asks for /data/…, so point that at our folder.
