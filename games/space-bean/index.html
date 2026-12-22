@@ -1,21 +1,40 @@
-<!doctype html>
+<!DOCTYPE html>
 <html lang="en">
-  <head>
-    <meta charset="UTF-8" />
-    <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover, user-scalable=no" />
-    <meta name="theme-color" content="#02030a" />
-    <title>Space Bean: TigerTron Rising</title>
-    <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
-    <!-- Display + body fonts (previously supplied by next/font in the original app). -->
-    <link rel="preconnect" href="https://fonts.googleapis.com" />
-    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
-    <link
-      href="https://fonts.googleapis.com/css2?family=Orbitron:wght@400;500;700;900&family=Rajdhani:wght@400;500;600;700&display=swap"
-      rel="stylesheet"
-    />
-  </head>
-  <body>
-    <div id="root"></div>
-    <script type="module" src="/src/main.tsx"></script>
-  </body>
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, user-scalable=no" />
+<meta name="theme-color" content="#070b1e" />
+<title>Space Bean — Pink Horse Arcade</title>
+<meta name="description" content="A very small dog, a very fast spaceship and a very grumpy tiger. Four missions, four big bosses and an animated story." />
+<link rel="icon" type="image/svg+xml" href="/favicon.svg" />
+<link rel="stylesheet" href="/src/style.css" />
+</head>
+<body>
+<canvas id="c" aria-label="Space Bean game"></canvas>
+<div id="hurt"></div>
+<div id="hud" hidden>
+  <div class="tl"><div class="row"><b class="tag">SHIELD</b><i class="bar shield"><b></b></i></div><div class="row"><b class="tag">BOOST</b><i class="bar boost"><b></b></i></div><div class="row pow"></div></div>
+  <div class="tr"><div class="score">0</div><div class="combo"></div></div>
+  <div class="route"><i><b></b></i></div>
+  <div class="boss" hidden><span></span><i class="bar"><b></b></i></div>
+  <div class="pops"><b></b><b></b><b></b><b></b><b></b><b></b></div>
+  <div class="big"></div><div class="toast"></div><div class="hint"></div>
+</div>
+<div id="card" hidden><small></small><h2></h2><p></p></div>
+<div id="touch" hidden>
+  <div class="stick"><div class="base"><i></i></div></div>
+  <div class="pads">
+    <button data-k="fire" aria-label="Fire"><svg viewBox="0 0 24 24"><path d="M12 2v7M12 15v7M2 12h7M15 12h7M5 5l4 4M15 15l4 4M19 5l-4 4M9 15l-4 4"/></svg><small>FIRE</small></button>
+    <button data-k="roll" aria-label="Barrel roll"><svg viewBox="0 0 24 24"><path d="M4 12a8 8 0 0 1 14-5.300M20 3v5h-5M20 12a8 8 0 0 1-14 5.300M4 21v-5h5"/></svg><small>ROLL</small></button>
+    <button data-k="boost" aria-label="Boost"><svg viewBox="0 0 24 24"><path d="M5 13l7-7 7 7M5 19l7-7 7 7"/></svg><small>BOOST</small></button>
+    <button data-k="bomb" aria-label="Paw bomb"><svg viewBox="0 0 24 24" class="solid"><ellipse cx="12" cy="16" rx="5.500" ry="4.600"/><ellipse cx="4.600" cy="11" rx="2" ry="2.700"/><ellipse cx="9" cy="6.400" rx="2.100" ry="3"/><ellipse cx="15" cy="6.400" rx="2.100" ry="3"/><ellipse cx="19.400" cy="11" rx="2" ry="2.700"/></svg><small>BOMB <b>2</b></small></button>
+  </div>
+</div>
+<div id="film" hidden><div class="where"></div><div class="sub"><b></b><p></p></div><button id="skip">Skip story</button><button id="next">Next ›</button></div>
+<div id="radio"><img alt="" /><div><b></b><p></p></div></div>
+<button id="btnPause" aria-label="Pause" hidden>❚❚</button>
+<div id="menu"></div>
+<div id="load"><p>Warming up the engines…</p><div id="bar"><i></i></div></div>
+<script type="module" src="/src/main.js"></script>
+</body>
 </html>

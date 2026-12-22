@@ -1,3 +1,4 @@
+import '@fontsource-variable/jost/wght.css';
 import * as THREE from 'three';
 import { planCity, SKY, CEILING, FLOOR, SHIPS, shipAt, near } from './layout.js';
 import { buildCity } from './city.js';
@@ -25,7 +26,7 @@ const canvas = $('c'); let renderer; try { renderer = new THREE.WebGLRenderer({ 
 renderer.outputColorSpace = THREE.LinearSRGBColorSpace; renderer.autoClear = false;
 const gpu = (() => { try { const g = renderer.getContext(), x = g.getExtension('WEBGL_debug_renderer_info'); return String(g.getParameter(x ? x.UNMASKED_RENDERER_WEBGL : g.RENDERER)); } catch { return ''; } })(), auto = guessTier(navigator.userAgent, gpu), tuner = new Tuner(opt.gfx === 'auto' ? auto : opt.gfx); let tier = TIERS[tuner.tier];
 const scene = new THREE.Scene(), plan = planCity(), prog = (a, b) => k => { $('bar').firstElementChild.style.transform = `scaleX(${a + (b - a) * k})`; };
-U.uTex.value = await makeFacades(tier.tex, prog(0, .4)); $('loadText').textContent = 'Raising the towers…'; const city = await buildCity(scene, plan, tier, prog(.4, .95)); $('loadText').textContent = 'Fuelling the biplanes…';
+await Promise.race([document.fonts?.load('900 40px "Jost Variable"'), new Promise(r => setTimeout(r, 2500))]).catch(() => {}); U.uTex.value = await makeFacades(tier.tex, prog(0, .4)); $('loadText').textContent = 'Raising the towers…'; const city = await buildCity(scene, plan, tier, prog(.4, .95)); $('loadText').textContent = 'Fuelling the biplanes…';
 let sky = makeSky(tier.sky); scene.add(sky); const clouds = makeClouds(scene, 130), fx = new Sprites(scene, 800), beams = new Beams(scene, 520);
 const fleets = { cruiser: new Fleet(scene, craft.cruiser(), 16), interceptor: new Fleet(scene, craft.interceptor(), 16), wagon: new Fleet(scene, craft.wagon(), 10), scout: new Fleet(scene, craft.saucer(0), 16), hunter: new Fleet(scene, craft.saucer(1), 16), brute: new Fleet(scene, craft.saucer(2), 10), mothership: new Fleet(scene, craft.mothership(), 1), dreadnought: new Fleet(scene, craft.dreadnought(), 1), airship: new Fleet(scene, craft.airship(), 8), capsule: new Fleet(scene, craft.capsule(), 10), shard: new Fleet(scene, craft.shard(), 160), cage: new Fleet(scene, craft.netCage(), 8), web: new Fleet(scene, craft.netWeb(), 6), prop: new Fleet(scene, craft.propeller(), 6) }, planes = {};
 const planeOf = i => planes[i] ||= new Fleet(scene, craft.biplane(PILOTS[i]), 2);
