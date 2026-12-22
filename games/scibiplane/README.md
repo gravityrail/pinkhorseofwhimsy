@@ -9,6 +9,7 @@ Published at `/scibiplane/`. Everything (city, aircraft, textures, sounds, music
 - **Above the rooftops** (760 m), it is flying saucers. Neither side follows you into the other's territory.
 - **Pickups**: rapid fire, multi shot, power laser, nets (caught enemies tumble and explode) and repairs.
 - Every third wave is a boss: the Mothership above the city, then the Police Dreadnought over the streets.
+- **Stunts**: fly under a bridge for points and a full boost tank, or skim a wall to top it up.
 - Barrel rolls dodge and bounce shots back. The plane leans away from walls; Cadet helps most, Ace least.
 
 **1 Player** and **2 Players: Wingmates** fight waves; **2 Players: Dogfight** is first to five. Two players split the screen.
@@ -33,6 +34,8 @@ P pauses, U mutes. The game has its own touch and gamepad handling, so it does n
 | `src/materials.js` | Light, haze, sky, and the three city themes. |
 | `src/craft.js` | Aircraft models, pilots and their colours. |
 | `src/fx.js`, `audio.js`, `input.js`, `main.js` | Effects, sound, controls, screens and cameras. |
+| `src/glow.js` | Neon bloom, on Medium and High graphics only. |
+| `src/chatter.js` | Radio jokes from the police, aliens and Control. |
 | `src/quality.js` | Graphics levels. Teslas start on Low or Medium, and Auto steps down if it runs slowly. |
 | `tools/build-music.py` | Renders the two songs, one tune in two arrangements that fade with altitude. |
 
