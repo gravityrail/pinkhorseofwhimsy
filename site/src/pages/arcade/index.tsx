@@ -155,7 +155,7 @@ const GAMES: GameCard[] = [
     title: 'Space Bean',
     author: 'Pink Horse of Whimsy',
     description:
-      'A cinematic Star Fox–style rail shooter starring Space Bean, defender of the Galactic Bean-O-Phone. Four missions culminating in “Bean There, Done That”: crash TigerTron’s asteroid carnival and defeat a giant evil coffee grinder. Cutscenes, voice-over, bloom-lit combat. Drag to steer, tap or Space to fire.',
+      'Fly a very small dog in a very fast spaceship against TigerTron, the grumpiest cat in the galaxy. Four missions, four giant bosses and an animated 3D story. Barrel roll to bounce shots back, boost through small ships and eat every biscuit. Touch, keyboard, mouse or controller.',
     type: '3D',
     slug: 'space-bean',
     href: '/space-bean/',

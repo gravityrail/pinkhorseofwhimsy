@@ -1,8 +1,3 @@
-import { defineConfig } from "vite";
-import react from "@vitejs/plugin-react";
-
-// Base path is passed on the command line (see package.json `build`) so the game
-// can be served from /space-bean/ in production while dev stays at /.
-export default defineConfig({
-  plugins: [react()],
-});
+import { defineConfig } from 'vite';
+// Car browsers lag behind desktop Chrome, so compile newer syntax down.
+export default defineConfig({ build: { chunkSizeWarningLimit: 900, target: 'chrome80', cssTarget: 'chrome80' } });
