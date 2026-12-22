@@ -15,7 +15,7 @@ js/audio.js         mp3 SFX + synth fallback + music
 
 ## Shared assets
 
-- Splash: `/arcade/splashes/pinball.png`
+- Splash: `/arcade/splashes/pinball.webp`
 - SFX: `/arcade/sfx/pinball-bumper.mp3`, `pinball-flipper.mp3`, `pinball-drain.mp3`, `pinball-music.mp3`, `ui-start.mp3`
 - Controls gamepad shim: `/arcade/controls.js` (touch disabled — custom huge flipper UI)
 - Splash helper: `/arcade/splash.js`

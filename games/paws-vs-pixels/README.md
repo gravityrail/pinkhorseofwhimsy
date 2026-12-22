@@ -16,5 +16,5 @@ mkdir -p site/static/paws-vs-pixels/src site/static/paws-vs-pixels/assets
 cp games/paws-vs-pixels/{index.html,styles.css} site/static/paws-vs-pixels/
 cp games/paws-vs-pixels/src/*.js site/static/paws-vs-pixels/src/
 cp games/paws-vs-pixels/assets/{inspiration.jpg,screenshot.png} site/static/paws-vs-pixels/assets/
-cp games/paws-vs-pixels/assets/cover.png site/static/arcade/splashes/paws-vs-pixels.png
+# The arcade cover comes from games/arcade-home/covers/masters (see tools/build-art.sh there)
 ```

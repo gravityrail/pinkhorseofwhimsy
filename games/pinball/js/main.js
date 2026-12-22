@@ -22,7 +22,7 @@ ready(() => {
   // Music is started by AudioBus on unlock (user gesture via splash) so we can
   // duck/boost volume during multiball & pink horse mode.
   window.ARCADE_SPLASH = {
-    image: '/arcade/splashes/pinball.png',
+    image: '/arcade/splashes/pinball.webp',
     title: 'PINBALL',
     subtitle: 'TAP / PRESS START',
     credit: 'Pink Horse Arcade',

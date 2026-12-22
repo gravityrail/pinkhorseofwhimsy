@@ -1,13 +1,12 @@
 /*!
  * Pink Horse Arcade — splash screen helper
  * -----------------------------------------
- * Drop-in full-screen 80s-box-art splash before gameplay.
+ * Drop-in full-screen cover art before gameplay. The cover already shows the title.
  *
  *   <script>
  *     window.ARCADE_SPLASH = {
- *       image: '/arcade/splashes/worm.png',  // required
- *       title: 'WORM',                        // optional overlay text
- *       subtitle: 'Tap to start',             // optional
+ *       image: '/arcade/splashes/worm.webp',  // required
+ *       title: 'WORM',                        // read out by screen readers
  *       music: '/arcade/sfx/worm-music.mp3', // optional
  *       onStart: function () { ... },         // optional callback
  *     };
@@ -28,86 +27,20 @@
   root.id = "arcade-splash";
   root.setAttribute("role", "dialog");
   root.setAttribute("aria-label", (cfg.title || "Game") + " title screen");
-  Object.assign(root.style, {
-    position: "fixed",
-    inset: "0",
-    zIndex: "99999",
-    display: "flex",
-    flexDirection: "column",
-    alignItems: "center",
-    justifyContent: "flex-end",
-    background: "#000 center/cover no-repeat",
-    backgroundImage: 'url("' + cfg.image + '")',
-    color: "#fff",
-    fontFamily: 'Impact, "Arial Black", system-ui, sans-serif',
-    textAlign: "center",
-    cursor: "pointer",
-    userSelect: "none",
-    touchAction: "manipulation",
-  });
-
-  var shade = document.createElement("div");
-  Object.assign(shade.style, {
-    position: "absolute",
-    inset: "0",
-    background:
-      "linear-gradient(to top, rgba(0,0,0,0.85) 0%, rgba(0,0,0,0.25) 45%, rgba(0,0,0,0.35) 100%)",
-    pointerEvents: "none",
-  });
-  root.appendChild(shade);
-
-  var panel = document.createElement("div");
-  Object.assign(panel.style, {
-    position: "relative",
-    zIndex: "1",
-    padding: "0 1.25rem 8vh",
-    maxWidth: "920px",
-    width: "100%",
-  });
-
-  if (cfg.title) {
-    var h = document.createElement("div");
-    h.textContent = cfg.title;
-    Object.assign(h.style, {
-      fontSize: "clamp(2rem, 8vw, 4.5rem)",
-      letterSpacing: "0.06em",
-      textShadow: "0 0 18px #ff2bd6, 0 4px 0 #1a0030, 0 8px 24px #000",
-      marginBottom: "0.35rem",
-      lineHeight: "1.05",
-    });
-    panel.appendChild(h);
-  }
-
-  var sub = document.createElement("div");
-  sub.textContent = cfg.subtitle || "TAP / PRESS START";
-  Object.assign(sub.style, {
-    fontFamily: 'ui-monospace, "Courier New", monospace',
-    fontSize: "clamp(0.85rem, 2.6vw, 1.25rem)",
-    letterSpacing: "0.28em",
-    opacity: "0.95",
-    textShadow: "0 2px 8px #000",
-    animation: "arcadeSplashBlink 1.1s steps(2, end) infinite",
-  });
-  panel.appendChild(sub);
-
-  if (cfg.credit || cfg.cred) {
-    var cr = document.createElement("div");
-    cr.textContent = cfg.credit || cfg.cred;
-    Object.assign(cr.style, {
-      marginTop: "0.75rem",
-      fontFamily: "system-ui, sans-serif",
-      fontSize: "0.75rem",
-      opacity: "0.7",
-      letterSpacing: "0.08em",
-    });
-    panel.appendChild(cr);
-  }
-
-  root.appendChild(panel);
+  root.innerHTML = '<i></i><img alt=""><b>Tap to start</b>';
+  root.querySelector("i").style.backgroundImage = 'url("' + cfg.image + '")';
+  root.querySelector("img").src = cfg.image;
 
   var style = document.createElement("style");
   style.textContent =
-    "@keyframes arcadeSplashBlink{0%,100%{opacity:1}50%{opacity:0.25}}";
+    "@font-face{font-family:ArcadeShrikhand;src:url(/arcade/fonts/shrikhand.woff2) format('woff2');font-display:swap}" +
+    "#arcade-splash{position:fixed;top:0;left:0;right:0;bottom:0;z-index:2147483647;display:flex;align-items:center;justify-content:center;overflow:hidden;background:#1d0b30;cursor:pointer;user-select:none;-webkit-user-select:none;touch-action:manipulation;transition:opacity .45s ease}" +
+    "#arcade-splash i{position:absolute;top:-8%;left:-8%;right:-8%;bottom:-8%;background:center/cover no-repeat;filter:blur(28px) brightness(.62) saturate(1.2)}" +
+    "#arcade-splash img{position:relative;height:100%;width:100%;object-fit:contain;animation:arcadeSplashIn .7s cubic-bezier(.2,1.3,.4,1)}" +
+    "#arcade-splash b{position:absolute;bottom:max(4vh,18px);left:50%;transform:translateX(-50%);padding:.42em 1.5em .5em;border-radius:99px;background:#ffc94a;color:#2a0d3d;font:400 clamp(24px,4.4vh,44px)/1.1 ArcadeShrikhand,system-ui,sans-serif;white-space:nowrap;box-shadow:0 .2em 0 #c4721c,0 .5em 1em rgba(20,4,36,.5);animation:arcadeSplashPulse 1.5s ease-in-out infinite}" +
+    "@keyframes arcadeSplashIn{from{transform:scale(1.08);opacity:0}}" +
+    "@keyframes arcadeSplashPulse{50%{transform:translateX(-50%) scale(1.06)}}" +
+    "@media (prefers-reduced-motion:reduce){#arcade-splash img,#arcade-splash b{animation:none}}";
   document.head.appendChild(style);
 
   var audio = null;
@@ -128,7 +61,6 @@
     done = true;
     if (ev && ev.preventDefault) ev.preventDefault();
     tryMusic();
-    root.style.transition = "opacity 0.45s ease";
     root.style.opacity = "0";
     setTimeout(function () {
       if (root.parentNode) root.parentNode.removeChild(root);

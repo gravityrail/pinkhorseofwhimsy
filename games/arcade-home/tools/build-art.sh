@@ -1,13 +1,6 @@
 #!/bin/bash
-# Makes the small 4:3 screen pictures from the full-size splashes and screenshots. Needs ImageMagick.
-cd "$(dirname "$0")/.."; A=public/home/art; T=../../site/static
-c() { local in=$1 out=$2; shift 2; magick "$in" "$@" -resize 512x384^ -gravity "${G:-center}" -extent 512x384 -quality 84 "$A/$out.webp"; }
-for g in alien-from-mars bean-quiz bean-simulator maze-explorer paws-vs-pixels space-bean vibekart worm coin-collector; do c $T/arcade/splashes/$g.png $g -shave 1.5%x2%; done
-c $T/arcade/splashes/chickencraft.png chickencraft -crop 1200x850+40+50 +repage
-c $T/arcade/splashes/pinball.png pinball -crop 1160x700+60+30 +repage
-c $T/arcade/splashes/platform-runner.png platform-runner -crop 1180x850+45+50 +repage
-c $T/arcade/splashes/dollys-tennessee-quiz.png dollys-tennessee-quiz -crop 960x720+60+0 +repage
-c $T/scibiplane/screenshots/sky.jpg scibiplane
-G=west c $T/bean-kart/screenshots/church-street.jpg bean-kart
-c $T/indigokart3/screenshots/harbor-express.png indigokart3
-# Tiger Simulator, the retro games and the adventures use screenshots taken while playing; those pictures live only in public/home/art.
+# Makes the published pictures from covers/masters: cabinet screens, loading screens and GDevelop boot pictures. Needs ImageMagick.
+set -e; cd "$(dirname "$0")/.."; T=../../site/static/arcade; mkdir -p public/home/art "$T/splashes"
+export T; ls covers/masters/*.webp | xargs -P 8 -I{} bash -c 'n=$(basename {} .webp); magick {} -resize 768x576 -unsharp 0x0.6 -quality 84 public/home/art/$n.webp'
+for n in space-bean bean-kart scibiplane tiger-simulator indigokart3 pinball chickencraft bean-simulator vibekart maze-explorer bean-quiz worm paws-vs-pixels alien-from-mars dollys-tennessee-quiz coin-collector platform-runner; do echo $n; done | xargs -P 8 -I{} magick covers/masters/{}.webp -resize 1600x1200 -quality 84 "$T/splashes/{}.webp"
+magick covers/masters/coin-collector.webp -resize 800x600 ../2d/coin-collector/loading.png; magick covers/masters/platform-runner.webp -resize 800x600 ../2d/platform-runner/loading.png; magick covers/masters/maze-explorer.webp -resize 800x600 ../3d/maze-explorer/loading.png

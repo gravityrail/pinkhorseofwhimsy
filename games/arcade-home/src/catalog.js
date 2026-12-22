@@ -1,7 +1,7 @@
 // Every shelf and game in the arcade. This is the one place to add a game.
 // art: a 4:3 picture in public/home/art. color/color2: cabinet and light colours. tags: up to three short chips.
 export const SHELVES = [
-  { id: '3d', name: '3D Worlds', icon: 'cube', sky: ['#2b0f52', '#7a2a93'], games: [
+  { id: '3d', name: '3D Worlds', icon: 'cube', sky: ['#2b0f52', '#7a2a93', '3d'], games: [
     { id: 'space-bean', title: 'Space Bean', url: '/space-bean/', blurb: 'A very small dog in a very fast spaceship. Barrel roll!', color: '#ff4fc3', color2: '#4b5dff', tags: ['4 missions', 'Boss fights'] },
     { id: 'bean-kart', title: 'Bean Kart', url: '/bean-kart/', blurb: 'Race Bean and friends through a real Grass Valley.', color: '#ff5a3c', color2: '#ffc83d', tags: ['1–2 players', 'Racing'] },
     { id: 'scibiplane', title: 'Scibiplane', url: '/scibiplane/', blurb: 'Biplanes, lasers and an endless art deco city.', color: '#e9a23b', color2: '#d1495b', tags: ['1–2 players', 'Flying'] },
@@ -13,7 +13,7 @@ export const SHELVES = [
     { id: 'vibekart', title: 'Vibekart', url: '/vibekart/', blurb: 'Synthwave racing on a brand-new track every time.', color: '#c04dff', color2: '#ff4f9a', tags: ['Racing', 'Endless tracks'] },
     { id: 'maze-explorer', title: 'Maze Explorer', url: '/arcade/games/maze-explorer/', blurb: 'Find the keys and beat the Beholder in a spooky dungeon.', color: '#54c94a', color2: '#4a55c9', tags: ['Dungeon', 'Spooky'] },
   ] },
-  { id: 'arcade', name: 'Arcade', icon: 'stick', sky: ['#0d2a5c', '#3b4fc4'], games: [
+  { id: 'arcade', name: 'Arcade', icon: 'stick', sky: ['#0d2a5c', '#3b4fc4', 'arcade'], games: [
     { id: 'bean-quiz', title: 'Bean Quiz', url: '/bean-quiz/', blurb: 'The Bean and Tiger host the silliest quiz on wheels.', color: '#ffc22e', color2: '#2e9bff', tags: ['Pass & play', 'Quiz'] },
     { id: 'worm', title: 'Worm', url: '/worm/', blurb: 'Tunnel, gobble treasure and dodge the birds.', color: '#ff86b3', color2: '#8fd5ff', tags: ['Touch first', 'Endless'] },
     { id: 'paws-vs-pixels', title: 'Paws vs. Pixels', url: '/paws-vs-pixels/', blurb: 'One shaggy dog against a room full of screens.', color: '#37c6ff', color2: '#e08a3c', tags: ['5 levels', 'Zoomies'] },
@@ -22,7 +22,7 @@ export const SHELVES = [
     { id: 'coin-collector', title: 'Coin Collector', url: '/arcade/games/coin-collector/', blurb: 'Jump, climb and grab every last coin.', color: '#43c05a', color2: '#ffc22e', tags: ['Platformer', '3 levels'] },
     { id: 'platform-runner', title: 'Platform Runner', url: '/arcade/games/platform-runner/', blurb: 'Stomp slimes, dodge spikes and beat the boss.', color: '#ff6a2e', color2: '#3f63d8', tags: ['Platformer', 'Boss fight'] },
   ] },
-  { id: 'retro', name: 'Retro', icon: 'chip', sky: ['#10324a', '#1c8a8a'], games: [
+  { id: 'retro', name: 'Retro', icon: 'chip', sky: ['#10324a', '#1c8a8a', 'retro'], games: [
     { id: 'zombies', title: 'Veggies vs. Undead', system: 'c64', rom: 'zombies.prg', blurb: 'Plant peashooters and keep zombies off the lawn.', color: '#7bc043', color2: '#7a5cff', tags: ['Strategy'], by: 'drmortalwombat', licence: 'GPL-3.0', source: 'https://github.com/drmortalwombat/zombies' },
     { id: 'nova', title: 'Nova the Squirrel', system: 'nes', rom: 'nova.nes', blurb: 'A plucky squirrel with a bag full of borrowed powers.', color: '#4cc9f0', color2: '#f77f5b', tags: ['Platformer'], by: 'NovaSquirrel', licence: 'GPL-3.0', source: 'https://github.com/NovaSquirrel/NovaTheSquirrel' },
     { id: 'corescape', title: 'Core Escape', system: 'c64', rom: 'corescape.prg', blurb: 'Blast your way up and out in a proper C64 shooter.', color: '#ff5d5d', color2: '#4361ee', tags: ['Shooter'], by: 'drmortalwombat', licence: 'GPL-3.0', source: 'https://github.com/drmortalwombat/corescape' },
@@ -35,7 +35,7 @@ export const SHELVES = [
     { id: 'boa', title: 'Wild Boa Snake', system: 'c64', rom: 'boa.d64', blurb: 'Eat, grow and don’t bite yourself.', color: '#8ac926', color2: '#ff924c', tags: ['Snake'], by: 'Tobiasz Stamborski', licence: 'MIT', source: 'https://github.com/tstamborski/Wild-Boa-Snake' },
     { id: 'add', title: 'Add Your Own', action: 'add', blurb: 'Put your own classic games on this shelf.', color: '#ff4fa3', color2: '#ffc94a', tags: ['C64', 'NES, SNES, Sega', 'Game Boy'] },
   ] },
-  { id: 'adventure', name: 'Adventures', icon: 'map', sky: ['#1b1440', '#3c3f8f'], games: [
+  { id: 'adventure', name: 'Adventures', icon: 'map', sky: ['#1b1440', '#3c3f8f', 'adventure'], games: [
     { id: 'sky', title: 'Beneath a Steel Sky', scumm: 'sky:sky', folder: 'sky', blurb: 'Foster and Joey the robot against a city with a secret.', color: '#e05d3a', color2: '#3d6fa8', tags: ['Voices', 'Sci-fi'], by: 'Revolution Software', licence: 'Freeware', source: 'https://www.scummvm.org/games/' },
     { id: 'queen', title: 'Flight of the Amazon Queen', scumm: 'queen:queen', folder: 'queen', blurb: 'Pilot Joe King crash-lands in a very silly jungle.', color: '#4caf50', color2: '#ffb347', tags: ['Voices', 'Comedy'], by: 'John Passfield & Steve Stamatiadis', licence: 'Freeware', source: 'https://www.scummvm.org/games/' },
     { id: 'lure', title: 'Lure of the Temptress', scumm: 'lure:lure', folder: 'lure', blurb: 'Escape the dungeon and free the village of Turnvale.', color: '#8d6bd1', color2: '#c98f3c', tags: ['Fantasy'], by: 'Revolution Software', licence: 'Freeware', source: 'https://www.scummvm.org/games/' },

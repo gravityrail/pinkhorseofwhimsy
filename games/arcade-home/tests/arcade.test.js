@@ -23,3 +23,9 @@ test('game lists accept relative links and reject junk', () => { const l = parse
 test('wrong PINs slow down, up to an hour', () => { assert.deepEqual([1, 4, 5, 6, 7, 30].map(penalty), [0, 0, 30, 60, 120, 3600]); });
 test('the published vault stays shut without the PIN', async () => { const v = JSON.parse(readFileSync(`${here}/public/home/vault.json`)); assert.ok(v.rounds >= 1e6); await assert.rejects(decrypt(v, 'nope', webcrypto.subtle), { name: 'OperationError' }); });
 test('the thumb pad gives eight directions and a dead centre', () => { assert.deepEqual(direction(0, 0), [0, 0, 0, 0]); assert.deepEqual(direction(1, 0), [0, 0, 0, 1]); assert.deepEqual(direction(-.7, -.7), [1, 0, 1, 0]); assert.deepEqual(direction(0, 1), [0, 1, 0, 0]); });
+
+test('every cover has a full-size master and a loading screen', () => {
+  const root = new URL('../', import.meta.url), site = new URL('../../../site/static/arcade/', import.meta.url), own = SHELVES.filter(s => s.id === '3d' || s.id === 'arcade').flatMap(s => s.games);
+  for (const g of own) { assert.ok(existsSync(new URL(`covers/masters/${g.id}.webp`, root)), g.id + ' has a master'); assert.ok(existsSync(new URL(`splashes/${g.id}.webp`, site)), g.id + ' has a loading screen'); }
+  for (const s of SHELVES) assert.ok(existsSync(new URL(`public/home/back/${s.sky[2]}.webp`, root)), s.id + ' has a backdrop');
+});

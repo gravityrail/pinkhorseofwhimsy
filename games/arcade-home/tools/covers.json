@@ -1,0 +1,262 @@
+{
+ "style": "Premium video game cover art for one matching collection, landscape 4:3, full bleed. Look: a lavish still from a top-tier 3D animated feature film finished with painterly brushwork: tactile sculpted characters, big readable shapes, expressive faces, crisp focus on the hero, soft atmospheric depth behind. Signature lighting shared by the whole collection: warm golden key light from the upper left, a vivid hot-pink rim light along the right edge of the hero, deep plum-violet shadows, tiny floating golden bokeh sparks. Composition shared by the whole collection: one instantly readable hero, huge, in dynamic three-quarter view bursting toward the viewer from the lower centre with strong foreshortening, filling two thirds of the picture; the scene sweeps in a gentle curve behind; the title logo sits across the top fifth, overlapped slightly by the action. It must read at thumbnail size. Joyful, funny, family friendly, thrilling. Rich, luminous and colourful, never murky: the hero's face is brightly lit.",
+ "logo": "The FIRST reference image is the exact title lettering. Reproduce that title once, with exactly the same letterforms, spelling, slant and line breaks, as a chunky dimensional logo: glossy warm-cream letter faces, a thick deep-plum outline, and a coloured extruded side in the same colour as the reference. Keep it fully inside the picture with a clear margin, large, and fully legible. There is no other text, lettering, watermark, signature, button, border, frame or interface anywhere in the picture. The remaining reference images show how the characters and places look; keep their designs recognisable but render everything in the collection style, never copying screenshots, interface or captions.",
+ "covers": {
+  "space-bean": {
+   "title": "Space Bean",
+   "color": "#2f9bff",
+   "refs": [
+    "bean",
+    "spacebean"
+   ],
+   "scene": "Bean, a tiny scruffy white Chihuahua-terrier girl with a wild white mohawk, big ears, huge dark eyes and a slight underbite, in her white and blue flight suit, laughing with delight, one paw punching the air, in the open cockpit of her sleek white and blue starfighter as it barrel-rolls straight at the viewer, blue engines blazing. Behind: the glowing curve of Earth, a ringed space station, laser bolts and an exploding robot drone."
+  },
+  "bean-kart": {
+   "title": "Bean Kart",
+   "color": "#ff4b3e",
+   "refs": [
+    "beankart2",
+    "bean",
+    "beankart",
+    "tigerhost"
+   ],
+   "scene": "Bean, a tiny scruffy white Chihuahua-terrier girl with a red-tinted mohawk and huge dark eyes, steering a chunky red go-kart with golden wheels and a white bone bumper, drifting round a corner with orange sparks and tongue flapping. Just behind her a grinning orange tabby cat rides a glowing cyan light-cycle and a green vintage pickup truck gives chase. Setting: a sunny Gold Rush town main street with old brick shopfronts, a white church steeple and tall pine trees on hills."
+  },
+  "worm": {
+   "title": "Worm",
+   "color": "#4fc33f",
+   "refs": [
+    "worm",
+    "worm2"
+   ],
+   "scene": "A cheeky, glossy bright green worm with two big friendly eyes and a huge gleeful grin bursts out of a tunnel at the viewer. The worm is a simple smooth limbless tube with NO arms or hands. Glowing gems and a golden trophy fly out of its path; red apples, bones and mushrooms are embedded in rich brown and purple soil. Up at the bright sunlit hole a comically grumpy robin peers down. Bright, jewel-coloured underground light."
+  },
+  "scibiplane": {
+   "title": "Scibiplane",
+   "color": "#e9a23b",
+   "refs": [
+    "scib",
+    "scib2"
+   ],
+   "scene": "A daring young pilot in leather helmet and goggles, grinning, in a red-and-white striped biplane roaring up at the viewer out of a dizzying canyon of colossal ramshackle art deco skyscrapers, thousands of golden windows vanishing far below, flying taxis, neon signs without words, police airships. In the amber sky a gigantic ringed planet and a sleek alien saucer firing a green beam. Awe-inspiring scale and vertigo are the point."
+  },
+  "tiger-simulator": {
+   "title": "Tiger Simulator",
+   "color": "#ff8c2e",
+   "refs": [
+    "tigerhost",
+    "tigersim"
+   ],
+   "scene": "Tiger, a plump, sly orange tabby cat with cream belly and green eyes, as a mighty jungle hunter, pouncing at the viewer through giant blades of backyard grass with paws spread wide, eyes blazing with mischief. Tiny red soldier ants in little acorn helmets tumble away in cartoon panic. Behind, a suburban garden with a great oak tree and wooden fence, looking as vast as a jungle."
+  },
+  "indigokart3": {
+   "title": "IndigoKart 3",
+   "color": "#28b8d5",
+   "refs": [
+    "indigo",
+    "indigodriver"
+   ],
+   "scene": "A joyful woman with long brown hair and a blue flowery dress drives a rugged bright green off-road truck, all four wheels in the air over a crest, turbo flames behind. Chasing: a pink sporty electric car, an angular steel truck and a little blue buggy. Setting: a coastal desert highway at golden sunset with a tall orange-and-white striped lighthouse, palms, sea, and distant neon city towers."
+  },
+  "pinball": {
+   "title": "Pinball",
+   "color": "#36d1e0",
+   "refs": [
+    "pinball",
+    "horse"
+   ],
+   "scene": "A gleaming chrome pinball the size of a boulder smashes toward the viewer off a glowing bumper, throwing sparks, with the whole neon table reflected in it. A magical glossy pink horse with a flowing magenta mane gallops up out of the playfield beside it. Teal playfield, pink flippers, glowing violet and gold bumpers, looping silver ramps sweeping behind."
+  },
+  "chickencraft": {
+   "title": "Chickencraft",
+   "color": "#ff7a3d",
+   "refs": [
+    "chicken2",
+    "chicken"
+   ],
+   "scene": "A heroic, very proud plump hen with speckled white and russet feathers, a red comb and a miner's helmet with a lamp, swings a pickaxe toward the viewer, shattering a block into flying cubes of turf, stone and blue crystal. The entire world is built of big chunky cubes: grassy cube hills, cube trees, cube clouds, and a half-built cube castle shaped like a giant chicken."
+  },
+  "bean-simulator": {
+   "title": "Bean Simulator",
+   "color": "#ffb02e",
+   "refs": [
+    "bean",
+    "beansim"
+   ],
+   "scene": "Bean, a tiny scruffy white Chihuahua-terrier girl with a bright red mohawk, big ears, huge dark eyes and a slight underbite, seen from floor level, bounding at the viewer across a cosy living-room rug, tongue out, looking enormous while the furniture towers above her like a canyon. A stolen striped sock streams from her mouth. Toy dinosaur, beach ball and toy rocket scattered around, golden sunlight through tall windows."
+  },
+  "vibekart": {
+   "title": "Vibekart",
+   "color": "#c04dff",
+   "refs": [],
+   "scene": "A cool racer in a mirrored helmet and violet racing suit slides a low, wide open-wheel kart at the viewer on a looping ribbon road of glowing neon that is still assembling itself out of light, tile by tile, into the distance. Giant striped synthwave sun, purple mountains, palm silhouettes, magenta and cyan reflections, streaking sparks."
+  },
+  "maze-explorer": {
+   "title": "Maze Explorer",
+   "color": "#54c94a",
+   "refs": [
+    "beholder",
+    "chest"
+   ],
+   "scene": "A wide-eyed young adventurer in a cloak lifts a blazing lantern and a big golden key toward the viewer, half thrilled, half terrified, sprinting out of a torch-lit stone maze. Looming right behind: a huge round purple beholder monster with one giant eye, a toothy grin and many wiggling eye-stalks, funny-scary rather than gory. An overflowing treasure chest, glowing red gems, twisting corridors."
+  },
+  "bean-quiz": {
+   "title": "Bean Quiz",
+   "color": "#ffc22e",
+   "refs": [
+    "beanhost",
+    "tigerhost"
+   ],
+   "scene": "Bean, a tiny scruffy white Chihuahua-terrier girl with a wild mohawk, big ears, huge dark eyes and a slight underbite, in a sparkly magenta tuxedo jacket and bow tie, leaps at the viewer pointing a golden microphone, beaming. Beside her Tiger, a plump, sly orange tabby cat with cream belly and green eyes, in a teal bow tie, smugly leans on a giant red buzzer. A dazzling game show stage: huge glowing golden question mark, violet and gold curtains, spotlights, confetti, shiny colourful jelly beans bouncing everywhere."
+  },
+  "paws-vs-pixels": {
+   "title": "Paws vs. Pixels",
+   "color": "#37c6ff",
+   "refs": [
+    "paws2",
+    "paws"
+   ],
+   "scene": "A big lanky, shaggy brown wire-haired dog with bushy eyebrows, red collar and bell leaps at the viewer over a sofa, joyfully trailing a tangle of chewed glowing cables, a computer mouse and a flying tablet. Behind, in a cosy wooden living room with a stone fireplace, a family with laptops and phones throw their hands up, starting to laugh. Cyan sparks of electricity and scattering glowing pixels."
+  },
+  "alien-from-mars": {
+   "title": "The Alien from Mars",
+   "color": "#9b6bff",
+   "refs": [],
+   "scene": "A gleeful little green alien with big glossy eyes and antennae leans out of the glass dome of his flying saucer right at the viewer, working a lever. In the wide green tractor beam below, a very surprised cow floats upward while mutating into something silly, sprouting a second head, tiny wings and purple spots. Behind: a farm at dusk with red barn, tiny army tanks and searchlights, Mars glowing in a violet sky.",
+   "lines": "The Alien\nfrom Mars"
+  },
+  "dollys-tennessee-quiz": {
+   "title": "Dolly’s Tennessee Quiz",
+   "color": "#ff5fae",
+   "refs": [],
+   "scene": "No people at all. The hero is a dazzling pink acoustic guitar encrusted with rhinestones, bursting toward the viewer from a swirl of glittering butterflies, with a golden vintage microphone and a sparkling pink cowboy boot beside it. Behind: the misty blue Great Smoky Mountains at golden sunrise, a little log cabin, a stage with warm bulbs, falling rhinestones and wildflowers.",
+   "lines": "Dolly’s\nTennessee Quiz"
+  },
+  "coin-collector": {
+   "title": "Coin Collector",
+   "color": "#43c05a",
+   "refs": [
+    "coinhero"
+   ],
+   "scene": "An excited kid with messy brown hair, a bright blue hoodie and red sneakers, no hat and no moustache, leaps at the viewer with arms wide to hug a gigantic shining gold coin embossed with a horse head. A river of gold coins and purple gems arcs through the sky between floating grassy islands with waterfalls, a wooden door on a far island and a red-and-white checkered flag."
+  },
+  "platform-runner": {
+   "title": "Platform Runner",
+   "color": "#ff6a2e",
+   "refs": [
+    "runner",
+    "slime",
+    "slimeboss",
+    "bat"
+   ],
+   "scene": "A determined kid runner with dark spiky hair, big goggles, a red tracksuit and grey boots sprints and stomps at the viewer, squashing a goofy purple jelly slime that squirts outward. Behind, a colossal grumpy red jelly slime boss rears up over moonlit rooftops with moving stone platforms, spikes and little purple bats. Deep blue night, glowing windows, exploding slime drops."
+  },
+  "zombies": {
+   "title": "Veggies vs. Undead",
+   "color": "#7bc043",
+   "refs": [],
+   "scene": "An entirely original design. The hero is a dashing carrot knight with leafy green plume hair, a saucepan-lid shield and a garden-fork lance, charging at the viewer. Beside him a corn cob cannoneer fires a spray of golden popcorn, and a plump tomato in a colander helmet cheers. Behind them, goofy sleepy grey zombies in torn pyjamas and gardening clothes tumble over a picket fence across a moonlit vegetable patch. Funny, not gory. No pea-shooting plants, no sunflowers, no potatoes, no walnuts, nothing resembling any existing game.",
+   "lines": "Veggies vs.\nUndead"
+  },
+  "nova": {
+   "title": "Nova the Squirrel",
+   "color": "#4cc9f0",
+   "refs": [
+    "nova"
+   ],
+   "scene": "Nova, a plucky cartoon squirrel girl with bright green fur, long green hair, a cream face, blue inner ears and big blue eyes and a huge bushy green tail, leaps at the viewer, swirling a magic bag from which burst a flame, a boomerang, a bubble and a water balloon. Behind: a whimsical forest world of floating blocks, giant acorns and wooden bridges.",
+   "lines": "Nova\nthe Squirrel"
+  },
+  "corescape": {
+   "title": "Core Escape",
+   "color": "#ff5d5d",
+   "refs": [
+    "corescape"
+   ],
+   "scene": "No dogs, no animals, no visible pilot: the hero is the spaceship itself, with a closed tinted canopy. A small heroic silver and orange space fighter rockets upward and out at the viewer from the exploding molten core of a vast violet mechanical space station, dodging a swarm of magenta saucer drones, twin lasers blazing, metal girders and grid panels flying apart, blinding golden light below."
+  },
+  "ucity": {
+   "title": "µCity",
+   "color": "#58b368",
+   "refs": [
+    "ucity"
+   ],
+   "scene": "A cheerful giant kid mayor in a yellow hard hat, seen from above, leans over a tiny gleaming toy-like city and places a new skyscraper toward the viewer, with mini roads, trams, parks, a stadium, wind turbines, a harbour with ferries and little clouds drifting between the towers."
+  },
+  "thwaite": {
+   "title": "Thwaite",
+   "color": "#5a6ff0",
+   "refs": [
+    "thwaite"
+   ],
+   "scene": "A brave village girl with braids and a boy with a cap launch a huge colourful firework rocket at the viewer from a wooden cart. Overhead, sparkling firework bursts knock out falling cartoon missiles. Behind, a cosy row of little houses with blue and red roofs and round trees at night, villagers cheering from windows."
+  },
+  "tinybubbles": {
+   "title": "Tiny Bubbles",
+   "color": "#48bfe3",
+   "refs": [
+    "tinybubbles"
+   ],
+   "scene": "A tiny, delighted pearly bubble creature with big eyes rides a huge glossy iridescent bubble straight at the viewer, in a tumbling cascade of shining blue, violet, pink and turquoise bubbles, some popping into sparkles and stars. Behind, an underwater brick grotto with light shafts."
+  },
+  "libbet": {
+   "title": "Libbet and the Magic Floor",
+   "color": "#b07ce8",
+   "refs": [
+    "libbet"
+   ],
+   "scene": "Libbet, a small plucky girl explorer with a round body, brown bobbed hair and a green tunic, tumbles in a joyful somersault at the viewer across a floor of big ornate tiles that light up in gold and turquoise beneath her, leaving a glowing trail. A grand hidden ancient hall with brick arches and floating glowing tile pieces.",
+   "lines": "Libbet and\nthe Magic Floor"
+  },
+  "retaliate": {
+   "title": "Retaliate",
+   "color": "#ef476f",
+   "refs": [
+    "retaliate"
+   ],
+   "scene": "No dogs, no animals, no visible pilot: the hero is the spaceship itself, with a closed glowing canopy. A stubby, battered golden spaceship with a big glowing blue energy shield dish catches a storm of incoming red laser bolts and hurls them back past the viewer at a formation of pink crab-like alien ships, explosions rolling through deep star-filled space."
+  },
+  "croom": {
+   "title": "Concentration Room",
+   "color": "#26a69a",
+   "refs": [],
+   "scene": "A curious kid scientist in an oversized lab coat and round glasses flips over a giant playing card toward the viewer; glowing matching pairs of cards with bold emblems of a star, a cat, a rocket, a cherry and a moon whirl around like a tornado. Behind: a quirky laboratory of bubbling flasks and shelves of cards.",
+   "lines": "Concentration\nRoom"
+  },
+  "boa": {
+   "title": "Wild Boa Snake",
+   "color": "#8ac926",
+   "refs": [
+    "boa"
+   ],
+   "scene": "A gloriously coiled gold and dark-brown patterned boa constrictor with huge comic eyes and a greedy grin lunges at the viewer to gulp a shining red apple, the tip of its own tail about to be bitten by mistake. Lush glowing jungle temple of vines, big leaves and golden light.",
+   "lines": "Wild Boa\nSnake"
+  },
+  "add": {
+   "title": "Add Your Own",
+   "color": "#ff4fa3",
+   "refs": [],
+   "scene": "A friendly retro toy robot made from old arcade parts and joystick, with glowing screen face, holds out an empty glowing game cartridge to the viewer, sparkles pouring from it, surrounded by floating blank game cartridges, floppy disks and cassettes in a cosy workshop with an open arcade cabinet.",
+   "lines": "Add Your\nOwn"
+  },
+  "locked": {
+   "title": "Secret Games",
+   "color": "#8d4dff",
+   "refs": [
+    "horse"
+   ],
+   "scene": "A glossy pink cartoon horse in a detective hat and mask peeks round a huge ornate golden vault door, hoof to her lips in a playful shh. Dazzling mysterious violet light, sparkles and silhouettes of game characters spill out through the crack. Big glowing keyhole."
+  },
+  "party": {
+   "title": "Party Mode",
+   "color": "#ff4fa3",
+   "refs": [
+    "horse",
+    "beanhost",
+    "tigerhost"
+   ],
+   "scene": "A glossy pink cartoon horse in star sunglasses dances at the viewer under a giant disco ball, rearing up joyfully, with Bean, a tiny scruffy white Chihuahua-terrier girl with a wild mohawk, big ears, huge dark eyes and a slight underbite and Tiger, a plump, sly orange tabby cat with cream belly and green eyes dancing beside her. Rainbow spotlights, fireworks, streamers, carousel lights, a glowing dance floor."
+  }
+ },
+ "like": "The LAST reference image is a finished cover from this same collection. Match its rendering, lighting, lens, level of detail, logo size, logo position and finish exactly, but share none of its characters, vehicles or setting unless the scene asks for them."
+}

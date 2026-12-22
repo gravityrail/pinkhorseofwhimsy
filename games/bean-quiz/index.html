@@ -90,9 +90,9 @@
 
   /* ---------- title ---------- */
   #s-title { justify-content: flex-end; padding-bottom: 5vh; }
-  #title-bg { position: absolute; inset: 0;
+  #title-bg { position: absolute; inset: -4%; filter: blur(16px) saturate(1.15);
     background:
-      url('/arcade/splashes/bean-quiz.png') center/cover no-repeat,
+      url('/arcade/splashes/bean-quiz.webp') center/cover no-repeat,
       url('assets/img/title-scene.png') center/cover no-repeat;
     z-index: -2; }
   #title-shade { position: absolute; inset: 0; background: linear-gradient(180deg, rgba(30,10,60,.55) 0%, rgba(30,10,60,.08) 42%, rgba(20,5,40,.78) 100%); z-index: -1; }
@@ -1416,7 +1416,7 @@
 </script>
 <script>
   window.ARCADE_SPLASH = {
-    image: '/arcade/splashes/bean-quiz.png',
+    image: '/arcade/splashes/bean-quiz.webp',
     title: 'BEAN QUIZ',
     subtitle: 'TAP / PRESS START',
     credit: 'The Bean & Tiger • Pink Horse of Whimsy'

@@ -18,7 +18,9 @@ npm run publish-site   # builds, then copies into site/static/arcade/. Commit th
 | `src/vault.js`, `tools/vault.mjs` | Secret games. |
 | `tools/vendor.sh` | Re-creates `site/static/arcade/vendor` (emulators, ScummVM, bundled games) from pinned sources. |
 | `tools/split-data.py` | Cuts big ScummVM files into pieces for GitHub and rewrites the file listings. |
-| `tools/build-*` | Make the horse, the music and the cabinet pictures. |
+| `covers/` | Full-size cover art, and the covers it replaced in `covers/archive/`. |
+| `tools/covers.mjs`, `tools/backdrops.mjs` | Paint covers and shelf backdrops (paid). |
+| `tools/build-art.sh`, `tools/build-music.py`, `tools/pack-horse.mjs` | Make the published pictures, music and horse. |
 
 ## Controls
 
@@ -37,7 +39,7 @@ Add `?fps` to the address to see the frame rate. The menu lowers its resolution 
 ## Adding a game
 
 1. Add an entry to a shelf in `src/catalog.js`: `id`, `title`, `url`, `blurb`, `color`, `color2`, `tags`.
-2. Add a 512×384 picture at `public/home/art/<id>.webp`. `tools/build-art.sh` makes them from splashes.
+2. Add its cover to `covers/masters/<id>.webp` (see Cover art), then run `tools/build-art.sh`.
 3. `npm test && npm run publish-site`, then commit this folder and `site/static/arcade/`.
 
 For a retro game, use `system` and `rom` in place of `url`, and put the file in `site/static/arcade/vendor/roms/`. **Only add games whose licence allows sharing.** This site and its repo are public. For games you own, use **Add Your Own** on the Retro shelf instead: they stay in that browser.
@@ -47,6 +49,17 @@ Add Your Own also takes a link. In a car, which has no file picker, a link to a 
 ```json
 [{ "title": "My Game", "url": "my-game.d64", "system": "c64" }]
 ```
+
+## Cover art
+
+Every cover follows one style guide and one lettering style, both in `tools/covers.json`. To make a new one, add its title, colour and scene there, then:
+
+1. Put a picture of the title in the house lettering at `<refs>/logo-<id>.png`: Shrikhand, cream with a plum outline, on grey.
+2. Put pictures of its characters at `<refs>/r-<name>.jpg`, and a finished cover to match (such as `covers/masters/bean-kart.webp`) at `<refs>/like.webp`.
+3. Run `FAL_API_KEY=… node tools/covers.mjs <refs> <output> --n 2 <id>` (costs money), pick the best, and save it as `covers/masters/<id>.webp`.
+4. Run `tools/build-art.sh` and `npm run publish-site`.
+
+The four adventures use pictures from the games themselves, because their licences do not cover new artwork.
 
 ## Secret games
 

@@ -29,7 +29,7 @@ const filter = process.argv.includes('--filter')
 const ARCADE_SHELL = {
   'coin-collector': {
     splash: {
-      image: '/arcade/splashes/coin-collector.png',
+      image: '/arcade/splashes/coin-collector.webp',
       title: 'COIN COLLECTOR',
       subtitle: 'TAP / PRESS START',
       music: '/arcade/sfx/platform-music.mp3',
@@ -44,7 +44,7 @@ const ARCADE_SHELL = {
   },
   'platform-runner': {
     splash: {
-      image: '/arcade/splashes/platform-runner.png',
+      image: '/arcade/splashes/platform-runner.webp',
       title: 'PLATFORM RUNNER',
       subtitle: 'TAP / PRESS START',
       music: '/arcade/sfx/runner-music.mp3',
@@ -59,7 +59,7 @@ const ARCADE_SHELL = {
   },
   'maze-explorer': {
     splash: {
-      image: '/arcade/splashes/maze-explorer.png',
+      image: '/arcade/splashes/maze-explorer.webp',
       title: 'MAZE EXPLORER',
       subtitle: 'TAP TO ENTER THE DUNGEON',
       music: '/arcade/sfx/mood-dungeon-theme.mp3',
@@ -86,7 +86,7 @@ const ARCADE_SHELL = {
   },
   'alien-from-mars': {
     splash: {
-      image: '/arcade/splashes/alien-from-mars.png',
+      image: '/arcade/splashes/alien-from-mars.webp',
       title: 'THE ALIEN FROM MARS',
       subtitle: 'TAP / PRESS START',
       music: '/arcade/sfx/alien-music.mp3',

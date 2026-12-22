@@ -45,10 +45,10 @@ const screenMat = () => glsl({
   fragmentShader: `precision highp float; varying vec2 q; uniform sampler2D map; uniform float time,focus,warm,seed;
   float h(vec2 p){ return fract(sin(dot(p,vec2(12.98,78.23)))*43758.5); }
   void main(){ vec2 c=q-.5; float r=dot(c,c); vec2 u=.5+c*(.985+r*.1); float t=time*.5+seed;
-    u=.5+(u-.5)*(1.-focus*(.07+.05*sin(t)))+focus*.025*vec2(sin(t*.7),cos(t*.9));
-    vec3 k=texture2D(map,clamp(u,0.,1.)).rgb; k=k*(.5+.62*focus);
+    u=.5+(u-.5)*(1.-focus*(.035+.03*sin(t)))+focus*.012*vec2(sin(t*.7),cos(t*.9));
+    vec3 k=texture2D(map,clamp(u,0.,1.)).rgb; k=k*(.78+.34*focus);
     float n=h(floor(q*vec2(90.,66.))+floor(time*24.)); k=mix(vec3(n*.7,n*.55,n*.8),k,smoothstep(.35,1.,warm+(q.y-.5)*.3));
-    k*=1.+focus*.09*sin(q.y*300.+time*7.); k+=focus*.13*smoothstep(.12,0.,abs(fract(q.x*.45+q.y*.3-time*.16)-.5));
+    k*=1.+focus*.045*sin(q.y*300.+time*7.); k+=focus*.13*smoothstep(.12,0.,abs(fract(q.x*.45+q.y*.3-time*.16)-.5));
     vec2 e=smoothstep(vec2(.5),vec2(.47),abs(c)); k*=e.x*e.y*(1.-r*.75); gl_FragColor=vec4(k,1.);
     #include <colorspace_fragment>
   }` });
@@ -64,13 +64,14 @@ export class Scene {
     this.ring = new THREE.Group(); this.scene.add(this.ring); this.buildSky(); this.buildRide(); this.buildCabinets(); this.fx = new Party(this.scene, this.slow ? 60 : 110); this.loadHorse(); this.resize();
   }
   buildSky() {
-    const m = this.skyMat = glsl({ side: THREE.BackSide, depthWrite: false, uniforms: { a: { value: this.sky[0] }, b: { value: this.sky[1] }, c: { value: this.tint }, t: { value: 0 }, party: { value: 0 } },
+    const m = this.skyMat = glsl({ side: THREE.BackSide, depthWrite: false, uniforms: { a: { value: this.sky[0] }, b: { value: this.sky[1] }, c: { value: this.tint }, t: { value: 0 }, party: { value: 0 }, p0: { value: null }, p1: { value: null }, has0: { value: 0 }, has1: { value: 0 }, mixer: { value: 0 }, pan: { value: 0 } },
       vertexShader: 'varying vec3 p; void main(){ p=position; gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.); }',
-      fragmentShader: `precision highp float; varying vec3 p; uniform vec3 a,b,c; uniform float t,party;
+      fragmentShader: `precision highp float; varying vec3 p; uniform vec3 a,b,c; uniform float t,party,has0,has1,mixer,pan; uniform sampler2D p0,p1;
       float h(vec2 v){ return fract(sin(dot(v,vec2(127.1,311.7)))*43758.5); }
       void main(){ vec3 d=normalize(p); float ang=atan(d.x,-d.z), y=d.y; vec3 k=mix(b,a,smoothstep(.02,.62,y)); k=mix(mix(b,c,.62),k,smoothstep(-.06,.3,y));
         vec2 g=vec2(ang*26.,y*44.), i=floor(g), f=fract(g)-.5; float s=h(i); vec2 o=vec2(h(i+3.),h(i+7.))-.5; float w=.5+.5*sin(t*(1.+s*3.)+s*40.); k+=step(.8,s)*smoothstep(.13*s,0.,length(f-o*.7))*w*smoothstep(.05,.3,y)*vec3(1.,.92,.8);
         for(int j=0;j<3;j++){ float q=float(j), hill=-.02-q*.045+.035*sin(ang*(3.+q*2.)+q*2.1)+.02*sin(ang*(7.+q*3.)+q); k=mix(k,mix(mix(b,c,.35),a*.55,.35+q*.3),smoothstep(.004,-.004,y-hill)); }
+        vec2 at=vec2(.5+(ang+pan)/1.75, clamp(.38+(asin(y)-.12)/.583,.002,.998)); vec3 k0=mix(k,texture2D(p0,at).rgb,has0), k1=texture2D(p1,at).rgb; k=mix(k0,k1,has1*mixer); k=mix(k,mix(a,b,.3)*.45,has1*smoothstep(.16,.0,at.y));
         k=mix(k,k*(1.+.35*sin(ang*6.+t*5.)),party); gl_FragColor=vec4(k,1.);
         #include <colorspace_fragment>
       }` }); const dome = new THREE.Mesh(new THREE.SphereGeometry(60, 40, 24), m); dome.renderOrder = -10; this.scene.add(dome);
@@ -108,22 +109,27 @@ export class Scene {
     });
   }
   async loadHorse() {
-    const b = await (await fetch('/arcade/home/horse.bin')).arrayBuffer(), d = new DataView(b), n = d.getUint32(0, true), m = d.getUint32(4, true); let o = 8; const P = new Int16Array(b.slice(o, o += n * 6)), N = new Int8Array(b.slice(o, o += n * 3)), K = new Uint8Array(b.slice(o, o += n * 3)), I = new Uint16Array(b.slice(o, o + m * 2)), g = new THREE.BufferGeometry(), k = new Float32Array(n * 3), c = new THREE.Color();
-    for (let i = 0; i < n; i++) { c.setRGB(K[i * 3] / 255, K[i * 3 + 1] / 255, K[i * 3 + 2] / 255, THREE.SRGBColorSpace); k.set([c.r, c.g, c.b], i * 3); }
-    g.setAttribute('position', new THREE.BufferAttribute(Float32Array.from(P, v => v / 16000), 3)); g.setAttribute('normal', new THREE.BufferAttribute(N, 3, true)); g.setAttribute('color', new THREE.BufferAttribute(k, 3)); g.setIndex(new THREE.BufferAttribute(I, 1));
-    const horse = this.horse = new THREE.Group(), mesh = new THREE.Mesh(g, new THREE.MeshPhongMaterial({ vertexColors: true, shininess: 90, specular: '#7a5a78', emissive: '#3a0f30' })); horse.add(mesh); horse.position.set(0, 3.7, 1.9); horse.scale.setScalar(.76); this.scene.add(horse);
+    const [b, paint] = await Promise.all([fetch('/arcade/home/horse.bin').then(r => r.arrayBuffer()), new THREE.TextureLoader().loadAsync('/arcade/home/horse.webp')]), [n, m] = new Uint32Array(b, 0, 2), g = new THREE.BufferGeometry(); let o = 8;
+    g.setAttribute('position', new THREE.BufferAttribute(Float32Array.from(new Int16Array(b, o, n * 3), v => v / 32000 * 2.9), 3)); o += n * 6 + n * 6 % 4; g.setAttribute('normal', new THREE.InterleavedBufferAttribute(new THREE.InterleavedBuffer(new Int8Array(b, o, n * 4), 4), 3, 0, true)); o += n * 4; g.setAttribute('uv', new THREE.BufferAttribute(new Uint16Array(b, o, n * 2), 2, true)); o += n * 4; g.setIndex(new THREE.BufferAttribute(new Uint16Array(b, o, m), 1));
+    paint.flipY = false; paint.colorSpace = THREE.SRGBColorSpace; paint.anisotropy = 4;
+    const horse = this.horse = new THREE.Group(), mesh = new THREE.Mesh(g, new THREE.MeshPhongMaterial({ map: paint, shininess: 95, specular: '#8a6a88', emissive: '#ffffff', emissiveMap: paint, emissiveIntensity: .12 })); horse.add(mesh); horse.position.set(0, 3.7, 1.9); this.scene.add(horse);
     const pole = new THREE.Mesh(join([[new THREE.CylinderGeometry(.055, .055, 7, 12), '#ffc34d', at(0, 3.5, 0)], ...[...Array(34)].map((_, i) => [new THREE.TorusGeometry(.06, .017, 5, 12), i % 2 ? '#fff0cc' : '#ff9a3d', at(0, 1.2 + i * .15, 0, Math.PI / 2 + .35)])]), new THREE.MeshPhongMaterial({ vertexColors: true, shininess: 120 })); pole.position.set(0, 0, 1.9); this.scene.add(pole);
+  }
+  /** Fades to the painted scenery for a shelf. The drawn sky shows until it has loaded. */
+  backdrop(name) {
+    if (!name || name === this.place) return; this.place = name; const u = this.skyMat.uniforms, cache = this.places || (this.places = {}), show = t => { if (this.place !== name) return; if (u.has1.value > .5) { u.p0.value = u.p1.value; u.has0.value = 1; } u.p1.value = t; u.has1.value = 1; u.mixer.value = 0; };
+    if (cache[name]) return show(cache[name]); new THREE.TextureLoader().load('/arcade/home/back/' + name + '.webp', t => { t.colorSpace = THREE.SRGBColorSpace; t.wrapS = THREE.MirroredRepeatWrapping; t.generateMipmaps = false; t.minFilter = THREE.LinearFilter; cache[name] = t; show(t); });
   }
   texture(item) {
     if (this.tex.has(item)) return this.tex.get(item);
     const setup = t => { t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 4; return t; }, e = { sign: setup(new THREE.CanvasTexture(makeMarquee(item))), art: setup(new THREE.CanvasTexture(makeArt(item))) }; this.tex.set(item, e);
-    const url = artUrl(item); if (url && !item.action) { const im = new Image(); im.onload = () => { const old = e.art; e.art = setup(new THREE.Texture(im)); e.art.needsUpdate = true; old.dispose(); this.slots.forEach(s => { if (s.item === item) s.sm.uniforms.map.value = e.art; }); }; im.src = url; }
+    const url = artUrl(item); if (url) { const im = new Image(); im.onload = () => { const old = e.art; e.art = setup(new THREE.Texture(im)); e.art.needsUpdate = true; old.dispose(); this.slots.forEach(s => { if (s.item === item) s.sm.uniforms.map.value = e.art; }); }; im.src = url; }
     if (this.tex.size > 70) for (const [k, v] of this.tex) if (!this.slots.some(s => s.item === k)) { v.sign.dispose(); v.art.dispose(); this.tex.delete(k); break; } return e;
   }
   fill(s, index) { s.index = index; const item = this.items[mod(index, this.items.length)]; if (s.item === item) return; s.item = item; const t = this.texture(item); s.sm.uniforms.map.value = t.art; s.mm.uniforms.map.value = t.sign; s.side.color.set(item.color); s.trim.color.set(item.color2); }
   /** Swaps the whole shelf: the old cabinets sink, the new ones spring up in a wave. */
   setItems(items, { sky, dir = 1, instant = false } = {}) { this.next = { items, sky }; if (instant || !this.items.length) { this.swap(); this.slots.forEach(s => { s.pop = instant ? 1 : 0; }); this.wave = instant ? null : { t: 0, up: true }; } else { this.wave = { t: 0, up: false }; } this.spinKick = instant ? 0 : dir * 1.1; }
-  swap() { const { items, sky } = this.next; this.items = items; this.slots.forEach(s => { s.item = null; s.index = null; s.sm.uniforms.warm.value = 0; }); if (sky) this.goal.sky = sky.map(C); this.onswap && this.onswap(); }
+  swap() { const { items, sky } = this.next; this.items = items; this.slots.forEach(s => { s.item = null; s.index = null; s.sm.uniforms.warm.value = 0; }); if (sky) { this.goal.sky = sky.slice(0, 2).map(C); this.backdrop(sky[2]); } this.onswap && this.onswap(); }
   select(item) { this.goal.tint.set(item.color); this.goal.tint2.set(item.color2); }
   bump(k = 1) { const s = this.front; if (s) s.kick = Math.max(s.kick, k); }
   /** The slot under a screen point, for tapping cabinets. */
@@ -148,7 +154,7 @@ export class Scene {
     if (Math.abs(vel) > .4) this.dir = vel > 0 ? 1 : -1; const speed = clamp(Math.abs(vel) / 9); this.gallop = (this.gallop || 0) + dt * (1.7 + speed * 9);
     if (this.horse) { const h = this.horse, e = this.party; h.position.y = this.horseY + Math.sin(this.gallop) * (.14 + speed * .12); h.rotation.z = Math.cos(this.gallop) * (.05 + speed * .1) * (h.rotation.y > -1.57 ? 1 : 1); const yaw = this.dir > 0 ? -.35 : -Math.PI + .35; h.rotation.y += (yaw + e * Math.sin(t * 3) * .5 - h.rotation.y) * Math.min(1, dt * 5); }
     const o = new THREE.Object3D(); this.air.forEach((b, i) => { b.a += b.v * dt * (1 + speed); if (b.a > 1.7) b.a = -1.7; o.position.set(Math.sin(b.a) * b.d, b.y + Math.sin(t * .5 + i) * .35, -Math.cos(b.a) * b.d); o.scale.setScalar(b.s); o.rotation.set(0, t * .1 + i, Math.sin(t * .6 + i) * .05); o.updateMatrix(); this.balloons.setMatrixAt(i, o.matrix); }); this.balloons.instanceMatrix.needsUpdate = true;
-    this.skyMat.uniforms.t.value = t; this.skyMat.uniforms.party.value = this.party; this.bulbs.uniforms.party.value = this.party; this.bt = (this.bt || 0) + dt * (1 + speed * 4 + this.party * 2); this.bulbs.uniforms.t.value = this.bt; const R1 = this.rays.material.uniforms; R1.t.value = t * (1 + this.party * 6); R1.on.value += (((this.wave || Math.abs(vel) > 3) ? .25 : 1) - R1.on.value) * L;
+    this.skyMat.uniforms.t.value = t; const U = this.skyMat.uniforms; U.mixer.value = Math.min(1, U.mixer.value + dt * 1.8); U.pan.value = -.3 + shown * STEP * .16 + (this.calm ? 0 : t * .004); this.skyMat.uniforms.party.value = this.party; this.bulbs.uniforms.party.value = this.party; this.bt = (this.bt || 0) + dt * (1 + speed * 4 + this.party * 2); this.bulbs.uniforms.t.value = this.bt; const R1 = this.rays.material.uniforms; R1.t.value = t * (1 + this.party * 6); R1.on.value += (((this.wave || Math.abs(vel) > 3) ? .25 : 1) - R1.on.value) * L;
     if (this.partying && Math.random() < dt * 5) this.fx.burst(new V3((Math.random() - .5) * 8, 3 + Math.random() * 2.5, R - 1 + Math.random()), 16, ['#ff4fa3', '#ffc94a', '#2fd6c3', '#a26bff', '#fff'], 4);
     // camera
     this.lean += (clamp(vel * .035, -.35, .35) - this.lean) * Math.min(1, dt * 6); const sway = this.calm ? 0 : 1, c = this.cam, D = this.dist, px = Math.sin(t * .23) * .12 * sway + this.lean * 1.1, py = 2.15 + Math.sin(t * .31) * .05 * sway; c.position.set(px, py, R + D); c.up.set(this.lean * -.06, 1, 0); const look = new V3(px * .25, this.lookY, R - .5); let fov = 36 + speed * 5;

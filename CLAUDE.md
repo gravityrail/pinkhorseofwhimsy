@@ -64,10 +64,10 @@ npm run build    # production build -> site/build/  (CI uses this)
 **Standalone HTML game (like Worm)** — easiest:
 1. Put the source under `games/<slug>/` (an `index.html` plus any assets).
 2. Copy/publish into `site/static/<slug>/` for the live site.
-3. Add an entry to `games/arcade-home/src/catalog.js` and a 512×384 picture at
-   `games/arcade-home/public/home/art/<id>.webp`, then publish the arcade:
+3. Add an entry to `games/arcade-home/src/catalog.js` and a cover at
+   `games/arcade-home/covers/masters/<id>.webp` (its README explains the house style), then publish:
    ```bash
-   cd games/arcade-home && npm install && npm test && npm run publish-site
+   cd games/arcade-home && npm install && tools/build-art.sh && npm test && npm run publish-site
    ```
    Commit both `games/arcade-home/` and `site/static/arcade/`: CI does not build the arcade.
 
