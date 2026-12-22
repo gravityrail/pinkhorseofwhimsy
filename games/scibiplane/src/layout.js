@@ -50,8 +50,11 @@ export function planCity(seed = 1997) {
 }
 // ---- traffic: one formula shared by the shader and the bump check ----
 export function planTraffic(count, seed = 23) {
-  const R = rng(seed), cars = []; for (let i = 0; i < count; i++) { const dir = R.chance(.5) ? 1 : -1, level = R.i(0, 4); cars.push({ ax: R.i(0, 1), lane: R.i(0, N - 1) * PITCH + dir * (level % 2 ? 31 : 24) + R.r(-1, 1), y: 118 + level * 84 + dir * 7 + R.r(-1.5, 1.5), phase: R() * SPAN, v: dir * R.r(24, 40), col: R.i(0, 5) }); }
+  const R = rng(seed), cars = [], taken = new Set(); for (let i = 0; i < count; i++) { let dir, level, ax, road, slot, key; do { dir = R.chance(.5) ? 1 : -1; level = R.i(0, 4); ax = R.i(0, 1); road = R.i(0, N - 1); slot = R.i(0, 87); key = [dir, level, ax, road, slot].join(); } while (taken.has(key)); taken.add(key); cars.push({ ax, lane: road * PITCH + dir * (level % 2 ? 31 : 24) + R.r(-1, 1), y: 118 + level * 84 + dir * 7 + R.r(-1.5, 1.5), phase: slot * 25 + R.r(-5, 5), v: dir * (24 + level * 3.5 + road % 3 * 2), col: R.i(0, 5) }); }
   return cars;
 }
+/** Airships cruise above the rooftops. */
+export const SHIPS = Array.from({ length: 4 }, (_, i) => ({ x: i * 577 + 110, z: i * 911, y: 800 + i * 34, v: 13 + i * 2 }));
+export const shipAt = (s, t, px, pz) => [near(s.x, px), s.y, near(s.z - s.v * t, pz)];
 export const near = (v, c) => v + SPAN * Math.round((c - v) / SPAN);
 export function carAt(c, t, px, pz) { const a = near(mod(c.phase + c.v * t, SPAN), c.ax ? pz : px), l = near(c.lane, c.ax ? px : pz); return c.ax ? [l, c.y, a] : [a, c.y, l]; }

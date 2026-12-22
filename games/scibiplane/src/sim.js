@@ -2,7 +2,7 @@
 // it reports what happened through emit(), so whole games can be played in the tests.
 import { Vector3 } from 'three';
 import { clamp, damp, wrapA, lerp } from './util.js';
-import { PITCH, SPAN, SKY, FLOOR, CEILING, carAt, near } from './layout.js';
+import { PITCH, SPAN, SKY, FLOOR, CEILING, carAt, near, SHIPS, shipAt } from './layout.js';
 export const CRUISE = 62, BOOST = 118, LEVELS = { cadet: { hurt: .45, foes: .65, aim: .55, assist: 1.15, cone: .32 }, pilot: { hurt: .8, foes: 1, aim: .8, assist: .85, cone: .24 }, ace: { hurt: 1.25, foes: 1.35, aim: 1, assist: .4, cone: .16 } };
 export const KINDS = {
   cruiser: { side: 'cop', hp: 3, r: 7, speed: 92, turn: 1.7, fire: 1.5, pts: 100 }, interceptor: { side: 'cop', hp: 2, r: 5.5, speed: 112, turn: 2.3, fire: 1.2, pts: 150 }, wagon: { side: 'cop', hp: 9, r: 8.5, speed: 78, turn: 1.2, fire: .9, pts: 300 },
@@ -16,11 +16,11 @@ export const heading = (yaw, pitch, o = new Vector3()) => o.set(-Math.sin(yaw) *
 const blankInput = () => ({ x: 0, y: 0, fire: false, boost: false });
 export class Sim {
   constructor(plan, cars, { players = 1, mode = 'solo', level = 'cadet', emit = () => {} } = {}) {
-    Object.assign(this, { plan, solid: plan.solid, cars, mode, level: LEVELS[level], emit, t: 0, wave: 0, kills: 0, quota: 0, phase: 'ready', wait: 2.6, over: false, foes: [], bolts: [], nets: [], loot: [], score: 0, id: 0, spawnT: 1, lootT: 4, boss: null, chain: 0, chainT: 0, down: 0 });
+    Object.assign(this, { plan, solid: plan.solid, cars, mode, level: LEVELS[level], emit, t: 0, wave: 0, kills: 0, quota: 0, phase: 'ready', wait: 2.6, over: false, foes: [], bolts: [], nets: [], loot: [], score: 0, id: 0, spawnT: 1, lootT: 4, boss: null, bestChain: 0, shots: 0, hits: 0, stunts: 0, chain: 0, chainT: 0, down: 0 });
     this.players = Array.from({ length: players }, (_, i) => this.makePlayer(i)); this.players.forEach(p => this.place(p));
     this.inputs = this.players.map(blankInput);
   }
-  makePlayer(i) { return { i, pos: new Vector3(), dir: new Vector3(0, 0, -1), vel: new Vector3(), yaw: 0, pitch: 0, roll: 0, yawV: 0, speed: CRUISE, hp: 100, lives: 3, alive: true, out: false, safe: 3, energy: 1, spin: 0, spinDir: 1, rapid: 0, multi: 0, power: 0, nets: 1, cool: 0, side: 1, zone: 'city', trail: [], trailT: 0, lock: null, dead: 0, kills: 0, wins: 0, scrape: 0, bonk: 0, boosting: false, assistX: 0 }; }
+  makePlayer(i) { return { i, pos: new Vector3(), dir: new Vector3(0, 0, -1), vel: new Vector3(), yaw: 0, pitch: 0, roll: 0, yawV: 0, speed: CRUISE, hp: 100, lives: 3, alive: true, out: false, safe: 3, energy: 1, spin: 0, spinDir: 1, rapid: 0, multi: 0, power: 0, nets: 1, cool: 0, side: 1, zone: 'city', trail: [], trailT: 0, lock: null, dead: 0, kills: 0, wins: 0, scrape: 0, bonk: 0, boosting: false, assistX: 0, under: 0, skim: 0, skimT: 0 }; }
   place(p) {
     const lead = this.players?.find(q => q !== p && q.alive && !q.out), duel = this.mode === 'duel';
     let x = 0, z = 0; if (lead) { x = Math.round(lead.pos.x / PITCH) * PITCH; z = Math.round(lead.pos.z / PITCH) * PITCH + (duel ? 440 : 0); }
@@ -55,7 +55,7 @@ export class Sim {
   // ---- players ----
   fly(p, inp, dt) {
     if (p.out) return; if (!p.alive) { p.dead += dt; p.vel.y -= 50 * dt; p.pos.addScaledVector(p.vel, dt); p.roll += 6 * dt; if (p.pos.y < 30 || this.solid.hit(p.pos.x, p.pos.y, p.pos.z, 2)) p.vel.set(0, 0, 0); if (p.dead > 2.6) { if (this.mode !== 'duel' && --p.lives <= 0) { p.out = true; this.emit('out', p); if (this.players.every(q => q.out)) { this.over = true; this.emit('over', {}); } } else { this.place(p); this.emit('respawn', p); } } return; }
-    for (const k of ['safe', 'rapid', 'multi', 'power', 'cool', 'scrape', 'bonk']) p[k] = Math.max(0, p[k] - dt);
+    for (const k of ['under', 'skimT', 'safe', 'rapid', 'multi', 'power', 'cool', 'scrape', 'bonk']) p[k] = Math.max(0, p[k] - dt);
     p.boosting = inp.boost && p.energy > (p.boosting ? 0 : .12); p.energy = clamp(p.energy + (p.boosting ? -.3 : .16) * dt, 0, 1); p.speed = damp(p.speed, (p.boosting ? BOOST : CRUISE) * (1 - p.pitch * .16), 2.4, dt);
     // Steering help: feel for walls ahead and lean towards the open side.
     let help = 0, lift = 0; const reach = p.speed * 1.45, free = this.solid.ray(p.pos, p.dir, reach, 6);
@@ -65,7 +65,7 @@ export class Sim {
     let pit = clamp(inp.y * 1.02 + lift, -1.05, 1.05); if (p.pos.y < FLOOR + 55 && pit < .3) pit = lerp(pit, .5, clamp(1 - (p.pos.y - FLOOR) / 55, 0, 1)); if (p.pos.y > CEILING - 80 && pit > 0) pit *= clamp((CEILING - p.pos.y) / 80, -.3, 1); p.pitch = damp(p.pitch, pit, 2.7, dt);
     if (p.spin > 0) p.spin = Math.max(0, p.spin - dt); p.roll = damp(p.roll, p.yawV * .62, 6, dt);
     heading(p.yaw, p.pitch, p.dir); p.vel.copy(p.dir).multiplyScalar(p.speed); if (p.spin > 0) { const s = Math.sin((1 - p.spin / .7) * Math.PI) * 34 * p.spinDir; p.vel.x += Math.cos(p.yaw) * s; p.vel.z -= Math.sin(p.yaw) * s; } p.pos.addScaledVector(p.vel, dt);
-    p.pos.y = clamp(p.pos.y, FLOOR - 6, CEILING); this.crash(p);
+    p.pos.y = clamp(p.pos.y, FLOOR - 6, CEILING); this.crash(p); this.stunt(p, dt);
     const was = p.zone; p.zone = p.pos.y > SKY + 15 ? 'sky' : p.pos.y < SKY - 45 ? 'city' : p.zone; if (p.zone !== was) this.emit('zone', p);
     if ((p.trailT -= dt) <= 0) { p.trailT = .16; p.trail.push(p.pos.clone()); if (p.trail.length > 45) p.trail.shift(); }
     p.lock = this.aim(p); if (inp.fire && p.cool <= 0) this.fire(p);
@@ -77,6 +77,12 @@ export class Sim {
       if (ny) p.pitch = ny > 0 ? Math.max(.14, p.pitch) : Math.min(-.14, p.pitch); else { const tx = -nz, tz = nx, along = p.dir.x * tx + p.dir.z * tz, s = Math.abs(along) > .08 ? Math.sign(along) : p.assistX || 1; p.yaw = Math.atan2(-(tx * s + nx * .34), -(tz * s + nz * .34)); p.yawV = 0; } heading(p.yaw, p.pitch, p.dir);
       if (p.scrape <= 0 && into > .12) { p.scrape = .7; p.speed *= .72; this.emit('scrape', { p, at: p.pos.clone().addScaledVector(A.set(nx, ny, nz), -3) }); this.hurt(p, 5 + into * 9, null); } }
   }
+  /** Showing off: flying under bridges scores, and skimming walls refills the boost. */
+  stunt(p, dt) {
+    if (p.under <= 0) for (const q of this.plan.bridges) { if (p.pos.y > q.y || p.pos.y < q.y - 34) continue; const w = q.ax ? q.w : q.len, d = q.ax ? q.len : q.w; if (Math.abs(near(q.x, p.pos.x) - p.pos.x) < w / 2 && Math.abs(near(q.z, p.pos.z) - p.pos.z) < d / 2) { p.under = 2; this.stunts++; if (this.mode !== 'duel') this.score += 250; p.energy = 1; this.emit('stunt', { p, kind: 'bridge' }); break; } }
+    if (p.scrape <= 0 && p.pos.y > 80 && this.solid.hit(p.pos.x, p.pos.y, p.pos.z, 10)) { p.skim += dt; p.energy = Math.min(1, p.energy + .3 * dt); if (p.skim > .45 && p.skimT <= 0) { p.skimT = 6; this.stunts++; if (this.mode !== 'duel') this.score += 100; this.emit('stunt', { p, kind: 'skim' }); } } else p.skim = 0;
+    for (const s of SHIPS) { const [x, y, z] = shipAt(s, this.t, p.pos.x, p.pos.z), dx = p.pos.x - x, dy = p.pos.y - y, dz = clamp(p.pos.z - z, -44, 44), ez = p.pos.z - z - dz, l = Math.hypot(dx, dy, ez); if (l < 20 && l > .01) { p.pos.x += dx / l * (20 - l); p.pos.y += dy / l * (20 - l); p.pos.z += ez / l * (20 - l); if (p.scrape <= 0) { p.scrape = .8; this.emit('scrape', { p, at: p.pos.clone() }); this.hurt(p, 5, null); } } }
+  }
   roll(i, dir) { const p = this.players[i]; if (!p.alive || p.out || p.spin > 0 || p.energy < .15) return; p.spin = .7; p.spinDir = dir || (this.inputs[i].x < 0 ? -1 : 1); p.energy -= .15; this.emit('roll', p); }
   throwNet(i) { const p = this.players[i]; if (!p.alive || p.out) return; if (!p.nets) return this.emit('empty', p); p.nets--; const dir = this.leadDir(p, p.lock, 190); this.nets.push({ p, pos: p.pos.clone().addScaledVector(p.dir, 9), dir, v: 175 + p.speed * .4, r: 3, t: 0 }); this.emit('net', p); }
   /** The best thing to shoot at, inside a cone in front of the plane. */
@@ -87,7 +93,7 @@ export class Sim {
   leadDir(p, f, v) { if (!f) return p.dir.clone(); const d = f.pos.distanceTo(p.pos), vel = f.vel || B.copy(f.dir).multiplyScalar(f.v); return A.copy(f.pos).addScaledVector(vel, d / v).sub(p.pos).normalize().clone(); }
   fire(p) {
     p.cool = p.rapid > 0 ? .075 : .15; p.side *= -1; const v = 470, big = p.power > 0, dir = this.leadDir(p, p.lock, v), right = new Vector3(Math.cos(p.yaw), 0, -Math.sin(p.yaw)), fan = p.multi > 0 ? [-2, -1, 0, 1, 2] : [0];
-    for (const k of fan) this.bolts.push({ own: p, foe: false, pos: p.pos.clone().addScaledVector(right, p.side * 2.9).addScaledVector(p.dir, 4).addScaledVector(UP, -.8), dir: dir.clone().addScaledVector(right, k * .055).normalize(), v, t: 1.15, dmg: big ? 3 : 1, big }); this.emit('fire', p);
+    this.shots++; for (const k of fan) this.bolts.push({ own: p, shot: this.shots, foe: false, pos: p.pos.clone().addScaledVector(right, p.side * 2.9).addScaledVector(p.dir, 4).addScaledVector(UP, -.8), dir: dir.clone().addScaledVector(right, k * .055).normalize(), v, t: 1.15, dmg: big ? 3 : 1, big }); this.emit('fire', p);
   }
   hurt(p, n, by) {
     if (p.safe > 0 || !p.alive || (p.spin > 0 && by)) return; p.hp -= n * (this.mode === 'duel' ? .8 : this.level.hurt); this.emit('hurt', { p, n }); if (p.hp > 0) return;
@@ -96,7 +102,7 @@ export class Sim {
   // ---- everyone else ----
   think(f, dt) {
     f.flash = Math.max(0, f.flash - dt * 6);
-    if (f.falling) { f.falling += dt; f.dir.y -= dt * (f.caught ? .9 : .7); f.pos.addScaledVector(f.dir, f.v * dt); f.v = Math.min(130, f.v + 16 * dt); f.spin += dt * 9; if (f.falling > (f.boss ? 4.5 : f.caught ? 2.6 : 1.1) || f.pos.y < 60 || this.solid.hit(f.pos.x, f.pos.y, f.pos.z, 2)) { this.foes.splice(this.foes.indexOf(f), 1); this.emit('boom', f); } return; }
+    if (f.falling) { f.falling += dt; f.dir.y -= dt * (f.boss ? .13 : f.caught ? .9 : .7); f.pos.addScaledVector(f.dir, f.v * dt); f.v = Math.min(130, f.v + 16 * dt); f.spin += dt * 9; if (f.falling > (f.boss ? 4.5 : f.caught ? 2.6 : 1.1) || f.pos.y < 60 || this.solid.hit(f.pos.x, f.pos.y, f.pos.z, 2)) { this.foes.splice(this.foes.indexOf(f), 1); this.emit('boom', f); } return; }
     if (!f.tgt.alive || f.tgt.out) f.tgt = this.active[0] || f.tgt; const p = f.tgt, d = f.pos.distanceTo(p.pos), sky = f.side === 'alien'; if (f.boss) return this.bossThink(f, dt);
     if ((sky ? p.zone === 'city' : p.zone === 'sky') && !f.leave && p.alive) { f.leave = true; this.emit('giveup', f); }
     if (f.leave) { f.gone = (f.gone || 0) + dt; A.set(f.dir.x, sky ? .9 : -.45, f.dir.z); } else {
@@ -124,15 +130,15 @@ export class Sim {
     if (g < f.r + 2 && p.alive) { A.copy(p.pos).sub(f.pos).normalize(); p.pos.addScaledVector(A, f.r + 3 - g); if (p.scrape <= 0) { p.scrape = .8; this.hurt(p, 14, null); } } if (g > 1000) f.pos.lerp(p.pos, .3);
   }
   damage(f, n, p) {
-    if (f.falling) return; f.hp -= n; f.flash = 1; if (f.hp > 0) return this.emit('hit', f); f.falling = .001; f.v = Math.max(30, f.v); this.chain++; this.chainT = 4; const pts = f.pts * Math.min(5, this.chain); this.score += pts; if (p?.kills != null) p.kills++; this.kills += this.isBoss ? (f.boss ? 1 : 0) : 1; this.down++;
-    if (f.boss) this.boss = null; if (Math.random() < (f.caught ? .5 : .38) || f.max > 8) this.drop(f.pos, f.boss ? 'fix' : null); this.emit('kill', { f, p, pts, chain: this.chain });
+    if (f.falling) return; f.hp -= n; f.flash = 1; if (f.hp > 0) return this.emit('hit', { f, p }); f.falling = .001; f.v = Math.max(30, f.v); this.bestChain = Math.max(this.bestChain, ++this.chain); this.chainT = 4; const pts = f.pts * Math.min(5, this.chain); this.score += pts; if (p?.kills != null) p.kills++; this.kills += this.isBoss ? (f.boss ? 1 : 0) : 1; this.down++;
+    if (f.boss) { this.boss = null; if (p?.dir) { f.dir.copy(p.dir); f.dir.y = .12; f.v = 88; } } if (Math.random() < (p?.hp < 40 ? .7 : f.caught ? .5 : .38) || f.max > 8) this.drop(f.pos, f.boss || (p?.hp < 40 && !this.loot.some(l => l.kind === 'fix')) ? 'fix' : null); this.emit('kill', { f, p, pts, chain: this.chain });
   }
   shoot(dt) {
     this.bolts = this.bolts.filter(b => {
       if ((b.t -= dt) <= 0) return false; const s = b.v * dt; A.copy(b.pos); b.pos.addScaledVector(b.dir, s); const near2 = (q, r) => { B.copy(q.pos).sub(A); const t = clamp(B.dot(b.dir), 0, s); return B.addScaledVector(b.dir, -t).lengthSq() < r * r; };
       if (this.solid.hit(b.pos.x, b.pos.y, b.pos.z, .5)) { this.emit('spark', b); return false; }
       if (b.foe) { for (const p of this.players) if (p.alive && !p.out && near2(p, p.spin > 0 ? 8 : 3.6)) { if (p.spin > 0) { b.foe = false; b.own = p; b.t = 1.2; b.v = 380; b.dir.copy(this.leadDir(p, this.foes.find(f => f === b.src) || p.lock, 380)); b.dmg = 2; this.emit('deflect', b); return true; } this.hurt(p, b.dmg, b.own); this.emit('spark', b); return false; } return true; }
-      for (const f of this.foes) if (!f.falling && b.last !== f && near2(f, f.r + (b.big ? 3 : 1.2))) { if (f.boss && f.kind === 'dreadnought' && !this.hull(f, b.pos)) continue; this.damage(f, b.dmg, b.own); this.emit('spark', b); if (!b.big) return false; b.last = f; }
+      for (const f of this.foes) if (!f.falling && b.last !== f && near2(f, f.r + (b.big ? 3 : 1.2))) { if (f.boss && f.kind === 'dreadnought' && !this.hull(f, b.pos)) continue; if (b.shot && b.shot !== this.lastHit) { this.lastHit = b.shot; this.hits++; } this.damage(f, b.dmg, b.own); this.emit('spark', b); if (!b.big) return false; b.last = f; }
       if (this.mode === 'duel') for (const p of this.players) if (p !== b.own && p.alive && near2(p, 4.2 + (b.big ? 2 : 0))) { if (p.spin > 0) return true; this.hurt(p, b.big ? 14 : 6, b.own); this.emit('spark', b); return false; } return true; });
   }
   hull(f, q) { B.copy(q).sub(f.pos); const along = clamp(B.dot(f.dir), -40, 40); return B.addScaledVector(f.dir, -along).length() < 17; }

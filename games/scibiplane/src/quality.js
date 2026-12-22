@@ -1,9 +1,9 @@
 // Graphics levels. Teslas start low; the tuner then keeps the frame rate up. No three.js here.
 export const TIERS = [
-  { name: 'Fastest', ratio: .75, fine: 0, mid: 260, far: 0, cars: 170, clouds: 30, tex: 256, haze: 1.5, sky: false },
-  { name: 'Low', ratio: 1, fine: 60, mid: 360, far: 0, cars: 320, clouds: 55, tex: 256, haze: 1.25, sky: false },
-  { name: 'Medium', ratio: 1.25, fine: 200, mid: 760, far: 8, cars: 850, clouds: 90, tex: 512, haze: 1, sky: true },
-  { name: 'High', ratio: 2, fine: 420, mid: 1100, far: 8, cars: 1300, clouds: 130, tex: 512, haze: 1, sky: true },
+  { name: 'Fastest', ratio: .75, fine: 0, mid: 260, far: 0, cars: 170, clouds: 30, tex: 256, haze: 1.5, sky: false, glow: false },
+  { name: 'Low', ratio: 1, fine: 60, mid: 360, far: 0, cars: 320, clouds: 55, tex: 256, haze: 1.25, sky: false, glow: false },
+  { name: 'Medium', ratio: 1.25, fine: 200, mid: 760, far: 8, cars: 850, clouds: 90, tex: 512, haze: 1, sky: true, glow: true },
+  { name: 'High', ratio: 2, fine: 420, mid: 1100, far: 8, cars: 1300, clouds: 130, tex: 512, haze: 1, sky: true, glow: true },
 ];
 export function guessTier(ua = '', gpu = '') { if (/Tesla|QtCar/i.test(ua)) return /AMD|Radeon|ATI/i.test(gpu) ? 2 : 1; if (/SwiftShader|llvmpipe|Software/i.test(gpu)) return 0; if (/Android|iPhone|iPad|Mobile/i.test(ua) || /Intel|Mali|Adreno/i.test(gpu)) return 2; return 3; }
 /** Steps down through resolution first, then level, when a few seconds run slow. Gives up and restores if it makes no difference. */
