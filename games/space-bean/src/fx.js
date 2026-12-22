@@ -45,7 +45,10 @@ export class Beams {
 const O = new THREE.Object3D();
 export class Crowd {
   constructor(scene, geo, n) { this.n = n; this.k = 0; this.mesh = new THREE.InstancedMesh(geoOf(geo), realMany(geo), n); this.mesh.frustumCulled = false; this.mesh.count = 0; scene.add(this.mesh); }
-  begin() { this.k = 0; }
-  put(x, y, z, rx = 0, ry = 0, rz = 0, s = 1) { if (this.k >= this.n) return; O.position.set(x, y, z); O.rotation.set(rx, ry, rz); O.scale.setScalar(s); O.updateMatrix(); this.mesh.setMatrixAt(this.k++, O.matrix); }
-  end() { this.mesh.count = this.k; this.mesh.visible = this.k > 0; if (this.k) this.mesh.instanceMatrix.needsUpdate = true; }
+  /** Gives the crowd a second, see-through copy for things so far off that they are still fading in. */
+  hazy(scene, name) { this.far = new THREE.InstancedMesh(this.mesh.geometry, realMany(name, true), this.n); this.far.frustumCulled = false; this.far.count = 0; this.far.renderOrder = -2; this.f = 0; scene.add(this.far); }
+  begin() { this.k = this.f = 0; }
+  put(x, y, z, rx = 0, ry = 0, rz = 0, s = 1) { if (this.far && (z < -170 || z > 110)) { if (this.f >= this.n) return; O.position.set(x, y, z); O.rotation.set(rx, ry, rz); O.scale.setScalar(s); O.updateMatrix(); this.far.setMatrixAt(this.f++, O.matrix); return; } if (this.k >= this.n) return; O.position.set(x, y, z); O.rotation.set(rx, ry, rz); O.scale.setScalar(s); O.updateMatrix(); this.mesh.setMatrixAt(this.k++, O.matrix); }
+  /** Places one with its nose along a direction. */ aim(x, y, z, vx, vy, vz, roll, s) { this.put(x, y, z, 0, 0, 0, s); if (!this.k) return; O.position.set(x, y, z); O.scale.setScalar(s); O.lookAt(x + vx, y + vy, z + vz); O.rotateZ(roll); O.updateMatrix(); this.mesh.setMatrixAt(this.k - 1, O.matrix); }
+  end() { this.mesh.count = this.k; this.mesh.visible = this.k > 0; if (this.k) this.mesh.instanceMatrix.needsUpdate = true; if (this.far) { this.far.count = this.f; this.far.visible = this.f > 0; if (this.f) this.far.instanceMatrix.needsUpdate = true; } }
 }

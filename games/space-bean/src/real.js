@@ -10,25 +10,39 @@ const art = {}, wait = {}; /** Loads models by name. Each is kept for the rest o
 export const sculpt = names => Promise.all([...new Set(names)].map(n => wait[n] ||= gl.loadAsync(`${BASE}art/${n}.glb`).then(g => { let m; g.scene.traverse(o => { if (o.isMesh) m = o; }); m.updateWorldMatrix(true, false); const M = m.material, geo = m.geometry; geo.applyMatrix4 && unpack(geo, m.matrixWorld); for (const t of [M.map, M.metalnessMap, M.normalMap]) { t.colorSpace = THREE.NoColorSpace; t.anisotropy = 4; } return art[n] = { geo, map: M.map, orm: M.metalnessMap, nor: M.normalMap }; }).catch(e => { delete wait[n]; throw e; })));
 /** Undoes the file's number packing, so every model is in its own real size. */
 function unpack(g, M) { const p = g.attributes.position, a = new Float32Array(p.count * 3), v = new THREE.Vector3(); for (let i = 0; i < p.count; i++) { v.fromBufferAttribute(p, i).applyMatrix4(M).toArray(a, i * 3); } g.setAttribute('position', new THREE.BufferAttribute(a, 3)); g.computeBoundingSphere(); g.computeBoundingBox(); }
-const pics = {}; export const picture = n => pics[n] ||= new Promise((ok, no) => new THREE.TextureLoader().load(`${BASE}art/${n}.webp`, t => { t.colorSpace = THREE.NoColorSpace; ok(pics['$' + n] = t); }, undefined, no)); const got = n => pics['$' + n];
+const pics = {}; export const picture = n => pics[n] ||= new Promise((ok, no) => new THREE.TextureLoader().load(`${BASE}art/${n}.webp`, t => { t.colorSpace = THREE.NoColorSpace; ok(pics['$' + n] = t); }, undefined, no)); export const got = n => pics['$' + n];
 /* ---------- one material for all of it ---------- */
-const RV = /* glsl */`out vec2 vU; out vec3 vV,vX,vY,vZ; uniform float uTime;
+const RV = /* glsl */`out vec2 vU; out vec3 vV,vX,vY,vZ;
+#ifdef FADE
+out float vF;
+#endif
+uniform float uTime;
 #include <skinning_pars_vertex>
 void main(){ mat4 m=modelMatrix;
 #ifdef USE_INSTANCING
 m=m*instanceMatrix;
+#endif
+#ifdef FADE
+vF=smoothstep(-228.,-170.,m[3].z)*smoothstep(168.,110.,m[3].z);
 #endif
 vec3 p=position; mat3 R=mat3(m);
 #ifdef USE_SKINNING
 mat4 K=getBoneMatrix(skinIndex.x)*skinWeight.x+getBoneMatrix(skinIndex.y)*skinWeight.y+getBoneMatrix(skinIndex.z)*skinWeight.z+getBoneMatrix(skinIndex.w)*skinWeight.w; K=bindMatrixInverse*K*bindMatrix; p=(K*vec4(p,1.)).xyz; R=R*mat3(K);
 #endif
 vec4 k=m*vec4(p,1.); vX=R[0]; vY=R[1]; vZ=R[2]; vU=uv; vV=cameraPosition-k.xyz; gl_Position=projectionMatrix*viewMatrix*k; }`;
-const RF = /* glsl */`in vec2 vU; in vec3 vV,vX,vY,vZ; out vec4 o; uniform sampler2D uMap,uOrm,uNor; uniform vec3 uTint,uGlowC; uniform float uFuzz; ${LIGHTING}
+const RF = /* glsl */`#ifdef FADE
+in float vF;
+#endif
+in vec2 vU; in vec3 vV,vX,vY,vZ; out vec4 o; uniform sampler2D uMap,uOrm,uNor; uniform vec3 uTint,uGlowC; uniform float uFuzz; ${LIGHTING}
 void main(){ vec3 b=texture(uMap,vU).rgb,m=texture(uOrm,vU).rgb,n=normalize(mat3(vX,vY,vZ)*(texture(uNor,vU).xyz*2.-1.)); b*=b;
-b*=uTint; o=shade(b,m,n,vV,uFuzz,b*m.x*uGlowC); }`;
-export function real(n, { fuzz = 0, glow = 5, tint = '#ffffff' } = {}) { const a = art[n]; if (!a) throw new Error('Not loaded: ' + n); return new THREE.ShaderMaterial({ glslVersion: THREE.GLSL3, vertexShader: RV, fragmentShader: RF, uniforms: { ...U, uMap: { value: a.map }, uOrm: { value: a.orm }, uNor: { value: a.nor }, uFlash: { value: 0 }, uTint: { value: V(1, 1, 1) }, uFuzz: { value: fuzz }, uGlowC: { value: V(...rgb(tint)).multiplyScalar(glow) } } }); }
+b*=uTint; o=shade(b,m,n,vV,uFuzz,b*m.x*uGlowC);
+#ifdef FADE
+o.a*=vF;
+#endif
+}`;
+export function real(n, { fuzz = 0, glow = 5, tint = '#ffffff', fade = false } = {}) { const a = art[n]; if (!a) throw new Error('Not loaded: ' + n); return new THREE.ShaderMaterial({ glslVersion: THREE.GLSL3, vertexShader: RV, fragmentShader: RF, defines: fade ? { FADE: 1 } : {}, transparent: fade, uniforms: { ...U, uMap: { value: a.map }, uOrm: { value: a.orm }, uNor: { value: a.nor }, uFlash: { value: 0 }, uTint: { value: V(1, 1, 1) }, uFuzz: { value: fuzz }, uGlowC: { value: V(...rgb(tint)).multiplyScalar(glow) } } }); }
 export const geoOf = n => art[n].geo; const many = {}, GLOW = { biscuit: 2.4, gate: 8, monument: 2, tree: .5 }, HUE = { tree: '#ffb090' }; /** Crowds share one material per model. */
-export const realMany = n => many[n] ||= real(n, { glow: GLOW[n] || 5, tint: HUE[n] }); export const prop = (n, o) => new THREE.Mesh(art[n].geo, real(n, o));
+export const realMany = (n, fade = false) => many[n + (fade ? '~' : '')] ||= real(n, { glow: GLOW[n] || 5, tint: HUE[n], fade }); export const prop = (n, o) => new THREE.Mesh(art[n].geo, real(n, o));
 /* ---------- characters ---------- */
 const cl = (v, a = 0, b = 1) => Math.max(a, Math.min(b, v));
 /* Real eyeballs and eyelids. They sit in the head and share the character's lighting. */
@@ -67,14 +81,16 @@ export function actor(n) {
 }
 /* ---------- painted worlds ---------- */
 const WRAP = /* glsl */`vec2 pic(vec3 e,float span,float tall){ float a=atan(e.x,-e.z),w=abs(a)*57.29578,h=span*.5,u=w<h?w/span:.5*(180.-w)/(180.-h); return vec2(.5+sign(a)*u,clamp(.5+asin(clamp(e.y,-1.,1.))*57.29578/tall,.004,.996)); }`;
+/* The mission skies are true all-round pictures, so there is no join to hide. */ const ROUND = /* glsl */`vec2 pic(vec3 e,float a,float b){ return vec2(.5+atan(e.x,-e.z)*.1591549,.5+asin(clamp(e.y,-1.,1.))*.3183099); }`, round = n => { if (!/^sky/.test(n)) return false; got(n).wrapS = THREE.RepeatWrapping; return true; };
 const SPAN = 150, TALL = 92;
 /** `inside` is the size of a room in metres. Without it the picture is endlessly far away, as a sky should be. */
 export function dome(n, { inside = 0, y = 0, dim = 1, span = SPAN, tall = TALL } = {}) {
-  const m = new THREE.Mesh(new THREE.SphereGeometry(inside || 900, 40, 24), new THREE.ShaderMaterial({ glslVersion: THREE.GLSL3, side: THREE.BackSide, depthWrite: false, depthTest: false, uniforms: { t: { value: got(n) }, uBolt: U.uBolt, uZoom: { value: 1 }, uPan: { value: new THREE.Vector2() }, uDim: { value: dim }, uInf: { value: inside ? 0 : 1 }, uS: { value: new THREE.Vector2(span, tall) } }, vertexShader: 'out vec3 d; uniform float uInf; void main(){ d=position; gl_Position=uInf>.5?(projectionMatrix*mat4(mat3(viewMatrix*modelMatrix))*vec4(position,1.)).xyww:projectionMatrix*viewMatrix*modelMatrix*vec4(position,1.); }', fragmentShader: `in vec3 d; out vec4 o; uniform sampler2D t; uniform float uZoom,uDim,uBolt; uniform vec2 uPan,uS; ${WRAP} void main(){ vec3 e=normalize(d); e.xy+=uPan*step(e.z,0.); e=normalize(e); vec3 c=textureLod(t,pic(e,uS.x*uZoom,uS.y*uZoom),0.).rgb; float q=smoothstep(.62,1.,abs(e.y)); c*=(1.-.55*q)*uDim; c+=c*uBolt*1.4*smoothstep(-.1,.3,e.y); o=vec4(c,1.); }` }));
+  const all = round(n);
+  const m = new THREE.Mesh(new THREE.SphereGeometry(inside || 900, 40, 24), new THREE.ShaderMaterial({ glslVersion: THREE.GLSL3, side: THREE.BackSide, depthWrite: false, depthTest: false, uniforms: { t: { value: got(n) }, uBolt: U.uBolt, uZoom: { value: 1 }, uPan: { value: new THREE.Vector2() }, uDim: { value: dim }, uInf: { value: inside ? 0 : 1 }, uS: { value: new THREE.Vector2(span, tall) } }, vertexShader: 'out vec3 d; uniform float uInf; void main(){ d=position; gl_Position=uInf>.5?(projectionMatrix*mat4(mat3(viewMatrix*modelMatrix))*vec4(position,1.)).xyww:projectionMatrix*viewMatrix*modelMatrix*vec4(position,1.); }', fragmentShader: `in vec3 d; out vec4 o; uniform sampler2D t; uniform float uZoom,uDim,uBolt; uniform vec2 uPan,uS; ${all ? ROUND : WRAP} void main(){ vec3 e=normalize(d); ${all ? 'float ah=clamp(-e.z,0.,1.); e.xy=(e.xy+uPan*ah)/mix(1.,uZoom,ah*ah);' : 'e.xy+=uPan*step(e.z,0.);'} e=normalize(e); vec3 c=textureLod(t,pic(e,uS.x*uZoom,uS.y*uZoom),0.).rgb; c*=${all ? '1.' : '(1.-.55*smoothstep(.62,1.,abs(e.y)))'}*uDim; c+=c*uBolt*1.4*smoothstep(-.1,.3,e.y); o=vec4(c,1.); }` }));
   m.position.y = y; m.frustumCulled = false; m.renderOrder = -10; return m;
 }
 const envs = {}; /** A small blurred copy of a painting, which is what armour and glass reflect. */
-export function mirror(r, n) { if (envs[n]) return envs[n]; const t = new THREE.WebGLRenderTarget(512, 256, { depthBuffer: false, wrapS: THREE.RepeatWrapping, generateMipmaps: true, minFilter: THREE.LinearMipmapLinearFilter }), m = new THREE.ShaderMaterial({ glslVersion: THREE.GLSL3, depthTest: false, uniforms: { t: { value: got(n) } }, vertexShader: 'out vec2 q; void main(){ q=position.xy*.5+.5; gl_Position=vec4(position.xy,0.,1.); }', fragmentShader: `precision highp float; in vec2 q; out vec4 o; uniform sampler2D t; ${WRAP} void main(){ float lo=(q.x-.5)*6.28318,la=(q.y-.5)*3.14159; vec3 e=vec3(sin(lo)*cos(la),sin(la),-cos(lo)*cos(la)); vec3 c=textureLod(t,pic(e,150.,${TALL}.),1.5).rgb; o=vec4(c,1.); }` }), q = new THREE.Mesh(new THREE.PlaneGeometry(2, 2), m), s = new THREE.Scene(); q.frustumCulled = false; s.add(q); r.setRenderTarget(t); r.render(s, new THREE.Camera()); r.setRenderTarget(null); m.dispose(); q.geometry.dispose(); return envs[n] = t.texture; }
+export function mirror(r, n) { if (envs[n]) return envs[n]; const all = round(n), t = new THREE.WebGLRenderTarget(512, 256, { depthBuffer: false, wrapS: THREE.RepeatWrapping, generateMipmaps: true, minFilter: THREE.LinearMipmapLinearFilter }), m = new THREE.ShaderMaterial({ glslVersion: THREE.GLSL3, depthTest: false, uniforms: { t: { value: got(n) } }, vertexShader: 'out vec2 q; void main(){ q=position.xy*.5+.5; gl_Position=vec4(position.xy,0.,1.); }', fragmentShader: `precision highp float; in vec2 q; out vec4 o; uniform sampler2D t; ${all ? ROUND : WRAP} void main(){ float lo=(q.x-.5)*6.28318,la=(q.y-.5)*3.14159; vec3 e=vec3(sin(lo)*cos(la),sin(la),-cos(lo)*cos(la)); vec3 c=textureLod(t,pic(e,150.,${TALL}.),1.5).rgb; o=vec4(c,1.); }` }), q = new THREE.Mesh(new THREE.PlaneGeometry(2, 2), m), s = new THREE.Scene(); q.frustumCulled = false; s.add(q); r.setRenderTarget(t); r.render(s, new THREE.Camera()); r.setRenderTarget(null); m.dispose(); q.geometry.dispose(); return envs[n] = t.texture; }
 export const reflectOf = (r, n, k = 1) => { U.uEnv.value = mirror(r, n); U.uEnvK.value = k; };
 /** A soft dark patch under something that stands on a floor. */
 export function shade(w, d = w, a = .75) { const m = new THREE.Mesh(new THREE.PlaneGeometry(1, 1), new THREE.ShaderMaterial({ glslVersion: THREE.GLSL3, transparent: true, depthWrite: false, uniforms: { a: { value: a } }, vertexShader: 'out vec2 q; void main(){ q=uv*2.-1.; gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.); }', fragmentShader: 'in vec2 q; out vec4 o; uniform float a; void main(){ float r=length(q); o=vec4(.01,.01,.025,a*smoothstep(1.,.1,r)); }' })); m.rotation.x = -Math.PI / 2; m.scale.set(w, d, 1); m.position.y = .02; m.renderOrder = -1; return m; }

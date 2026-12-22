@@ -1,16 +1,16 @@
 // Story, missions and waves. No drawing code here.
 export const LEVELS = [
   { code: '01', name: 'Aurelia Prime', kicker: 'Orbital breach', goal: 'Stop the monuments falling like dominoes', color: '#74d9ff', story: 'Aurelia’s golden monuments hold the memories of a whole civilisation. TigerTron thinks they look very pushable.', boss: 'Commander Whiskers', bossNote: '“At your... is that TUNA?”' },
-  { code: '02', name: 'The Rattlebelt', kicker: 'Asteroid ambush', goal: 'Find the stolen Bean-O-Phone relay', color: '#ffb35c', story: 'TigerTron fled into a graveyard of old freighters. Big rocks split into small rocks. Small rocks split into trouble.', boss: 'The Big Swat', bossNote: 'Watch which side it winds up on!' },
+  { code: '02', name: 'The Rattlebelt', kicker: 'Asteroid ambush', goal: 'Find the stolen Bean-O-Phone relay', color: '#ffb35c', story: 'TigerTron fled into a graveyard of old freighters. Big rocks split into small rocks. Small rocks split into trouble.', boss: 'The Big Swat', bossNote: 'Get out of the red lane!' },
   { code: '03', name: 'Kaldera IX', kicker: 'Valley run', goal: 'Fly the ember valley to TigerTron’s fortress', color: '#ff6a4d', story: 'Stay low, follow the lava river and knock out the ground guns. The fortress is beyond the burning forest.', boss: 'TigerTron', bossNote: 'Extremely cross. Slightly fluffy.' },
   { code: '04', name: 'Bean There, Done That', kicker: 'Cosmic carnival', goal: 'Unplug the giant evil coffee grinder', color: '#ff8ad8', story: 'TigerTron’s last trick: a carnival of rigged games orbiting one enormous grinder. Please do not feed the prize bots.', boss: 'The Grindfather', bossNote: '“You come to me, on the day of my daily GRIND?”' },
 ];
-const F = 'fighter', I = 'interceptor', B = 'bot', H = 'bomber', A = 'asteroid', T = 'turret';
+const F = 'fighter', I = 'interceptor', B = 'bot', H = 'bomber', A = 'asteroid', T = 'turret', L = 'flitter', P = 'pouncer', C = 'cater', S = 'seg', bats = n => Array(n).fill(L), crawler = n => [C, ...Array(n).fill(S)];
 export const WAVES = [
-  [['Spearhead patrol', 'wedge', [F, F, F]], ['Needle pincer', 'pincer', [I, I, I, I]], ['Enforcer wall', 'wall', [B, B, B]], ['Bomber escort', 'escort', [F, F, H, F, F]], ['Crosswind squadron', 'cross', [I, F, I, F, I, F]], ['Command screen', 'helix', [B, F, H, F, B]]],
-  [['Giant rock front', 'wall', [A, A, A]], ['Razors in the rubble', 'pincer', [I, A, F, A, I]], ['Splinter storm', 'wedge', [A, A, A, A]], ['Salvage bot swarm', 'helix', [B, B, F, B, B]], ['Heavy lifters', 'escort', [F, H, A, H, F]], ['Tiger’s claw', 'cross', [B, I, H, I, B]]],
-  [['Valley gate battery', 'wall', [T, T, T]], ['Canyon intercept', 'wedge', [I, I, F, I, I]], ['River crossing', 'pincer', [T, F, F, F, T]], ['Ember forest guard', 'wall', [B, T, B, T, B]], ['Basalt ridge escort', 'escort', [I, H, T, H, I]], ['Fortress approach', 'cross', [T, B, F, F, B, T]]],
-  [['Ticket takers', 'wedge', [F, F, B, F, F]], ['Midway mayhem', 'pincer', [I, A, I, A, I]], ['Prize bot parade', 'wall', [B, B, H, B, B]], ['Ferris fragments', 'helix', [A, F, F, F, A]], ['Candyfloss cross', 'cross', [I, B, H, B, I, F]], ['Grinder escort', 'escort', [H, I, B, I, H, F]]],
+  [['Spearhead patrol', 'wedge', [F, F, F, F]], ['Needle pincer', 'pincer', [I, I, I, I]], ['Kitty bats!', 'swarm', bats(8)], ['Bomber escort', 'escort', [F, F, H, F, F]], ['Look behind you!', 'cross', [I, F, I, F, I, F]], ['The Cat-erpillar', 'snake', crawler(6)]],
+  [['Giant rock front', 'wall', [A, A, A]], ['Razors in the rubble', 'pincer', [I, A, F, A, I, F]], ['Robo panthers', 'stalk', [P, P, P]], ['Salvage bot swarm', 'helix', [B, B, F, B, B]], ['Splinter crawler', 'snake', [...crawler(6), A]], ['Tiger’s claw', 'cross', [B, I, F, P, I, F]]],
+  [['Valley gate battery', 'wall', [T, T, T]], ['Canyon intercept', 'cross', [I, I, F, F, I, I]], ['Panthers on the river', 'stalk', [P, P, T, P]], ['Ember bats', 'swarm', bats(10)], ['Basalt ridge escort', 'escort', [I, H, T, H, I, F]], ['Fortress approach', 'wall', [T, B, F, F, B, T]]],
+  [['Ticket takers', 'helix', [F, F, B, F, F, B]], ['Midway mayhem', 'pincer', [I, A, I, A, I, F]], ['The conga line', 'snake', crawler(8)], ['Prize bot parade', 'wall', [B, B, H, B, B]], ['Haunted belfry', 'swarm', [...bats(8), P, P]], ['Grinder escort', 'escort', [H, I, B, I, F, H]]],
 ];
 export const WHO = { bean: 'Space Bean', tiger: 'TigerTron', asa: 'Asa // Slow Ops', lola: 'Lola // Deep Cover' };
 /** Radio lines during a mission: [when, who, line]. Numbers are waves; `boss`, `half` and `low` are moments. */
