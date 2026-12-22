@@ -2,7 +2,7 @@
 // Colours go in RGB and window light goes in alpha, packed into one texture array.
 import * as THREE from 'three';
 import { rng } from './util.js';
-const S = 512, FONT = '"Futura", "Century Gothic", "Avenir Next", "Trebuchet MS", sans-serif';
+const S = 512, FONT = '"Jost Variable", "Futura", "Century Gothic", "Avenir Next", "Trebuchet MS", sans-serif';
 const cv = () => { const c = document.createElement('canvas'); c.width = c.height = S; return c.getContext('2d', { willReadFrequently: true }); };
 const rgb = (r, g, b, a = 1) => `rgba(${r | 0},${g | 0},${b | 0},${a})`, grey = (v, a = 1) => rgb(v, v, v, a);
 const WARM = ['#ffd58a', '#ffc46b', '#ffe6b0', '#ffb15a', '#bfeaff', '#ffe0a0'];
