@@ -42,7 +42,8 @@ function HomepageHeader() {
           </Link>
           <Link
             className="button button--secondary button--lg"
-            to="/arcade"
+            to="pathname:///arcade/"
+            target="_self"
             style={{ marginLeft: '1rem' }}>
             Pink Horse Arcade
           </Link>
@@ -66,7 +67,7 @@ const FEATURES = [
   {
     title: 'Pink Horse Arcade',
     description: 'Play games built by students! All games are published and playable in your browser.',
-    link: '/arcade',
+    link: 'pathname:///arcade/',
   },
   {
     title: 'Worksheets & Resources',
@@ -92,6 +93,7 @@ export default function Home(): ReactNode {
             <Link
               key={feature.title}
               to={feature.link}
+              target={feature.link.startsWith('pathname:') ? '_self' : undefined}
               style={{
                 display: 'block',
                 padding: '1.5rem',

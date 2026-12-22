@@ -58,7 +58,8 @@ const config: Config = {
           label: 'Curriculum',
         },
         {
-          to: '/arcade',
+          href: 'pathname:///arcade/',
+          target: '_self',
           label: 'Arcade',
           position: 'left',
         },
@@ -100,7 +101,7 @@ const config: Config = {
         {
           title: 'More',
           items: [
-            {label: 'Arcade', to: '/arcade'},
+            {label: 'Arcade', href: 'pathname:///arcade/', target: '_self'},
             {label: 'Worksheets', to: '/docs/worksheets/'},
             {label: 'Resources', to: '/docs/resources/'},
           ],
