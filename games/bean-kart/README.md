@@ -1,6 +1,6 @@
 # Bean Kart
 
-Bean, a very fluffy white dog, drives a go-kart around a 3D Grass Valley, California, with his family.
+Bean, a very fluffy white dog, drives a go-kart around a 3D Grass Valley, California, with her family.
 Vite + Three.js. Published at `/bean-kart/`.
 
 ## Drivers
