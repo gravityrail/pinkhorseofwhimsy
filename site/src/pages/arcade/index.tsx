@@ -22,6 +22,16 @@ interface GameCard {
 // and output to site/static/arcade/games/<slug>/
 const GAMES: GameCard[] = [
   {
+    title: 'Scibiplane',
+    author: 'Pink Horse of Whimsy',
+    description:
+      'An old-timey biplane. Laser cannons. An endless, ramshackle art deco city of the future. Dive between the towers and the police chase you in flying cop cars; climb above the rooftops and it’s aliens in flying saucers. Grab rapid fire, multi shot, power lasers and a net that sends enemies tumbling, then take on the Mothership and the Police Dreadnought. One player, two wingmates, or a split-screen dogfight on one touchscreen. Keyboard, touch, and gamepad ready.',
+    type: '3D',
+    slug: 'scibiplane',
+    href: '/scibiplane/',
+    screenshot: '/scibiplane/screenshots/sky.jpg',
+  },
+  {
     title: 'Bean Kart',
     author: 'Pink Horse of Whimsy',
     description:

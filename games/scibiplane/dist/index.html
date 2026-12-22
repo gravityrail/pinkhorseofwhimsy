@@ -1,0 +1,36 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, user-scalable=no" />
+<meta name="theme-color" content="#1b0e1a" />
+<title>Scibiplane — Pink Horse Arcade</title>
+<meta name="description" content="Fly an old-timey biplane with lasers through a towering art deco city of the future." />
+<link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><text y='.9em' font-size='90'>🛩️</text></svg>" />
+  <script type="module" crossorigin src="/scibiplane/assets/index-7B62X5sm.js"></script>
+  <link rel="stylesheet" crossorigin href="/scibiplane/assets/index-D4Tt-3ar.css">
+</head>
+<body>
+<canvas id="c" aria-label="Scibiplane game"></canvas>
+<div id="views"></div>
+<template id="viewT"><div class="view">
+  <div class="red"></div>
+  <div class="hud" hidden>
+    <div class="tl"><div class="hp"><span></span><i><b></b></i></div><div class="lives"></div><div class="pow"></div></div>
+    <div class="tr"><div class="score">0</div><div class="goal"></div></div>
+    <div class="alt" aria-hidden="true"><em>ALIENS</em><em>CITY</em><i></i></div>
+    <div class="boss" hidden><span></span><i><b></b></i></div>
+    <div class="aim"></div><div class="lock"><i></i></div>
+    <div class="arrow a0">➤</div><div class="arrow a1">➤</div><div class="arrow a2">➤</div><div class="arrow a3 rival">➤</div>
+    <div class="big"></div><div class="toast"></div>
+  </div>
+  <div class="touch" hidden>
+    <div class="stick"><div class="base"><i></i></div></div>
+    <div class="pads"><button data-k="fire" aria-label="Fire lasers"><span>✹</span><small>FIRE</small></button><button data-k="boost" aria-label="Boost"><span>»</span><small>BOOST</small><u></u></button><button data-k="roll" aria-label="Barrel roll"><span>↻</span><small>ROLL</small></button><button data-k="net" aria-label="Throw net"><span>⌗</span><small>NET <b>1</b></small></button></div>
+  </div>
+</div></template>
+<button id="btnPause" aria-label="Pause" hidden>❚❚</button>
+<div id="menu"></div>
+<div id="load"><div id="loadLogo"></div><p id="loadText">Building the city…</p><div id="bar"><i></i></div></div>
+</body>
+</html>

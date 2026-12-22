@@ -32,6 +32,7 @@ that also serves standalone HTML5 games as static files.
 | `games/bean-simulator/` | Vite + Babylon.js first-person dog sim → `site/static/bean-simulator/`. |
 | `games/chickencraft/` | Vite + Babylon.js voxel builder → `site/static/chickencraft/`. |
 | `games/bean-kart/` | Vite + Three.js kart racer around a real-map Grass Valley (**Bean Kart**) → `site/static/bean-kart/`. |
+| `games/scibiplane/` | Vite + Three.js biplane dogfighter in an art deco sci-fi city (**Scibiplane**) → `site/static/scibiplane/`. |
 | `games/vibekart/` | Vite + Three.js procedural kart track → `site/static/vibekart/`. |
 | `.github/workflows/deploy.yml` | CI: builds GDevelop games + site and deploys to GitHub Pages. |
 
