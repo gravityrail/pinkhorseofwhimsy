@@ -19,7 +19,8 @@ that also serves standalone HTML5 games as static files.
 | `site/` | The Docusaurus website. |
 | `site/docusaurus.config.ts` | Branding + site config. `url` is the apex domain, `baseUrl` is `/`. |
 | `site/src/pages/index.tsx` | Homepage. |
-| `site/src/pages/arcade/index.tsx` | The Arcade page — the `GAMES` array lists every playable game. |
+| `games/arcade-home/` | The Arcade (Vite + Three.js 3D menu, retro emulators, ScummVM) → `site/static/arcade/`. `src/catalog.js` lists every playable game. |
+| `site/static/arcade/vendor/` | Emulators, ScummVM and bundled free games. Rebuilt by `games/arcade-home/tools/vendor.sh`. |
 | `site/static/` | Served at the web root. Anything here is published as-is. |
 | `site/static/arcade/games/<slug>/` | GDevelop game builds (generated — see below). |
 | `site/static/<slug>/` | Committed static builds / copies of standalone games. Served as-is. |
@@ -63,18 +64,17 @@ npm run build    # production build -> site/build/  (CI uses this)
 **Standalone HTML game (like Worm)** — easiest:
 1. Put the source under `games/<slug>/` (an `index.html` plus any assets).
 2. Copy/publish into `site/static/<slug>/` for the live site.
-3. Add a card to the `GAMES` array in `site/src/pages/arcade/index.tsx`, using the
-   `href: '/<slug>/'` field (not the GDevelop `slug` path):
-   ```ts
-   { title: 'My Game', author: 'Pink Horse of Whimsy',
-     description: '…', type: '2D', slug: 'my-game', href: '/my-game/' }
+3. Add an entry to `games/arcade-home/src/catalog.js` and a cover at
+   `games/arcade-home/covers/masters/<id>.webp` (its README explains the house style), then publish:
+   ```bash
+   cd games/arcade-home && npm install && tools/build-art.sh && npm test && npm run publish-site
    ```
+   Commit both `games/arcade-home/` and `site/static/arcade/`: CI does not build the arcade.
 
 **GDevelop game** — built by the pipeline:
 1. Add the project under `games/` so `build-games.mjs` exports it to
    `site/static/arcade/games/<slug>/`.
-2. Add a card to `GAMES` with just `slug: '<slug>'` (no `href`); the play URL defaults to
-   `/arcade/games/<slug>/`.
+2. Add it to the arcade as in step 3 above, with `url: '/arcade/games/<slug>/'`.
 
 **npm-built game (Vite / Three.js / Babylon, like IndigoKart 3 & Space Bean)** — source lives
 in the repo; the built output is committed:
@@ -90,7 +90,7 @@ in the repo; the built output is committed:
    Commit the refreshed `site/static/<slug>/` — CI does **not** build these (it only builds
    the GDevelop games), so the committed build is what ships. Each game's `README.md` has
    its exact publish steps.
-3. Add a card to `GAMES` with `href: '/<slug>/'`.
+3. Add it to the arcade as in step 3 above, with `url: '/<slug>/'`.
 4. For gamepad/touch support, load `/arcade/controls.js` from the game's **JS entry**
    (`src/main.ts` / `main.js` / `main.tsx`), not from a Vite-processed `<script type="module">`
    in `index.html` — Vite strips those module tags out of the built HTML. Example:
@@ -110,6 +110,8 @@ display or tablet, sometimes with a plugged-in controller. The shared shim
 
 - Renders an on-screen D-pad + face buttons on touch devices.
 - Polls the **Gamepad API** for controllers.
+- Returns to the arcade when Select + Start are held for about a second.
+  Games with their own controller code load `/arcade/exit.js` instead to get just this.
 - Translates both into synthetic `KeyboardEvent`s, so any keyboard-driven game works.
 
 Add it to a game's `index.html` before `</body>`:

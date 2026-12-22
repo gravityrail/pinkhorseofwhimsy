@@ -19,6 +19,7 @@ games/gdexport/.cache/
 
 # IndigoKart build and local browser verification
 games/indigokart3/dist/
+games/arcade-home/dist/
 .playwright-cli/
 output/playwright/
 *.blend1

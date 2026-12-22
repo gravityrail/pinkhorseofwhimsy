@@ -32,6 +32,8 @@
  *
  * Games with their own native touch UI (e.g. Worm) can set
  * window.ARCADE_CONTROLS = { disableTouch: true } and still get gamepad support.
+ *
+ * In every game, holding Select + Start for a second returns to the arcade menu.
  */
 (function () {
   "use strict";
@@ -277,6 +279,19 @@
     exitBtn.style.display = show ? "block" : "none";
   }
 
+  // ---- hold Select + Start on a controller to go back to the arcade menu ----
+  var homeSince = 0;
+  function homeLoop(now) {
+    var pads = navigator.getGamepads ? navigator.getGamepads() : [], on = false;
+    for (var i = 0; i < pads.length; i++) {
+      var b = pads[i] && pads[i].buttons;
+      if (b && b[8] && b[9] && b[8].pressed && b[9].pressed) on = true;
+    }
+    homeSince = on ? homeSince || now : 0;
+    if (on && now - homeSince > 900) { location.href = "/arcade/"; return; }
+    requestAnimationFrame(homeLoop);
+  }
+
   // ---- public API + boot -------------------------------------------------
   var api = {
     press: press,
@@ -295,6 +310,7 @@
     document.addEventListener("pointerlockchange", refreshExit);
     document.addEventListener("fullscreenchange", refreshExit);
     api.exitCapture = exitCapture;
+    requestAnimationFrame(homeLoop);
     if (!cfg.disableGamepad) {
       window.addEventListener("gamepadconnected", function () {});
       requestAnimationFrame(gamepadLoop);

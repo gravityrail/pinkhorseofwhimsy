@@ -32,7 +32,7 @@ Win condition: **collect every gem**. Locked metal doors need a **key** (walk in
 - **Pickups**: gems + keys (SFX). Doors delete when unlocked.
 - **HUD** (DOM overlay): HP bar, READY/COOLING weapon, gems, keys, foe count, crosshair.
 - **Audio**: gunshot, hit, death, hurt, pickups, door, beholder roar, ambient loop + mood theme (after splash).
-- **Splash**: `/arcade/splashes/maze-explorer.png` via `splash.js`.
+- **Splash**: `/arcade/splashes/maze-explorer.webp` via `splash.js`.
 - **Touch / gamepad**: `ARCADE_CONTROLS` injected by `games/build-games.mjs` (big FIRE button).
 
 ## Level format additions

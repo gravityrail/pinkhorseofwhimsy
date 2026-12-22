@@ -354,5 +354,5 @@ games/
 1. Create `games/{2d|3d}/game-name/game.json` with valid GDevelop structure
 2. Add pixel art assets in the same directory
 3. Run `node build-games.mjs` to build
-4. Add game entry to `site/src/pages/arcade/index.tsx` GAMES array
+4. Add an entry to `games/arcade-home/src/catalog.js`, then run `npm run publish-site` there
 5. Push -- CI builds and deploys automatically

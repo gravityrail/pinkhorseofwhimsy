@@ -1,0 +1,10 @@
+{
+ "style": "Wide panoramic matte painting, background scenery only, for a premium family 3D animated feature film: painterly brushwork, luminous, soft atmospheric depth, gentle depth-of-field softness, golden light, plum-violet shadows, tiny floating golden bokeh sparks. It sits BEHIND a carousel, so the middle stays calm and uncluttered, the horizon runs level at 38 percent of the height from the bottom, scenery sits low, and the upper half is open sky with a smooth gradient. No people, no animals, no carousel, no arcade machines, no text, no lettering, no signs, no border. ",
+ "scenes": {
+  "3d": "A magical seaside fairground at pink and violet dusk: glowing Ferris wheel and helter-skelter far off, striped tents, strings of lights, cotton-candy clouds lit hot pink and gold, first stars.",
+  "arcade": "A cobalt-blue starry night over a sleepy toy town: glowing windows, round hills like green candy, big smiling-free crescent moon, moonlit silver-blue clouds, fireworks far away.",
+  "retro": "A teal and turquoise 1980s dream landscape: rolling hills of soft terraces, chunky pastel cloud banks, a huge low striped sun, distant pyramids and crystal towers glowing mint and coral.",
+  "adventure": "An indigo and amber twilight of adventure: misty jungle ridges, a far-off ancient castle, a sailing airship, a lost temple with waterfalls, moonlight breaking through towering clouds.",
+  "secret": "A mysterious violet and gold treasure cavern open to a starry sky: huge glowing amethyst crystals, piles of gold catching the light far away, floating lanterns, sparkling mist."
+ }
+}

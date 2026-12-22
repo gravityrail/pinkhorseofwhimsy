@@ -309,5 +309,5 @@ npm run build
 rm -rf ../../site/static/bean-simulator && cp -R dist/. ../../site/static/bean-simulator/
 ```
 
-Commit the refreshed `site/static/bean-simulator/`. Arcade card: `site/src/pages/arcade/index.tsx`.
+Commit the refreshed `site/static/bean-simulator/`. Arcade card: `games/arcade-home/src/catalog.js`.
 Controls via `/arcade/controls.js` injected from `index.html`.

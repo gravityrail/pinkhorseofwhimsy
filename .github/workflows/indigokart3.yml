@@ -4,7 +4,7 @@ on:
     paths:
       - 'games/indigokart3/**'
       - 'site/static/indigokart*/**'
-      - 'site/src/pages/arcade/index.tsx'
+      - 'games/arcade-home/src/catalog.js'
       - '.github/workflows/indigokart3.yml'
 permissions:
   contents: read

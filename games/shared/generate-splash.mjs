@@ -7,6 +7,7 @@
  *   node games/shared/generate-splash.mjs --name worm --title "WORM" --prompt "..."
  *   FORCE=1 node games/shared/generate-splash.mjs --batch games/shared/splash-batch.json
  *
+ * Superseded for the arcade covers by games/arcade-home/tools/covers.mjs, which keeps every cover in one style.
  * Writes PNG to site/static/arcade/splashes/<name>.png (or --out).
  * Idempotent unless FORCE=1.
  */

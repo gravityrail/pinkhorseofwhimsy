@@ -7,7 +7,7 @@ rm -rf ../../site/static/worm
 mkdir -p ../../site/static/worm
 cp -R index.html js assets ../../site/static/worm/
 # Cover splash (arcade card + box-art overlay):
-# cp path/to/cover.png ../../site/static/arcade/splashes/worm.png
+# The arcade cover comes from games/arcade-home/covers/masters (see tools/build-art.sh there)
 ```
 
 Assets live under `assets/` (`treasures/`, `birds/`, `hazards/`, `ui/`). The game draws these PNGs on canvas and in the HUD — no emoji graphics.

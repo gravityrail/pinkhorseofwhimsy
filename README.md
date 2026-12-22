@@ -8,7 +8,8 @@ The site is built with [Docusaurus](https://docusaurus.io/) (in [`site/`](site/)
 
 | Path | What |
 | --- | --- |
-| [`site/`](site/) | The Docusaurus website (homepage, Arcade, curriculum docs). |
+| [`site/`](site/) | The Docusaurus website (homepage, curriculum docs). |
+| [`games/arcade-home/`](games/arcade-home/README.md) | The Arcade: 3D menu, retro emulators and ScummVM. Published to `site/static/arcade/`. |
 | [`site/static/worm/`](site/static/worm/) | **Worm** — a self-contained HTML5 game (single file, no build step). |
 | [`site/static/arcade/games/`](site/static/arcade/games/) | GDevelop games built from [`games/`](games/) by the deploy workflow. |
 | [`games/`](games/) | Source + build pipeline for the GDevelop example games. |
@@ -22,7 +23,7 @@ npm start          # dev server with hot reload
 npm run build      # production build into site/build/
 ```
 
-Standalone games under `site/static/` (like Worm) are served as-is at their path — e.g. `/worm/`. To add one, drop its files in `site/static/<name>/` and add a card to the `GAMES` array in [`site/src/pages/arcade/index.tsx`](site/src/pages/arcade/index.tsx).
+Standalone games under `site/static/` (like Worm) are served as-is at their path — e.g. `/worm/`. To add one, drop its files in `site/static/<name>/` and add an entry to [`games/arcade-home/src/catalog.js`](games/arcade-home/src/catalog.js) (see its [README](games/arcade-home/README.md)).
 
 ## IndigoKart 3
 

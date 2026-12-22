@@ -15,7 +15,7 @@ mkdir -p site/static/dollys-tennessee-quiz/assets
 cp games/dollys-tennessee-quiz/{index.html,style.css,game.js,data.js,host.js,voice.js,voice-manifest.js} site/static/dollys-tennessee-quiz/
 cp -R games/dollys-tennessee-quiz/assets/voice site/static/dollys-tennessee-quiz/assets/
 cp games/dollys-tennessee-quiz/assets/dolly.png site/static/dollys-tennessee-quiz/assets/
-cp games/dollys-tennessee-quiz/assets/cover.png site/static/arcade/splashes/dollys-tennessee-quiz.png
+# The arcade cover comes from games/arcade-home/covers/masters (see tools/build-art.sh there)
 ```
 
 The question bank includes a primary-source URL with every explanation: National Park Service, Visit Knoxville, Library of Congress, Imagination Library, and the Country Music Hall of Fame. The cartoon host was created with OpenAI ImageGen.
