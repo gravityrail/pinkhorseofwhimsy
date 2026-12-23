@@ -12,9 +12,8 @@ html, body { height: 100%; overflow: hidden; background: #07040f; touch-action: 
 .knob { position: absolute; left: 25%; top: 25%; width: 50%; height: 50%; border-radius: 50%; background: radial-gradient(circle at 35% 30%, #ff9a9a, #e8263d 45%, #8d0d28); box-shadow: 0 6px 0 rgba(0,0,0,.4); }
 .deck.p2 .knob { background: radial-gradient(circle at 35% 30%, #b5efff, #1f9fe0 45%, #0c4a8d); }
 .btns { display: flex; align-items: center; gap: 12px; height: 100%; }
-.btn { border: 0; border-radius: 50%; height: 60%; aspect-ratio: 1; color: #1a0f2e; font: 400 clamp(9px, 1.6vh, 16px) 'PS2P', monospace; box-shadow: 0 7px 0 rgba(0,0,0,.45), inset 0 5px 0 rgba(255,255,255,.45); background: #ffd23f; display: flex; align-items: center; justify-content: center; touch-action: none; }
+.btn { border: 0; border-radius: 50%; height: 70%; aspect-ratio: 1; color: #1a0f2e; font: 400 clamp(9px, 1.6vh, 16px) 'PS2P', monospace; box-shadow: 0 7px 0 rgba(0,0,0,.45), inset 0 5px 0 rgba(255,255,255,.45); background: #ffd23f; display: flex; align-items: center; justify-content: center; touch-action: none; }
 .btn.hide { height: 84%; background: #46d95b; }
-.btn.bob { background: #ff7ab8; }
 .btn.dim { filter: saturate(.55) brightness(.62); }
 .btn.lit { animation: lit .5s infinite alternate; }
 .btn.on { transform: translateY(6px); box-shadow: 0 1px 0 rgba(0,0,0,.45), inset 0 5px 0 rgba(255,255,255,.3); filter: brightness(1.15); }
@@ -25,8 +24,8 @@ html, body { height: 100%; overflow: hidden; background: #07040f; touch-action: 
 .two .deck.p2 { flex-direction: row; }
 .two .stick { height: auto; width: 27%; }
 .two .btns { gap: 7px; width: 70%; justify-content: flex-end; }
-.two .btn { height: auto; width: 27%; }
-.two .btn.hide { width: 39%; }
+.two .btn { height: auto; width: 34%; }
+.two .btn.hide { width: 45%; }
 .two .btn { font-size: clamp(8px, 1.05vw, 15px); }
 .two .mini { bottom: 2px; width: 36px; height: 36px; margin-left: -38px; }
 .two .mini.mute { margin-left: 2px; }

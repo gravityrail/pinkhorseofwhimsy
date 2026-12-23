@@ -1,9 +1,9 @@
 // Stand-in characters drawn in code. Used until (and wherever) there is no finished sprite.
 import { rect, limb, disc } from './pix.js';
-const SKIN = { gary: ['#6fbf4a', '#3f7d34', '#8a5a2b'], linda: ['#8fca5a', '#4f8d3a', '#b0683a'], keith: ['#5a9a56', '#2f6638', '#5f5a3a'], susan: ['#a3c94a', '#5d8a2f', '#8f3f3a'], mate: ['#7fb58a', '#477a5a', '#6a5a7a'] };
+const SKIN = { gary: ['#6fbf4a', '#3f7d34', '#8a5a2b'], linda: ['#8fca5a', '#4f8d3a', '#b0683a'], keith: ['#5a9a56', '#2f6638', '#5f5a3a'], susan: ['#a3c94a', '#5d8a2f', '#8f3f3a'], friend: ['#7fb58a', '#477a5a', '#6a5a7a'] };
 // Anchor: x centre, y ground.
 export function turtle(g, look, f, x, y, flip) {
-  const [lite, dark, shell] = SKIN[look] || SKIN.mate, s = flip ? -1 : 1; g.save(); g.translate(Math.round(x), Math.round(y)); g.scale(s, 1);
+  const [lite, dark, shell] = SKIN[look] || SKIN.friend, s = flip ? -1 : 1; g.save(); g.translate(Math.round(x), Math.round(y)); g.scale(s, 1);
   const n = +f.slice(-1) || 0, shellAt = (yy, w = 15) => { disc(g, '#1a0f1e', 0, yy, w + 1, 11); disc(g, shell, 0, yy, w, 10); disc(g, '#d9a45b', -4, yy - 5, 4, 2); rect(g, 'rgba(0,0,0,.28)', -9, yy - 1, 18, 1); rect(g, 'rgba(0,0,0,.28)', -4, yy - 8, 1, 15); rect(g, 'rgba(0,0,0,.28)', 5, yy - 8, 1, 15); rect(g, '#e8d59a', -w + 1, yy + 6, w * 2 - 2, 3); };
   const head = (hx, hy, eye = '#111') => { disc(g, '#1a0f1e', hx, hy, 7, 6); disc(g, lite, hx, hy, 6, 5); rect(g, '#fff', hx + 1, hy - 3, 4, 4); rect(g, eye, hx + 3, hy - 2, 2, 2); rect(g, dark, hx + 1, hy + 2, 5, 1); };
   if (f.startsWith('shell')) { if (n) { g.scale(-1, 1); } shellAt(-9); rect(g, '#120a14', 11, -8, 5, 5); if (f !== 'shell1') { rect(g, '#fff', 12, -7, 1, 2); rect(g, '#fff', 15, -7, 1, 2); } }

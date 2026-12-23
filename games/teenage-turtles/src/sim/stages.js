@@ -1,7 +1,7 @@
 // Stage scripts. A wave locks the camera at `x` and sends in `list`: [seconds, enemy, side].
 // Sides: L and R walk in, D drops from above. `tokens` is how many may attack at once, `gap` the seconds between attacks.
-// Things: food, salad (blocks the way until eaten), ledge (needs a mate to climb), rope (chew it to drop something heavy),
-// wild (a turtle to make friends with), mine, jelly, belt (carries you along).
+// Things: food, salad (blocks the way until eaten), ledge (needs a friend's leg-up), rope (chew it to drop something heavy),
+// wild (a turtle who will join in), mine, jelly, belt (carries you along).
 export const STAGES = [
   {
     id: 'street', name: 'MOON STREET', sub: 'THE LONG WALK BEGINS', day: 'MONDAY', dist: '11 METRES', music: 'street', len: 1530,

@@ -2,7 +2,7 @@
 import { rect, disc, limb, text, textW } from './pix.js';
 import * as art from './art.js';
 import { backdrop } from './street.js';
-import { move, hidden, matesOf, players, active, RULES } from '../sim/world.js';
+import { move, hidden, friendsOf, players, active, RULES } from '../sim/world.js';
 import { fx } from '../audio/audio.js';
 
 const V = { W: 380, H: 224, y0: 146 };
@@ -22,7 +22,7 @@ export { say };
 const COMPLAINT = ['OW!', 'MY NOSE!', 'OOF!', 'NOT FAIR!', 'MY FOOT!', 'IT IS A ROCK!', 'MUMMY!'];
 export function react(w) {
   for (const e of w.events) switch (e.type) {
-    case 'hide': if (!e.mate) fx('hide'); burst(e.x, e.z, 4, 4, ['#cdbb9a'], 40); break;
+    case 'hide': if (!e.friend) fx('hide'); burst(e.x, e.z, 4, 4, ['#cdbb9a'], 40); break;
     case 'dive': fx('splash'); burst(e.x, e.z, 8, 8, ['#aef6ff', '#fff'], 70, { g: -60 }); break;
     case 'perfect': fx('perfect'); shake = 5; flash = 0.08; burst(e.x, e.z, 12, 18, ['#fff', '#ffd23f', '#46d95b'], 150); parts.push({ ring: 1, x: e.x, z: e.z, h: 10, t: 0, life: 0.3, c: '#fff' }); pop('PERFECT!', e.x, e.z, ['#fff', '#ffd23f'], { h: 44 }); break;
     case 'block': fx('block'); burst(e.x, e.z, 12, 7, ['#fff', '#ffd23f'], 90); pop('CLANG', e.x, e.z, '#d9d4ff', { h: 40, life: 0.6 }); break;
@@ -41,12 +41,9 @@ export function react(w) {
     case 'eat': pop(e.heal > 2 ? 'SANDWICH!!' : 'NICE', e.x, e.z, '#8fe05a', { h: 26 }); break;
     case 'spicy': fx('eat'); pop('SPICY!', e.x, e.z, '#ff7a3f', { h: 26, life: 1.2 }); break;
     case 'salad': fx('praise'); pop('DELICIOUS. ONWARDS.', e.x, e.z, '#8fe05a', { h: 50, life: 1.6 }); break;
-    case 'bob': fx('bob'); break;
-    case 'reply': fx('reply'); pop('!'.repeat(e.n), e.x, e.z, '#ffd23f', { h: 34 }); break;
-    case 'mate': fx('mate'); say(e.name + ' IS NOW', 'YOUR MATE', 2.2, ['#fff', '#ff7ab8']); break;
+    case 'friend': fx('friend'); say(e.name + ' JOINS IN', 'HELLO, ' + e.name, 2, ['#fff', '#8fe05a']); break;
     case 'passer': pop('ALL RIGHT?', w.cam + 40, 30, '#fff', { h: 34, life: 2 }); break;
-    case 'stack': fx('stack'); pop('STACKED', e.x, e.z, '#ff7ab8', { h: 50 }); break;
-    case 'climb': fx('mate'); pop('UP WE GO', e.x, e.z, '#8fe8ff', { h: 60, life: 1.3 }); break;
+    case 'climb': fx('friend'); pop('UP WE GO', e.x, e.z, '#8fe8ff', { h: 60, life: 1.3 }); break;
     case 'wind': fx(e.answer === 'move' ? 'windbad' : 'wind'); break;
     case 'swing': fx('swing'); break;
     case 'fire': fx(e.key === 'laser' ? 'laser' : 'throw'); break;
@@ -65,7 +62,7 @@ export function react(w) {
     case 'peek': pop('?', e.x, e.z, '#ffd23f', { h: 34 }); break;
     case 'swap': say(e.from + ' IS HAVING A LIE DOWN', e.to + ' TAKES OVER', 2.2); fx('sad'); break;
     case 'home': home.push({ name: e.name, x: e.x, z: e.z, t: 0 }); fx('sad'); pop(e.name + ' WENT HOME', e.x, e.z, '#fff', { h: 40, life: 2 }); break;
-    case 'back': say(e.name + ' IS BACK', 'HE FORGOT WHY HE LEFT'.replace('HE', 'THEY').replace('HE', 'THEY'), 1.8); fx('mate'); break;
+    case 'back': say(e.name + ' IS BACK', 'HE FORGOT WHY HE LEFT'.replace('HE', 'THEY').replace('HE', 'THEY'), 1.8); fx('friend'); break;
     case 'praise': fx('praise'); say(e.text, '', 1.1, ['#fff', '#46d95b']); break;
     case 'comboend': pop(e.n + ' HIT COMBO', w.cam + V.W / 2, 0, '#ffd23f', { h: 60, life: 1.2 }); break;
     case 'score': if (e.n >= 200) pop(String(e.n), e.x, e.z, '#fff', { h: 30, life: 0.7 }); break;
@@ -102,17 +99,16 @@ const wn = (step, d) => (Math.floor(step / d) % 4 + 4) % 4;
 function drawTurtle(g, w, t) {
   let x = sx(w, t.x), y = sy(w, t.z, t.h); const water = w.water; let f = 'walk' + wn(t.step, 3.2);
   if (water) f = 'swim' + wn(t.step + w.t * 6, 9);
-  if (t.state === 'hide') f = 'shell0'; else if (t.state === 'slide') f = 'shell' + ((w.t * 14 | 0) % 2); else if (t.state === 'chomp') f = t.st < 0.12 ? 'chomp0' : 'chomp1'; else if (t.state === 'bob') f = t.st < 0.19 ? 'bob0' : 'bob1'; else if (t.state === 'hurt') f = 'hurt'; else if (t.state === 'flip') f = 'flip' + ((w.t * 7 | 0) % 2); else if (t.state === 'peek') f = 'peek';
+  if (t.state === 'hide') f = 'shell0'; else if (t.state === 'slide') f = 'shell' + ((w.t * 14 | 0) % 2); else if (t.state === 'chomp') f = t.st < 0.12 ? 'chomp0' : 'chomp1'; else if (t.state === 'hurt') f = 'hurt'; else if (t.state === 'flip') f = 'flip' + ((w.t * 7 | 0) % 2); else if (t.state === 'peek') f = 'peek';
   else if (!water && Math.hypot(t.vx, t.vz) < 2) f = 'walk0';
   if (t.inv > 0 && t.state !== 'hurt' && (w.t * 16 | 0) % 2) return;
-  if (!water && !t.on) shadow(g, x, sy(w, t.z) + 1, 16);
+  if (!water) shadow(g, x, sy(w, t.z) + 1, 16);
   if (t.state === 'hide' && t.hideT > 1.9) x += (w.t * 30 | 0) % 2;
   if (t.state === 'slide') for (let i = 1; i < 4; i++) { g.globalAlpha = 0.3 / i; art.turtle(g, t.look, f, x - t.vx * 0.03 * i, y - t.vz * 0.03 * i, t.face < 0); g.globalAlpha = 1; }
   art.turtle(g, t.look, f, x, y, t.face < 0, { white: t.state === 'hide' && t.hideT < 0.05 });
-  t.tower.forEach((id, i) => { const m = w.turtles.find(q => q.id === id); if (m) art.turtle(g, m.look, hidden(t) ? 'shell0' : f, x + (i % 2 ? 2 : -2), y - 18 * (i + 1), t.face < 0); });
   if (w.slimeT > 0) { g.globalAlpha = 0.35 + 0.25 * Math.sin(w.t * 20); disc(g, '#b8ff3a', x, y - 10, 22, 16); g.globalAlpha = 1; }
   if (t.state === 'hide' && t.player !== null && t.cur > 0.8) { const k = 1 - t.cur / RULES.curiosity; rect(g, '#120a24', x - 13, y + 4, 26, 4); rect(g, k > 0.35 ? '#8fe05a' : '#ff5a5a', x - 12, y + 5, 24 * Math.max(0, k), 2); }
-  const label = players(w).length > 1 && t.player !== null ? 'P' + (t.player + 1) : ''; if (label) text(g, label, x, y - 38 - t.tower.length * 18, t.player ? '#8fe8ff' : '#ff9a9a', { align: 0.5 });
+  const label = players(w).length > 1 && t.player !== null ? 'P' + (t.player + 1) : ''; if (label) text(g, label, x, y - 38, t.player ? '#8fe8ff' : '#ff9a9a', { align: 0.5 });
 }
 function enemyFrame(w, e) {
   switch (e.state) {
@@ -144,7 +140,7 @@ export function food(g, kind, x, y) {
 function drawThing(g, w, o) {
   const x = sx(w, o.x), y = sy(w, o.z, o.h); if (x < -70 || x > V.W + 70 || (o.done && !['ledge', 'rope', 'mine'].includes(o.type))) return;
   if (o.type === 'food') { if (!w.water) shadow(g, x, sy(w, o.z), 9); food(g, o.kind, x, y - (Math.sin(w.t * 4 + o.id) > 0.6 ? 1 : 0)); }
-  else if (o.type === 'wild') { const f = o.reply > 0 ? (o.reply > 0.18 ? 'bob0' : 'bob1') : w.water ? 'swim' + wn(w.t * 6, 2) : (w.t % 4 < 0.3 ? 'bob0' : 'walk0'); if (!w.water) shadow(g, x, y, 15); art.turtle(g, 'mate', f, x, y, true); if ((w.t * 2 | 0) % 3) text(g, o.name, x, y - 40, '#ffb8dc', { align: 0.5 }); }
+  else if (o.type === 'wild') { const f = w.water ? 'swim' + wn(w.t * 6, 2) : (w.t % 4 < 0.3 ? 'bob0' : 'walk0'); if (!w.water) shadow(g, x, y, 15); art.turtle(g, 'friend', f, x, y, true); if ((w.t * 2 | 0) % 3) text(g, o.name, x, y - 40, '#ffb8dc', { align: 0.5 }); }
   else if (o.type === 'jelly') { if (art.prop(g, 'props', 'jelly' + ((w.t * 3 | 0) % 2), x, y)) return; disc(g, '#ff9ad0', x, y - 8, 8, 6); for (let i = -1; i < 2; i++) rect(g, '#ffc8e8', x + i * 5, y - 3 + Math.sin(w.t * 5 + i) * 2, 2, 9); }
   else if (o.type === 'mine') { if (o.done && !(o.fuse > 0)) return; const hot = o.done && (w.t * 20 | 0) % 2; if (!hot && art.prop(g, 'props', 'mine', x, y + 8)) return; disc(g, hot ? '#fff' : '#2a2a3a', x, y - 4, 10, 10); for (let a = 0; a < 6.2; a += 0.785) rect(g, '#e8263d', x + Math.cos(a) * 12 - 1, y - 4 + Math.sin(a) * 12 - 1, 3, 3); rect(g, '#8a90a8', x - 4, y - 9, 3, 3); }
 }
@@ -174,14 +170,15 @@ function drawShot(g, w, s) {
   else if (s.kind === 'torpedo') { rect(g, '#120a24', x - 14, y - 5, 28, 10); rect(g, '#e8263d', x - 13, y - 4, 26, 8); rect(g, '#fff', x + d * 8 - 2, y - 4, 4, 8); }
   else { const hot = s.fuse - s.t < 0.7 && (w.t * 16 | 0) % 2; disc(g, '#120a24', x, y - 7, 9, 8); disc(g, hot ? '#ff5a3a' : '#2a2a3a', x, y - 7, 8, 7); burst(s.x + 3, s.z, s.h + 15, 1, ['#ffd23f'], 30); }
 }
+const friendNear = (w, t) => w.things.some(o => o.type === 'wild' && !o.done && Math.abs(o.x - t.x) < 80);
 function tipFor(w, t, touch) { // one small prompt over the player's head
   if (t.state === 'flip') return ['◄ ►'.replace('◄', '<').replace('►', '>') + ' WIGGLE', '#ff7a7a'];
   const lift = w.enemies.find(e => e.ride && e.ready); if (lift && w.lock === null && Math.abs(lift.x - t.x) < 60 && !hidden(t)) return ['HIDE = FREE LIFT', '#46d95b'];
   if (w.stage === 0 || w.perfects < 3) for (const e of w.enemies) if (e.state === 'wind' && Math.abs(e.x - t.x) < move(e).range + 20 && Math.abs(e.z - t.z) < move(e).depth + 6) { if (move(e).answer === 'move') break; if (!hidden(t)) return e.wind - e.st < 0.5 ? ['HIDE!', '#46d95b'] : ['WAIT...', '#ffd23f']; }
   for (const e of w.enemies) if (e.state === 'wind' && move(e).answer === 'move' && Math.abs(e.x - t.x) < 50 && Math.abs(e.z - t.z) < 14) return [t.can.bite === 'ankle' ? 'CHOMP HIM!' : 'WALK UP OR DOWN!', '#ff7a7a'];
   if (t.can.bite === 'bomb') return ['EAT THE BOMB!', '#ff9a3f']; if (t.can.bite === 'salad') return ['CHOMP CHOMP', '#8fe05a']; if (t.can.bite === 'rope') return ['CHOMP ROPE', '#ffd23f']; if (t.can.bite === 'food' || t.can.bite === 'jelly') return ['CHOMP', '#8fe05a'];
-  if (t.can.bob === 'wild') return ['BOB BOB BOB', '#ff9ad0'];
-  const l = w.things.find(o => o.type === 'ledge' && o.asked && !o.done && Math.abs(o.x - t.x) < 40); if (l && w.lock === null) return matesOf(w, t).length ? [t.tower.length ? 'UP!' : 'BOB = STACK UP', '#ff9ad0'] : ['TOO HIGH. MAKE A MATE', '#ffd23f'];
+  if (friendNear(w, t)) return ['SAY HELLO', '#8fe05a'];
+  const l = w.things.find(o => o.type === 'ledge' && o.asked && !o.done && Math.abs(o.x - t.x) < 40); if (l && w.lock === null) return friendsOf(w, t).length ? ['LEG UP!', '#8fe05a'] : ['TOO HIGH. NEEDS A FRIEND', '#ffd23f'];
   return null;
 }
 const GO = [[0, 'GO!'], [6, 'GO!!'], [11, 'GO (ISH)'], [17, 'ANY DAY NOW'], [25, 'NO RUSH'], [36, 'WE CAN WAIT']];
@@ -200,17 +197,17 @@ export function draw(g, w, dt, o = {}) {
   g.save(); if (shake > 0.5) g.translate(Math.round((Math.random() - 0.5) * shake), Math.round((Math.random() - 0.5) * shake));
   backdrop(g, V, w, w.t);
   for (const o of w.things) if (o.type === 'belt' || o.type === 'ledge' || o.type === 'salad') drawGate(g, w, o);
-  const all = [...w.things.map(o => [o.z - 1, 0, o]), ...w.enemies.map(e => [e.z, 1, e]), ...w.turtles.filter(t => active(t) && !t.on).map(t => [t.z, 2, t]), ...w.shots.map(s => [s.z, 3, s])].sort((a, b) => a[0] - b[0]);
+  const all = [...w.things.map(o => [o.z - 1, 0, o]), ...w.enemies.map(e => [e.z, 1, e]), ...w.turtles.filter(t => active(t)).map(t => [t.z, 2, t]), ...w.shots.map(s => [s.z, 3, s])].sort((a, b) => a[0] - b[0]);
   for (const [, k, q] of all) k === 0 ? drawThing(g, w, q) : k === 1 ? drawEnemy(g, w, q) : k === 2 ? drawTurtle(g, w, q) : drawShot(g, w, q);
   for (const o of w.things) if (o.type === 'rope') drawRope(g, w, o);
-  for (const h of home) { h.t += dt; art.turtle(g, 'mate', 'walk' + wn(h.t * 10, 3), sx(w, h.x - h.t * 14), sy(w, h.z), true); }
+  for (const h of home) { h.t += dt; art.turtle(g, 'friend', 'walk' + wn(h.t * 10, 3), sx(w, h.x - h.t * 14), sy(w, h.z), true); }
   home = home.filter(h => h.t < 5);
   if (w.water && Math.random() < 0.3) { const t = w.turtles[Math.random() * w.turtles.length | 0]; if (t && active(t)) parts.push({ x: t.x + 14 * t.face, z: t.z, h: 12, vx: 0, vh: 26, t: 0, life: 1, c: '#aef6ff', s: 2, g: 0 }); }
   for (const p of parts) { p.t += dt; if (p.ring) { const r = p.t / p.life * (p.ring > 1 ? 48 : 34); g.strokeStyle = p.c; g.lineWidth = 2; g.beginPath(); g.ellipse(sx(w, p.x), sy(w, p.z, p.h), r, r * 0.7, 0, 0, 7); g.stroke(); continue; } p.x += p.vx * dt; p.h += p.vh * dt; p.vh -= p.g * dt; rect(g, p.c, sx(w, p.x), sy(w, p.z, p.h), p.s, p.s); }
   parts = parts.filter(p => p.t < p.life);
   for (const p of pops) { p.t += dt; const up = Math.min(1, p.t * 6) * 8 + p.t * 8, x = Math.max(textW(p.s) / 2 + 2, Math.min(V.W - textW(p.s) / 2 - 2, sx(w, p.x))); if (p.t < p.life - 0.2 || (p.t * 20 | 0) % 2) text(g, p.s, x, Math.max(28, sy(w, p.z, (p.h || 20) + up)), p.col, { align: 0.5 }); }
   pops = pops.filter(p => p.t < p.life);
-  for (const t of players(w)) if (active(t) && w.state === 'play') { const tip = tipFor(w, t); if (tip) { const y = sy(w, t.z, 42 + t.tower.length * 18), x = Math.max(textW(tip[0]) / 2 + 4, Math.min(V.W - textW(tip[0]) / 2 - 4, sx(w, t.x))); rect(g, '#120a24', x - textW(tip[0]) / 2 - 3, y - 3, textW(tip[0]) + 6, 14); text(g, tip[0], x, y, tip[1], { align: 0.5 }); } }
+  for (const t of players(w)) if (active(t) && w.state === 'play') { const tip = tipFor(w, t); if (tip) { const y = sy(w, t.z, 42), x = Math.max(textW(tip[0]) / 2 + 4, Math.min(V.W - textW(tip[0]) / 2 - 4, sx(w, t.x))); rect(g, '#120a24', x - textW(tip[0]) / 2 - 3, y - 3, textW(tip[0]) + 6, 14); text(g, tip[0], x, y, tip[1], { align: 0.5 }); } }
   g.restore();
   if (flash > 0) { g.globalAlpha = Math.min(0.55, flash * 5); rect(g, w.slimeT > 0 ? '#b8ff3a' : '#fff', 0, 0, V.W, V.H); g.globalAlpha = 1; }
   if (!o.plain) hud(g, w);

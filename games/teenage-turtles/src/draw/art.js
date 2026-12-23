@@ -18,6 +18,6 @@ function put(g, key, f, x, y, flip, o = {}) {
 const whites = {};
 function tinted(f, im) { if (whites[f]) return whites[f]; const c = document.createElement('canvas'); c.width = im.width; c.height = im.height; const g = c.getContext('2d'); g.drawImage(im, 0, 0); g.globalCompositeOperation = 'source-in'; g.fillStyle = '#fff'; g.fillRect(0, 0, c.width, c.height); return whites[f] = c; }
 export const has = key => !!atlas.sprites[key];
-export function turtle(g, look, f, x, y, flip, o) { if (!put(g, look, f, x, y, flip, o) && !(look === 'mate' && put(g, 'gary', f, x, y, flip, o))) rough.turtle(g, look, f, x, y, flip); }
+export function turtle(g, look, f, x, y, flip, o) { if (!put(g, look, f, x, y, flip, o) && !(look === 'friend' && put(g, 'gary', f, x, y, flip, o))) rough.turtle(g, look, f, x, y, flip); }
 export function enemy(g, type, f, x, y, flip, o) { if (!put(g, type, f, x, y, flip, o)) { rough.enemy(g, type, f, x, y, flip); } }
 export const prop = (g, name, f, x, y, flip, o) => put(g, name, f, x, y, flip, o);

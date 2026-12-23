@@ -84,7 +84,7 @@ export function map(g, t, stage, looks) {
   rect(g, '#5a1424', 0, H - 44, W, 44); lines(g, s.sub, W / 2, H - 38, '#fff', { align: 0.5, max: Math.floor(W / 8) - 2 }); text(g, 'DISTANCE TODAY: ' + s.dist, W / 2, H - 14, '#ffd23f', { align: 0.5 });
 }
 export function tally(g, t, w) {
-  const { W, H } = V, rows = [['BADDIES FOILED', w.kos], ['PERFECT HIDES', w.perfects], ['ANKLES BITTEN', w.bites], ['BEST COMBO', w.best], ['MATES MADE', w.mates]], bw = Math.min(W - 24, 290), x = (W - bw) / 2; rect(g, 'rgba(10,4,22,.86)', x, 28, bw, H - 56); rect(g, '#ffd23f', x, 28, bw, 2);
+  const { W, H } = V, rows = [['BADDIES FOILED', w.kos], ['PERFECT HIDES', w.perfects], ['ANKLES BITTEN', w.bites], ['BEST COMBO', w.best], ['FRIENDS FOUND', w.friends]], bw = Math.min(W - 24, 290), x = (W - bw) / 2; rect(g, 'rgba(10,4,22,.86)', x, 28, bw, H - 56); rect(g, '#ffd23f', x, 28, bw, 2);
   text(g, 'STAGE CLEAR. EVENTUALLY.', W / 2, 38, ['#fff', '#46d95b'], { align: 0.5 }); rows.forEach(([l, n], i) => { if (t > 0.4 + i * 0.3) { text(g, l, x + 12, 60 + i * 16, '#d9d4ff'); text(g, n, x + bw - 12, 60 + i * 16, '#fff', { align: 1 }); } }); if (t > 2.1) { text(g, 'SPEED BONUS', x + 12, 60 + 5 * 16, '#d9d4ff'); text(g, '0', x + bw - 12, 60 + 5 * 16, '#ff7a7a', { align: 1 }); } if (t > 2.6) text(g, 'SCORE ' + w.score, W / 2, H - 48, '#ffd23f', { align: 0.5 });
 }
 export function over(g, t, sel) {

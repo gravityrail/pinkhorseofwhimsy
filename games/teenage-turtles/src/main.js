@@ -44,14 +44,14 @@ function start(stage, demo) {
 }
 let boss = false, frozen = false;
 function finish() { if (W.score > table[table.length - 1].s || table.length < 8) { name = ''; const score = W.score; to('initials'); S.score = score; } else menu(); }
-function saveName() { const e = { n: (name || 'GAR').padEnd(3, ' '), s: S.score, w: S.stage >= STAGES.length - 1 ? 'DID IT' : 'STAGE ' + (S.stage + 1) }; table = [...table, e].sort((a, b) => b.s - a.s).slice(0, 8); mine = table.indexOf(e); try { localStorage.setItem('tt-scores', JSON.stringify(table)); } catch (x) {} snd.fx('mate'); to('scores'); }
+function saveName() { const e = { n: (name || 'GAR').padEnd(3, ' '), s: S.score, w: S.stage >= STAGES.length - 1 ? 'DID IT' : 'STAGE ' + (S.stage + 1) }; table = [...table, e].sort((a, b) => b.s - a.s).slice(0, 8); mine = table.indexOf(e); try { localStorage.setItem('tt-scores', JSON.stringify(table)); } catch (x) {} snd.fx('friend'); to('scores'); }
 
 // ---- presses ----
 function choose(i) {
   snd.fx('pick');
   if (paused) { if (i === 0) paused = false; if (i === 1) snd.toggleMute(); if (i === 2) menu(), paused = false; if (i === 3) location.href = '/arcade/'; return; }
   if (mode === 'menu') { if (i < 2) { S.two = i === 1; S.picks = []; S.who = 0; S.i = 0; S.carry = null; to('select'); } else if (i === 2) { S.easy = !S.easy; try { localStorage.setItem('tt-easy', S.easy ? '1' : '0'); } catch (e) {} } else { mine = -1; to('scores'); } }
-  else if (mode === 'select') { const id = TURTLES[i].id; if (S.picks.includes(id)) return snd.fx('clack'); S.picks.push(id); snd.fx('mate'); if (S.two && S.picks.length < 2) { S.who = 1; S.i = (i + 1) % 4; } else { S.stage = +(q.get('stage') || 1) - 1; mapScreen(); } }
+  else if (mode === 'select') { const id = TURTLES[i].id; if (S.picks.includes(id)) return snd.fx('clack'); S.picks.push(id); snd.fx('friend'); if (S.two && S.picks.length < 2) { S.who = 1; S.i = (i + 1) % 4; } else { S.stage = +(q.get('stage') || 1) - 1; mapScreen(); } }
   else if (mode === 'over') { if (i === 0) { revive(W); scene.react(W); snd.play(boss ? 'boss' : STAGES[S.stage].music); to('play'); } else finish(); }
   else if (mode === 'initials') { const l = ui.letter(i); if (l === 'OK') saveName(); else { if (name.length < 3) name += l; else name = name.slice(0, 2) + l; if (name.length === 3) S.i = 29; } }
 }
@@ -118,9 +118,9 @@ function settle() {
 
 (async () => {
   fit(); rect(g, '#07040f', 0, 0, cv.width, cv.height); await loadFont(); await loadArt(k => { rect(g, '#07040f', 0, 0, cv.width, cv.height); text(g, 'LOADING SLOWLY ' + Math.round(k * 100) + '%', cv.width / 2, cv.height / 2, '#46d95b', { align: 0.5 }); });
-  if (q.has('stage') || q.has('bot')) { S.two = q.has('two'); S.picks = S.two ? ['gary', 'linda'] : [q.get('turtle') || 'gary']; const s = +(q.get('stage') || 1) - 1; if (s) S.carry = { score: 0, best: 0, mates: [{ name: 'COLIN' }] }; start(s); }
+  if (q.has('stage') || q.has('bot')) { S.two = q.has('two'); S.picks = S.two ? ['gary', 'linda'] : [q.get('turtle') || 'gary']; const s = +(q.get('stage') || 1) - 1; if (s) S.carry = { score: 0, best: 0, friends: [{ name: 'COLIN' }] }; start(s); }
   else to(q.get('screen') || 'coin');
   requestAnimationFrame(frame);
 })();
-if (import.meta.env.DEV || q.has('debug')) window.TT = { bot: makeBot, start: (st, two) => { S.two = !!two; S.picks = two ? ['gary', 'linda'] : ['gary']; S.carry = st ? { score: 0, best: 0, mates: [{ name: 'COLIN' }] } : null; start(st); }, freeze: v => { frozen = v; paused = false; }, ff: (until, max = 9000) => { const b = players(W).map((_, i) => makeBot({ player: i })); for (let i = 0; i < max && W.state === 'play' && !until(W); i++) { step(W, b.map(f => f(W))); scene.react(W); } return W.t; }, get W() { return W; }, get mode() { return mode; }, to, attract, set clock(v) { clock = v; }, S, step: (n, fn) => { for (let i = 0; i < n; i++) { step(W, fn ? [fn(W)] : [{}]); scene.react(W); } } };
+if (import.meta.env.DEV || q.has('debug')) window.TT = { bot: makeBot, start: (st, two) => { S.two = !!two; S.picks = two ? ['gary', 'linda'] : ['gary']; S.carry = st ? { score: 0, best: 0, friends: [{ name: 'COLIN' }] } : null; start(st); }, freeze: v => { frozen = v; paused = false; }, ff: (until, max = 9000) => { const b = players(W).map((_, i) => makeBot({ player: i })); for (let i = 0; i < max && W.state === 'play' && !until(W); i++) { step(W, b.map(f => f(W))); scene.react(W); } return W.t; }, get W() { return W; }, get mode() { return mode; }, to, attract, set clock(v) { clock = v; }, S, step: (n, fn) => { for (let i = 0; i < n; i++) { step(W, fn ? [fn(W)] : [{}]); scene.react(W); } } };
 { const s = document.createElement('script'); s.src = '/arcade/exit.js'; s.defer = true; document.body.appendChild(s); } // hold Select + Start to return to the arcade

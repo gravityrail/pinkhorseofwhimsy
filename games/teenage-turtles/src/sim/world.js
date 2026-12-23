@@ -7,7 +7,7 @@ export const DT = 1 / 60;
 export const RULES = {
   perfect: 0.3,        // a hide this fresh when the blow lands is PERFECT
   hideMin: 0.25, hideGap: 0.18, curiosity: 3.2, peek: 0.6,
-  walkZ: 0.75, comboTime: 6, biteReach: 25, biteDepth: 12, bobsNeeded: 3,
+  walkZ: 0.75, comboTime: 6, biteReach: 25, biteDepth: 12, friendReach: 34,
   kickSpeed: 235, kickPerfect: 300, rideSpeed: 330, friction: 118,
   swim: 128, dive: 270,
 };
@@ -20,7 +20,7 @@ export function createWorld({ stage = 0, turtles = ['gary'], viewW = 380, easy =
     def, stage, viewW, easy, t: 0, cam: 0, zMax: def.water ? 168 : 64, water: !!def.water,
     turtles: [], enemies: [], shots: [], things: [], events: [], pops: [],
     wave: -1, lock: null, nextAttack: 0, waveT: 0, queue: [], tokens: 1, gap: 1, idle: 0,
-    score: 0, combo: 0, comboT: 0, best: 0, perfects: 0, bites: 0, mates: 0, kos: 0,
+    score: 0, combo: 0, comboT: 0, best: 0, perfects: 0, bites: 0, friends: 0, kos: 0,
     state: 'play', stateT: 0, seed: seed * 7919 + 17, ids: 1, slimeT: 0, hitstop: 0,
   };
   if (carry) Object.assign(W, { score: carry.score, best: carry.best });
@@ -28,17 +28,17 @@ export function createWorld({ stage = 0, turtles = ['gary'], viewW = 380, easy =
     const d = TURTLES.find(t => t.id === id);
     W.turtles.push(makeTurtle(W, { player: i, name: d.name, look: id, hp: d.hp + (easy ? 2 : 0), speed: d.speed, bite: d.bite, x: 70 - i * 34, z: W.water ? 60 + i * 40 : 26 + i * 22 }));
   });
-  for (const m of (carry && carry.mates) || []) addMate(W, m.name, W.turtles[0].x - 30, W.turtles[0].z + 10, W.turtles[0]);
-  for (const s of def.things) W.things.push({ id: W.ids++, z: W.zMax / 2, t: 0, n: 1, bobs: 0, h: 0, ...s, max: s.n || 1 });
+  for (const m of (carry && carry.friends) || []) addFriend(W, m.name, W.turtles[0].x - 30, W.turtles[0].z + 10, W.turtles[0]);
+  for (const s of def.things) W.things.push({ id: W.ids++, z: W.zMax / 2, t: 0, n: 1, h: 0, ...s, max: s.n || 1 });
   return W;
 }
 
 function makeTurtle(W, o) {
-  return { id: W.ids++, player: null, leader: null, on: null, tower: [], x: 0, z: 0, h: 0, vx: 0, vz: 0, vh: 0, face: 1, st: 0, state: 'walk',
-    hold: false, wasHide: false, wasBite: false, wasBob: false, hideT: 0, gap: 0, cur: 0, inv: 0, bobT: 9, step: 0, bitten: false, can: {}, max: o.hp, ...o };
+  return { id: W.ids++, player: null, leader: null, x: 0, z: 0, h: 0, vx: 0, vz: 0, vh: 0, face: 1, st: 0, state: 'walk',
+    hold: false, wasHide: false, wasBite: false, hideT: 0, gap: 0, cur: 0, inv: 0, step: 0, bitten: false, can: {}, max: o.hp, ...o };
 }
-function addMate(W, name, x, z, leader) {
-  const m = makeTurtle(W, { name, look: 'mate', hp: 2, speed: 26, bite: 1, x, z, leader: leader.id, inv: 1 });
+function addFriend(W, name, x, z, leader) {
+  const m = makeTurtle(W, { name, look: 'friend', hp: 2, speed: 26, bite: 1, x, z, leader: leader.id, inv: 1 });
   W.turtles.push(m); return m;
 }
 export const rnd = W => { W.seed = (W.seed * 1664525 + 1013904223) >>> 0; return W.seed / 4294967296; };
@@ -48,7 +48,7 @@ export const hidden = t => t.state === 'hide' || t.state === 'slide';
 export const players = W => W.turtles.filter(t => t.player !== null);
 export const active = t => t.state !== 'home' && t.state !== 'gone';
 const byId = (W, id) => W.turtles.find(t => t.id === id);
-export const matesOf = (W, p) => W.turtles.filter(t => t.leader === p.id && active(t));
+export const friendsOf = (W, p) => W.turtles.filter(t => t.leader === p.id && active(t));
 export const move = e => MOVES[e.move];
 
 const PASSERS = ['NORMAN', 'JOYCE', 'DEREK', 'WENDY', 'CLIVE', 'SHARON'];
@@ -65,11 +65,7 @@ function points(W, n, x, z, combo = 1) {
 // ---------- hurting things ----------
 export function hurtTurtle(W, t, dmg, dir) {
   if (t.inv > 0 || hidden(t) || !active(t) || W.state !== 'play') return false;
-  if (t.tower.length) { // whoever is on top takes it
-    const m = byId(W, t.tower.pop()); m.on = null; m.h = 14; m.x = t.x - dir * 6;
-    t.inv = 1; return hurtTurtle(W, m, dmg, dir) || true;
-  }
-  t.hp -= dmg; t.inv = 1.8; t.vx = dir * 60; set(t, 'hurt'); t.on = null;
+  t.hp -= dmg; t.inv = 1.8; t.vx = dir * 60; set(t, 'hurt');
   if (t.player !== null) { W.combo = 0; W.comboT = 0; }
   emit(W, 'ouch', { x: t.x, z: t.z, who: t.id, dir });
   if (t.hp <= 0) goHome(W, t);
@@ -77,10 +73,10 @@ export function hurtTurtle(W, t, dmg, dir) {
 }
 function goHome(W, t) {
   if (t.player !== null) {
-    const m = matesOf(W, t)[0];
-    if (m) { // a mate takes over
+    const m = friendsOf(W, t)[0];
+    if (m) { // a friend takes over
       emit(W, 'swap', { from: t.name, to: m.name, x: m.x, z: m.z });
-      t.name = m.name; t.look = 'mate'; t.hp = 3; t.x = m.x; t.z = m.z; t.inv = 2.5; set(m, 'gone'); set(t, 'walk'); return;
+      t.name = m.name; t.look = 'friend'; t.hp = 3; t.x = m.x; t.z = m.z; t.inv = 2.5; set(m, 'gone'); set(t, 'walk'); return;
     }
     t.hp = 0; t.back = 14;
   }
@@ -111,13 +107,7 @@ function bossDown(W) {
 
 // ---------- an attack meets a turtle ----------
 function shellSlide(W, t, dir, speed, vz = 0) {
-  const top = t.tower.map(id => byId(W, id)); t.tower = [];
-  [t, ...top].forEach((s, i) => {
-    s.on = null; s.h = i * 10; s.hideT = Math.max(s.hideT, 0); set(s, 'slide'); s.hit = {};
-    s.vx = dir * speed * (1 - i * 0.05); s.vz = vz + (i ? (i % 2 ? 1 : -1) * 38 * Math.ceil(i / 2) : 0);
-  });
-  if (top.length) emit(W, 'scatter', { x: t.x, z: t.z, n: top.length + 1 });
-  emit(W, 'boot', { x: t.x, z: t.z, speed });
+  t.hideT = Math.max(t.hideT, 0); set(t, 'slide'); t.hit = {}; t.vx = dir * speed; t.vz = vz; emit(W, 'boot', { x: t.x, z: t.z, speed });
 }
 function flipOver(W, t) {
   set(t, 'flip'); t.waggle = 0; t.h = 1; t.vh = 120; emit(W, 'flip', { x: t.x, z: t.z });
@@ -133,7 +123,7 @@ function shellAnswer(W, t, key) { // returns true if the hide was fresh
 function strike(W, e) {
   const m = move(e), key = e.move, dir = e.face;
   emit(W, 'swing', { x: e.x, z: e.z, key });
-  const inZone = W.turtles.filter(t => active(t) && !t.on && strikeZone(e, m, t));
+  const inZone = W.turtles.filter(t => active(t) && strikeZone(e, m, t));
   const shells = inZone.filter(hidden), soft = inZone.filter(t => !hidden(t));
   if (key !== 'shovel') for (const o of W.enemies) // friendly fire
     if (o !== e && !o.boss && o.state !== 'ko' && o.state !== 'fly' && strikeZone(e, { range: m.range, depth: 6 }, o) && (o.x - e.x) * dir > 6) {
@@ -148,7 +138,8 @@ function strike(W, e) {
   if (!shells.length) return;
   const t = shells[0], fresh = shellAnswer(W, t, key);
   if (key === 'kick') {
-    for (const s of shells) shellSlide(W, s, dir, fresh ? RULES.kickPerfect : RULES.kickSpeed, (s.z - e.z) * 2);
+    const pack = [...shells, ...W.turtles.filter(o => o.state === 'hide' && !shells.includes(o) && Math.abs(o.x - t.x) < 60 && Math.abs(o.z - t.z) < 26)]; // friends tucked in close by go too
+    pack.forEach((s, i) => shellSlide(W, s, dir, fresh ? RULES.kickPerfect : RULES.kickSpeed, i ? (s.z < t.z ? -34 : 34) : (s.z - e.z) * 2)); if (pack.length > 1) emit(W, 'scatter', { x: t.x, z: t.z, n: pack.length });
     if (!e.boss) { e.hp -= 1; if (e.hp <= 0) hurtEnemy(W, e, 0, -dir, 60, 'toe'); else { set(e, 'hop'); e.stun = 1.3; } } else hurtEnemy(W, e, fresh ? 2 : 1, -dir, 0, 'toe');
   } else if (key === 'chain') {
     shellSlide(W, t, -dir, 250); t.hit = {};
@@ -166,7 +157,7 @@ function fire(W, e) {
 export function blast(W, x, z, r) {
   emit(W, 'blast', { x, z });
   for (const e of W.enemies) if (Math.abs(e.x - x) < r && Math.abs(e.z - z) < r * 0.7 && e.state !== 'ko') hurtEnemy(W, e, e.boss ? 2 : 3, sgn(e.x - x), 150, 'blast');
-  for (const t of W.turtles) if (active(t) && !t.on && Math.abs(t.x - x) < r && Math.abs(t.z - z) < r * 0.7) {
+  for (const t of W.turtles) if (active(t) && Math.abs(t.x - x) < r && Math.abs(t.z - z) < r * 0.7) {
     if (hidden(t)) { shellAnswer(W, t, 'bomb'); shellSlide(W, t, sgn(t.x - x), 210, (t.z - z) * 2); }
     else hurtTurtle(W, t, 1, sgn(t.x - x));
   }
@@ -174,18 +165,17 @@ export function blast(W, x, z, r) {
 }
 
 // ---------- turtles ----------
-const NO = { x: 0, y: 0, hide: false, bite: false, bob: false };
+const NO = { x: 0, y: 0, hide: false, bite: false };
 function stepTurtle(W, t, input) {
-  t.st += DT; t.inv = Math.max(0, t.inv - DT); t.gap = Math.max(0, t.gap - DT); t.bobT += DT;
-  const hide = input.hide, tapHide = hide && !t.wasHide, tapBite = input.bite && !t.wasBite, tapBob = input.bob && !t.wasBob;
-  t.wasHide = hide; t.wasBite = input.bite; t.wasBob = input.bob;
+  t.st += DT; t.inv = Math.max(0, t.inv - DT); t.gap = Math.max(0, t.gap - DT);
+  const hide = input.hide, tapHide = hide && !t.wasHide, tapBite = input.bite && !t.wasBite;
+  t.wasHide = hide; t.wasBite = input.bite;
   if (tapHide) t.want = 0.22; else t.want = Math.max(0, (t.want || 0) - DT); // a tap slightly too early still counts
   if (t.h > 0 || t.vh > 0) { t.h += t.vh * DT; t.vh -= 420 * DT; if (t.h <= 0) { t.h = 0; t.vh = 0; } }
-  if (t.on) { const l = byId(W, t.on); t.x = l.x; t.z = l.z; t.face = l.face; t.state = hidden(l) ? 'hide' : 'walk'; t.hideT = l.hideT; t.step = l.step; return; }
   const free = t.state === 'walk';
   if (!hidden(t)) t.cur = Math.max(0, t.cur - DT * 1.6);
-  if ((free || t.state === 'bob' || t.state === 'chomp') && t.want > 0 && t.gap <= 0) {
-    t.want = 0; t.hideT = 0; set(t, 'hide'); emit(W, 'hide', { x: t.x, z: t.z, mate: t.player === null });
+  if ((free || t.state === 'chomp') && t.want > 0 && t.gap <= 0) {
+    t.want = 0; t.hideT = 0; set(t, 'hide'); emit(W, 'hide', { x: t.x, z: t.z, friend: t.player === null });
     if (W.water && Math.hypot(t.vx, t.vz) > 60) { // tuck in at speed: a torpedo
       const k = RULES.dive / Math.hypot(t.vx, t.vz); t.vx *= k; t.vz *= k; set(t, 'slide'); t.hit = {}; emit(W, 'dive', { x: t.x, z: t.z });
     }
@@ -199,13 +189,12 @@ function stepTurtle(W, t, input) {
         const s = RULES.swim * (t.speed / 23);
         t.vx += (sx * s - t.vx) * 5 * DT; t.vz += (sy * s - t.vz) * 5 * DT;
       } else {
-        const s = t.speed * (t.tower.length ? 0.85 : 1) * (t.hurry || 1);
+        const s = t.speed * (t.hurry || 1);
         t.vx = sx * s; t.vz = sy * s * RULES.walkZ;
       }
       if (Math.abs(sx) > 0.2) t.face = sgn(sx);
       t.step += Math.hypot(t.vx, t.vz) * DT;
       if (tapBite) { set(t, 'chomp'); t.bitten = false; if (!W.water) t.vx = t.vz = 0; }
-      else if (tapBob) { set(t, 'bob'); t.bobT = 0; bob(W, t); }
       break;
     }
     case 'chomp':
@@ -213,7 +202,6 @@ function stepTurtle(W, t, input) {
       if (t.st > 0.36) set(t, 'walk');
       if (W.water) { t.vx *= 0.97; t.vz *= 0.97; }
       break;
-    case 'bob': if (!W.water) t.vx = t.vz = 0; if (t.st > 0.38) set(t, 'walk'); break;
     case 'hide':
       t.hideT += DT; t.cur += DT; t.vx *= 0.94; t.vz *= 0.94;
       if (Math.abs(t.vx) < 3) t.vx = 0;
@@ -233,7 +221,7 @@ function stepTurtle(W, t, input) {
     case 'hurt': t.vx *= 0.93; t.vz = 0; if (t.st > 0.5) set(t, 'walk'); break;
     case 'flip': {
       t.vx = t.vz = 0; const d = Math.abs(input.x) > 0.4 ? sgn(input.x) : 0;
-      if ((d && d !== t.lastD) || tapBite || tapHide || tapBob) { t.waggle += 0.34; emit(W, 'waggle', { x: t.x, z: t.z }); }
+      if ((d && d !== t.lastD) || tapBite || tapHide) { t.waggle += 0.34; emit(W, 'waggle', { x: t.x, z: t.z }); }
       if (d) t.lastD = d;
       if (t.st > 0.3 && t.st + t.waggle > 2.6) { set(t, 'walk'); t.inv = 0.8; emit(W, 'righted', { x: t.x, z: t.z }); }
       break;
@@ -253,7 +241,7 @@ function stepTurtle(W, t, input) {
 }
 function tryLedge(W, t, g) {
   if (t.player === null || W.lock !== null) return;
-  if (!t.tower.length) { g.asked = true; return; }
+  if (!friendsOf(W, t).some(m => m.state === 'walk' && Math.abs(m.x - t.x) < 70)) { g.asked = true; return; } // a friend gives a leg-up
   g.done = true; emit(W, 'climb', { x: g.x, z: t.z }); points(W, 500, g.x, t.z, 0);
   for (const o of W.turtles) if (active(o)) { o.x = Math.max(o.x, g.x + 18 - (o.leader ? 10 : 0)); o.h = 26; o.vh = 60; }
 }
@@ -266,13 +254,13 @@ function slideHits(W, t) {
       hurtEnemy(W, e, 2, dir, 130, 'bowl'); emit(W, 'bowl', { x: e.x, z: e.z });
     }
   }
-  for (const o of W.turtles) if (o !== t && o.state === 'hide' && !o.on && Math.abs(o.x - t.x) < 18 && Math.abs(o.z - t.z) < 12 && v > 90) { // billiards
+  for (const o of W.turtles) if (o !== t && o.state === 'hide' && Math.abs(o.x - t.x) < 18 && Math.abs(o.z - t.z) < 12 && v > 90) { // billiards
     shellSlide(W, o, dir, v * 0.95, (o.z - t.z) * 4); o.vx = dir * v * 0.95; t.vx *= 0.35; emit(W, 'clack', { x: o.x, z: o.z });
   }
   for (const m of W.things) if (m.type === 'mine' && !m.done && Math.abs(m.x - t.x) < 16 && Math.abs(m.z - t.z) < 16) { m.done = true; m.fuse = 0.02; }
 }
 
-// What B (bite) and C (bob) would do right now. Also lights up the buttons.
+// What a bite would do right now. Also lights up the button.
 export function biteTarget(W, t) {
   const near = (o, r, d) => { const dx = (o.x - t.x) * t.face; return dx > -9 && dx < r && Math.abs(o.z - t.z) < d; };
   let r = RULES.biteReach + (W.water ? 8 : 0), d = RULES.biteDepth + (W.water ? 8 : 0);
@@ -302,35 +290,17 @@ function bite(W, t) {
     if (o.state !== 'ko' && !dizzy) { set(o, 'hop'); o.stun = o.boss ? 1 : 1.5; }
   }
 }
-export function bobTarget(W, t) {
-  const w = W.things.find(w => w.type === 'wild' && !w.done && Math.abs(w.x - t.x) < 44 && Math.abs(w.z - t.z) < (W.water ? 44 : 30));
-  if (w) return ['wild', w];
-  if (!W.water && t.tower.length) return ['down', t];
-  if (!W.water && matesOf(W, t).some(m => !m.on && Math.abs(m.x - t.x) < 90 && m.state === 'walk')) return ['tower', t];
-  return null;
+function meet(W, t) { // walk up to another turtle and it comes along
+  if (t.state !== 'walk') return;
+  const w = W.things.find(w => w.type === 'wild' && !w.done && Math.abs(w.x - t.x) < RULES.friendReach + (W.water ? 12 : 0) && Math.abs(w.z - t.z) < (W.water ? 40 : 22)); if (!w) return;
+  w.done = true; W.friends++; addFriend(W, w.name, w.x, w.z, t); points(W, 500, w.x, w.z, 0); emit(W, 'friend', { x: w.x, z: w.z, name: w.name });
 }
-function bob(W, t) {
-  const got = bobTarget(W, t); emit(W, 'bob', { x: t.x, z: t.z });
-  if (!got) return;
-  if (got[0] === 'wild') {
-    const w = got[1]; if (W.t - (w.last || -9) > 4) w.bobs = 0;
-    w.last = W.t; w.bobs++; w.reply = 0.35; emit(W, 'reply', { x: w.x, z: w.z, n: w.bobs });
-    if (w.bobs >= RULES.bobsNeeded) {
-      w.done = true; W.mates++; const m = addMate(W, w.name, w.x, w.z, t); points(W, 500, w.x, w.z, 0); emit(W, 'mate', { x: m.x, z: m.z, name: w.name });
-    }
-  } else if (got[0] === 'down') {
-    for (const id of t.tower) { const m = byId(W, id); m.on = null; m.x = t.x - 20 * t.face; m.z = clamp(t.z + 8, 2, W.zMax - 2); m.h = 10; } t.tower = []; emit(W, 'unstack', { x: t.x, z: t.z });
-  } else {
-    for (const m of matesOf(W, t)) if (!m.on && Math.abs(m.x - t.x) < 90 && m.state === 'walk') { m.on = t.id; t.tower.push(m.id); }
-    emit(W, 'stack', { x: t.x, z: t.z, n: t.tower.length + 1 });
-  }
-}
-function mateInput(W, m) {
-  const l = byId(W, m.leader), peers = matesOf(W, l), i = peers.indexOf(m);
+function friendInput(W, m) {
+  const l = byId(W, m.leader), peers = friendsOf(W, l), i = peers.indexOf(m);
   const tx = l.x - l.face * (28 + i * 24), tz = clamp(l.z + (i % 2 ? -14 : 14), 4, W.zMax - 4);
   const dx = tx - m.x, dz = tz - m.z, far = Math.hypot(dx, dz);
   m.hurry = far > 60 ? 1.5 : 1;
-  return { x: Math.abs(dx) > 8 ? clamp(dx / 12, -1, 1) : 0, y: Math.abs(dz) > 5 ? clamp(dz / 10, -1, 1) : 0, hide: hidden(l) && l.st > 0.03, bite: false, bob: false };
+  return { x: Math.abs(dx) > 8 ? clamp(dx / 12, -1, 1) : 0, y: Math.abs(dz) > 5 ? clamp(dz / 10, -1, 1) : 0, hide: hidden(l) && l.st > 0.03, bite: false };
 }
 
 // ---------- enemies ----------
@@ -343,7 +313,7 @@ export function spawn(W, type, side = 'R', o = {}) {
 const windTime = (W, e) => move(e).wind * (W.easy ? 1.35 : 1) * (e.boss && e.hp < e.maxHp / 2 ? 0.9 : 1);
 function nearestTurtle(W, e) {
   let best = null, bd = 1e9;
-  for (const t of W.turtles) if (active(t) && !t.on) { const d = Math.abs(t.x - e.x) + Math.abs(t.z - e.z) + (t.player === null ? 160 : 0) + (t.state === 'flip' ? 120 : 0); if (d < bd) { bd = d; best = t; } }
+  for (const t of W.turtles) if (active(t)) { const d = Math.abs(t.x - e.x) + Math.abs(t.z - e.z) + (t.player === null ? 160 : 0) + (t.state === 'flip' ? 120 : 0); if (d < bd) { bd = d; best = t; } }
   return best;
 }
 function newPlan(W, e, t) {
@@ -389,7 +359,7 @@ function stepEnemy(W, e) {
     }
     case 'wind': e.vx = e.vz = 0; if (e.st >= e.wind) act(W, e, m); break;
     case 'run': {
-      e.x += 0; for (const o of W.turtles) if (active(o) && !o.on && !e.hit[o.id] && Math.abs(o.x - e.x) < 16 && Math.abs(o.z - e.z) < m.depth && o.h < 20) {
+      e.x += 0; for (const o of W.turtles) if (active(o) && !e.hit[o.id] && Math.abs(o.x - e.x) < 16 && Math.abs(o.z - e.z) < m.depth && o.h < 20) {
         e.hit[o.id] = 1;
         if (hidden(o)) { const fresh = shellAnswer(W, o, 'charge'); emit(W, 'trip', { x: e.x, z: e.z }); o.vx = 0; if (o.state === 'slide') o.vx = -e.face * 60; hurtEnemy(W, e, fresh ? (e.boss ? 2 : 3) : (e.boss ? 1 : 2), e.face, 190, 'trip'); if (e.state === 'run') { set(e, 'dizzy'); e.dizzy = 1; } e.vx = e.boss ? 0 : e.vx; return; }
         hurtTurtle(W, o, m.dmg, e.face);
@@ -440,7 +410,7 @@ function rider(W, e, t) {
   if (there && !e.ready) { e.ready = true; emit(W, 'offer', { x: e.x, z: e.z }); }
   if (Math.abs(e.x - (t.x - 20)) < 6 && Math.abs(e.z - t.z) < 6 && t.state === 'hide') {
     if ((e.kickT = (e.kickT || 0) + DT) > 0.45) {
-      e.face = 1; for (const s of W.turtles) if (s.state === 'hide' && !s.on && s.x > e.x - 40 && s.x - e.x < 60) shellSlide(W, s, 1, RULES.rideSpeed, 0);
+      e.face = 1; for (const s of W.turtles) if (s.state === 'hide' && s.x > e.x - 40 && s.x - e.x < 60) shellSlide(W, s, 1, RULES.rideSpeed, 0);
       emit(W, 'swing', { x: e.x, z: e.z, key: 'kick' }); set(e, 'hop'); e.stun = 1.2; e.ride = false; e.leaving = true;
     }
   } else e.kickT = 0;
@@ -459,7 +429,7 @@ function stepShot(W, s) {
     s.hit[e.id] = 1; hurtEnemy(W, e, s.mine ? (e.boss ? 2 : 3) : 1, sgn(s.vx), 130, s.mine ? 'ricochet' : 'friend');
     if (!s.mine) emit(W, 'friendly', { x: e.x, z: e.z }); if (s.kind !== 'ball') { s.dead = true; return; }
   }
-  if (!s.mine) for (const t of W.turtles) if (active(t) && !t.on && !s.hit[t.id] && Math.abs(t.x - s.x) < 14 && Math.abs(t.z - s.z) < s.depth && t.h < 26) {
+  if (!s.mine) for (const t of W.turtles) if (active(t) && !s.hit[t.id] && Math.abs(t.x - s.x) < 14 && Math.abs(t.z - s.z) < s.depth && t.h < 26) {
     s.hit[t.id] = 1;
     if (hidden(t)) {
       const fresh = shellAnswer(W, t, s.kind);
@@ -471,7 +441,7 @@ function stepShot(W, s) {
   }
 }
 function stepThing(W, o) {
-  o.t += DT; if (o.reply) o.reply = Math.max(0, o.reply - DT);
+  o.t += DT;
   if (o.type === 'food' && o.h > 0) o.h = Math.max(0, o.h - 140 * DT);
   if (o.type === 'jelly') o.z += Math.sin(o.t * 1.4 + o.x) * 9 * DT;
   if (o.type === 'mine') {
@@ -496,10 +466,10 @@ export function step(W, inputs) {
   for (const t of W.turtles) {
     if (t.state === 'gone') continue;
     if (t.state === 'home') { t.st += DT; if (t.player !== null && W.state === 'play' && (t.back -= DT) <= 0) { const f = ps.find(p => p !== t && active(p)); if (f) { t.hp = 3; t.x = f.x - 26; t.z = f.z; t.inv = 3; t.look = t.look; set(t, 'walk'); emit(W, 'back', { name: t.name, x: t.x, z: t.z }); } } continue; }
-    let input = t.player !== null ? inputs[t.player] || NO : mateInput(W, t);
+    let input = t.player !== null ? inputs[t.player] || NO : friendInput(W, t);
     if (W.state === 'clear') input = W.stateT > 2.2 && !W.water ? { ...NO, x: 1 } : W.stateT > 2.2 ? { ...NO, x: 1 } : NO;
     stepTurtle(W, t, input);
-    if (t.player !== null) { const b = biteTarget(W, t), c = bobTarget(W, t); t.can = { bite: b && b[0], bob: c && c[0] }; }
+    if (t.player !== null) { const b = biteTarget(W, t); t.can = { bite: b && b[0] }; meet(W, t); }
   }
   W.turtles = W.turtles.filter(t => t.player !== null || t.state !== 'gone' && !(t.state === 'home' && t.st > 4));
   for (const e of W.enemies) { stepEnemy(W, e); if (e.leaving && e.state === 'prowl') { set(e, 'flee'); e.side = -1; } }
@@ -520,8 +490,8 @@ function direct(W) { // waves, lifts, and the GO arrow
   if (W.lock === null) {
     W.idle += DT;
     const wall = W.things.find(g => g.type === 'ledge' && g.asked && !g.done), p0 = players(W).find(active);
-    if (wall && p0 && !players(W).some(p => matesOf(W, p).length) && !W.things.some(w => w.type === 'wild' && !w.done && w.x > W.cam + 10 && Math.abs(w.x - wall.x) < 160)) { // never stuck: someone always wanders by
-      W.things.push({ id: W.ids++, type: 'wild', x: Math.max(W.cam + 24, wall.x - 60), z: clamp(p0.z + 16, 8, W.zMax - 6), t: 0, h: 0, n: 1, bobs: 0, name: PASSERS[Math.floor(rnd(W) * PASSERS.length)] });
+    if (wall && p0 && !players(W).some(p => friendsOf(W, p).length) && !W.things.some(w => w.type === 'wild' && !w.done && w.x > W.cam + 10 && Math.abs(w.x - wall.x) < 160)) { // never stuck: someone always wanders by
+      W.things.push({ id: W.ids++, type: 'wild', x: Math.max(W.cam + 24, wall.x - 60), z: clamp(p0.z + 16, 8, W.zMax - 6), t: 0, h: 0, n: 1, name: PASSERS[Math.floor(rnd(W) * PASSERS.length)] });
       emit(W, 'passer');
     }
     if (next && W.cam >= next.x - 0.5) {
@@ -542,4 +512,4 @@ export function revive(W) { // INSERT COIN
   for (const p of players(W)) { p.hp = p.max; p.inv = 3; p.h = 0; set(p, 'walk'); p.x = clamp(p.x, W.cam + 40, W.cam + W.viewW - 40); }
   W.score = Math.floor(W.score / 20) * 10; W.combo = 0; W.shots = []; W.state = 'play'; W.nextAttack = W.t + 2; emit(W, 'coin');
 }
-export const carryOver = W => ({ score: W.score, best: W.best, mates: W.turtles.filter(t => t.player === null && active(t)).slice(0, 3).map(t => ({ name: t.name })) });
+export const carryOver = W => ({ score: W.score, best: W.best, friends: W.turtles.filter(t => t.player === null && active(t)).slice(0, 3).map(t => ({ name: t.name })) });

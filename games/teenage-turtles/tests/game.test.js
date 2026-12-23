@@ -1,13 +1,13 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { createWorld, step, revive, players, matesOf, spawn, hidden, RULES, DT, blast } from '../src/sim/world.js';
+import { createWorld, step, revive, players, friendsOf, spawn, hidden, RULES, DT, blast } from '../src/sim/world.js';
 import { MOVES, ENEMIES } from '../src/sim/moves.js';
 import { STAGES, TURTLES } from '../src/sim/stages.js';
 import { makeBot } from '../src/sim/bot.js';
 import { THEME, cueAt } from '../src/theme.js';
 
-const IN = o => ({ x: 0, y: 0, hide: false, bite: false, bob: false, ...o });
-const mate = [{ name: 'COLIN' }];
+const IN = o => ({ x: 0, y: 0, hide: false, bite: false, ...o });
+const friend = [{ name: 'COLIN' }];
 function play(opts, bots, { max = 900, coins = false } = {}) {
   const W = createWorld(opts), log = { ouch: 0, coins: 0, eats: 0, stacks: 0 };
   while (W.state !== 'clear' && W.t < max) {
@@ -27,7 +27,7 @@ const swing = (e, wind) => { e.state = 'wind'; e.st = 0; e.wind = wind || MOVES[
 
 for (let s = 0; s < STAGES.length; s++) test(`stage ${s + 1}, ${STAGES[s].name}, can be won at human reaction speed`, () => {
   for (const viewW of [292, 360, 430]) for (const seed of [1, 2, 3, 4]) {
-    const r = play({ stage: s, viewW, seed, carry: s ? { score: 0, best: 0, mates: mate } : null }, [makeBot({ react: 0.5 })]);
+    const r = play({ stage: s, viewW, seed, carry: s ? { score: 0, best: 0, friends: friend } : null }, [makeBot({ react: 0.5 })]);
     assert.equal(r.W.state, 'clear', `width ${viewW} seed ${seed}: ${r.W.state} at ${r.W.t | 0}s`);
     assert.ok(r.ouch <= 4, `a player who hides on time should rarely be hurt, was hurt ${r.ouch} times`);
   }
@@ -36,13 +36,13 @@ test('every stage can be won by two players, and by every turtle', () => {
   for (let s = 0; s < STAGES.length; s++) assert.equal(play({ stage: s, seed: 5, turtles: ['susan', 'keith'] }, [makeBot({ player: 0 }), makeBot({ player: 1, react: 0.6 })], { coins: true }).W.state, 'clear');
   for (const t of TURTLES) assert.equal(play({ stage: 0, seed: 9, turtles: [t.id] }, [makeBot()]).W.state, 'clear');
 });
-test('a stage can be won with no mates to start with, because someone always wanders by', () => {
+test('a stage can be won with no friends to start with, because someone always wanders by', () => {
   for (let s = 0; s < STAGES.length; s++) { const W = play({ stage: s, seed: 3 }, [W => { const o = makeBotOnce(W); return o; }]).W; assert.equal(W.state, 'clear'); }
 });
 const cache = new WeakMap(); function makeBotOnce(W) { if (!cache.has(W)) cache.set(W, makeBot()); return cache.get(W)(W); }
 
 test('hiding matters: a turtle that never hides goes home', () => {
-  for (let s = 0; s < STAGES.length; s++) { const r = play({ stage: s, seed: 2, carry: { score: 0, best: 0, mates: [] } }, [makeBot({ useHide: false, useBite: false })], { max: 400 }); assert.equal(r.W.state, 'over', STAGES[s].id); }
+  for (let s = 0; s < STAGES.length; s++) { const r = play({ stage: s, seed: 2, carry: { score: 0, best: 0, friends: [] } }, [makeBot({ useHide: false, useBite: false })], { max: 400 }); assert.equal(r.W.state, 'over', STAGES[s].id); }
 });
 test('tapping hide at random is not a plan, but a learner with coins still gets through', () => {
   const r = play({ stage: 1, seed: 2, easy: true }, [makeBot({ react: 0.9, lead: 0.1 })], { coins: true, max: 1200 }); assert.equal(r.W.state, 'clear');
@@ -98,16 +98,19 @@ test('a bomb can be eaten', () => {
 test('curiosity: a turtle cannot stay in its shell for ever', () => {
   const { W, p } = duel('slasher', { dx: 150 }); let t = 0; until(W, () => (t += DT) && p.state === 'peek', () => IN({ hide: true })); assert.ok(t > 3 && t < 3.6);
 });
-test('three bobs make a mate, a mate stacks, and a stack climbs the ledge', () => {
-  const W = createWorld({ stage: 0 }); W.def = { ...W.def, waves: [], len: 900 }; W.things = [{ id: 900, type: 'wild', name: 'COLIN', x: 100, z: 30, t: 0, h: 0 }, { id: 901, type: 'ledge', x: 130, z: 32, t: 0, h: 0 }]; const p = W.turtles[0]; p.z = 30; let i = 0;
-  until(W, () => matesOf(W, p).length === 1, () => IN({ bob: i++ % 40 === 0 })); until(W, () => p.x > 110, () => IN({ x: 1 })); let n = 0; until(W, () => n++ > 60, () => IN({ x: 1 })); assert.ok(p.x < 120, 'too high alone');
-  i = 0; until(W, () => p.tower.length === 1, () => IN({ bob: i++ % 40 === 0 })); until(W, () => p.x > 145, () => IN({ x: 1 }));
+test('a turtle you walk up to joins in, and a friend gives a leg-up over the ledge', () => {
+  const W = createWorld({ stage: 0 }); W.def = { ...W.def, waves: [], len: 900 }; W.things = [{ id: 901, type: 'ledge', x: 130, z: 32, t: 0, h: 0 }]; const p = W.turtles[0]; p.z = 30; let n = 0;
+  until(W, () => n++ > 200, () => IN({ x: 1 })); assert.ok(p.x < 120, 'too high alone'); assert.ok(W.things.some(o => o.type === 'wild'), 'someone wanders by');
+  until(W, () => friendsOf(W, p).length === 1, () => IN({ x: -1 }), 900); until(W, () => p.x > 145, () => IN({ x: 1 }), 900);
 });
-test('a kicked stack splits into several shells', () => {
-  const { W, p, e } = duel('boots', { dx: -20 }); W.turtles.push({ ...p, id: 77, player: null, leader: p.id, on: p.id, tower: [], name: 'PAM' }); p.tower = [77]; swing(e, 0.3); const seen = until(W, () => p.state === 'slide', () => IN({ hide: true })); assert.ok(seen.some(q => q.type === 'scatter')); assert.equal(W.turtles[1].state, 'slide');
+test('friends tucked in beside you slide too when you are kicked', () => {
+  const { W, p, e } = duel('boots', { dx: -20 }); W.turtles.push({ ...p, id: 77, player: null, leader: p.id, name: 'PAM', x: p.x - 28, z: p.z + 14 }); swing(e, 0.3); const seen = until(W, () => p.state === 'slide', () => IN({ hide: true })); assert.ok(seen.some(q => q.type === 'scatter')); assert.equal(W.turtles[1].state, 'slide');
 });
-test('a mate takes over when a turtle has had enough', () => {
-  const { W, p } = duel('slasher', { dx: 150 }); W.turtles.push({ ...p, id: 77, player: null, leader: p.id, tower: [], name: 'PAM', x: 150 }); p.hp = 1; blast(W, p.x, p.z, 30); assert.equal(W.state, 'play'); assert.equal(p.name, 'PAM'); assert.equal(p.hp, 3);
+test('a friend takes over when a turtle has had enough', () => {
+  const { W, p } = duel('slasher', { dx: 150 }); W.turtles.push({ ...p, id: 77, player: null, leader: p.id, name: 'PAM', x: 150 }); p.hp = 1; blast(W, p.x, p.z, 30); assert.equal(W.state, 'play'); assert.equal(p.name, 'PAM'); assert.equal(p.hp, 3);
+});
+test('eating matters: only a turtle that chews can pass the salad', () => {
+  const r = play({ stage: 1, seed: 2, friends: true }, [makeBot({ useBite: false })], { max: 200 }); assert.notEqual(r.W.state, 'clear');
 });
 test('salad blocks the way until it is eaten', () => {
   const W = createWorld({ stage: 1 }); W.def = { ...W.def, waves: [], len: 900 }; W.things = W.things.filter(o => o.type === 'salad').slice(0, 1); W.things[0].x = 120; const p = W.turtles[0]; let n = 0; until(W, () => n++ > 400, () => IN({ x: 1 })); assert.ok(p.x <= 106); let i = 0; until(W, () => p.x > 130, () => IN({ x: 1, bite: i++ % 30 === 0 }), 1200);
