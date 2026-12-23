@@ -35,6 +35,7 @@ that also serves standalone HTML5 games as static files.
 | `games/bean-kart/` | Vite + Three.js kart racer around a real-map Grass Valley (**Bean Kart**) → `site/static/bean-kart/`. |
 | `games/scibiplane/` | Vite + Three.js biplane dogfighter in an art deco sci-fi city (**Scibiplane**) → `site/static/scibiplane/`. |
 | `games/ferocious-one/` | Vite + Three.js first-person cat hunt in a twilight back yard (**The Ferocious One**) → `site/static/ferocious-one/`. |
+| `games/teenage-turtles/` | Vite + Canvas 2D arcade beat-em-up with very ordinary turtles (**Teenage Turtles**) → `site/static/teenage-turtles/`. |
 | `games/vibekart/` | Vite + Three.js procedural kart track → `site/static/vibekart/`. |
 | `.github/workflows/deploy.yml` | CI: builds GDevelop games + site and deploys to GitHub Pages. |
 

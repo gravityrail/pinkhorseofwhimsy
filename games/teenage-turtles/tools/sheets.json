@@ -1,0 +1,970 @@
+{
+ "sheets": {
+  "gary": {
+   "src": "gary-1",
+   "rows": [
+    5,
+    5,
+    5,
+    5
+   ],
+   "frames": [
+    "walk0",
+    "walk1",
+    "walk2",
+    "walk3",
+    "walk4",
+    "walk5",
+    "shell0",
+    "-",
+    "chomp0",
+    "chomp1",
+    "bob0",
+    "blink",
+    "chew",
+    "hurt",
+    "sleep",
+    "flip0",
+    "flip1",
+    "swim0",
+    "swim1",
+    "swim2"
+   ],
+   "width": 86,
+   "anchor": "back",
+   "green": true
+  },
+  "linda": {
+   "src": "linda-1",
+   "rows": [
+    5,
+    5,
+    5,
+    4,
+    2
+   ],
+   "frames": [
+    "walk0",
+    "walk1",
+    "walk2",
+    "walk3",
+    "walk4",
+    "walk5",
+    "shell0",
+    "-",
+    "chomp0",
+    "chomp1",
+    "bob0",
+    "blink",
+    "chew",
+    "hurt",
+    "sleep",
+    "flip0",
+    "flip1",
+    "swim0",
+    "swim1",
+    "swim2",
+    "swim3"
+   ],
+   "width": 90,
+   "anchor": "back",
+   "green": true
+  },
+  "keith": {
+   "src": "keith-1",
+   "rows": [
+    5,
+    5,
+    5,
+    5
+   ],
+   "frames": [
+    "walk0",
+    "walk1",
+    "walk2",
+    "walk3",
+    "walk4",
+    "walk5",
+    "shell0",
+    "-",
+    "chomp0",
+    "chomp1",
+    "bob0",
+    "blink",
+    "chew",
+    "hurt",
+    "sleep",
+    "flip0",
+    "flip1",
+    "swim0",
+    "swim1",
+    "swim2"
+   ],
+   "width": 94,
+   "anchor": "back",
+   "green": true
+  },
+  "susan": {
+   "src": "susan-1",
+   "rows": [
+    5,
+    5,
+    5,
+    4,
+    3
+   ],
+   "frames": [
+    "walk0",
+    "walk1",
+    "walk2",
+    "walk3",
+    "walk4",
+    "walk5",
+    "shell0",
+    "-",
+    "chomp0",
+    "chomp1",
+    "bob0",
+    "blink",
+    "chew",
+    "hurt",
+    "sleep",
+    "flip0",
+    "flip1",
+    "-",
+    "swim0",
+    "swim1",
+    "swim2",
+    "swim3"
+   ],
+   "width": 88,
+   "anchor": "back",
+   "green": true
+  },
+  "friend": {
+   "src": "friend-1",
+   "rows": [
+    5,
+    5,
+    5,
+    5
+   ],
+   "frames": [
+    "walk0",
+    "walk1",
+    "walk2",
+    "walk3",
+    "walk4",
+    "walk5",
+    "shell0",
+    "-",
+    "chomp0",
+    "chomp1",
+    "bob0",
+    "blink",
+    "chew",
+    "hurt",
+    "sleep",
+    "flip0",
+    "flip1",
+    "swim0",
+    "swim1",
+    "swim2"
+   ],
+   "width": 88,
+   "anchor": "back",
+   "green": true
+  },
+  "slasher": {
+   "src": "slasher-1",
+   "rows": [
+    4,
+    4,
+    4,
+    4
+   ],
+   "frames": [
+    "walk0",
+    "walk1",
+    "walk2",
+    "walk3",
+    "walk4",
+    "walk5",
+    "idle0",
+    "idle1",
+    "wind0",
+    "wind1",
+    "hit0",
+    "hit1",
+    "hurt",
+    "fly",
+    "taunt",
+    "down"
+   ],
+   "height": 160,
+   "bare": [
+    "idle0",
+    "idle1"
+   ],
+   "alias": {
+    "walk1": "walk5",
+    "walk2": "walk3",
+    "idle0": "idle1"
+   }
+  },
+  "boots": {
+   "src": "boots-1",
+   "rows": [
+    4,
+    4,
+    4,
+    4
+   ],
+   "frames": [
+    "walk0",
+    "walk1",
+    "walk2",
+    "walk3",
+    "walk4",
+    "walk5",
+    "idle0",
+    "idle1",
+    "wind0",
+    "wind1",
+    "hit0",
+    "hit1",
+    "hurt",
+    "fly",
+    "taunt",
+    "down"
+   ],
+   "height": 160,
+   "bare": [
+    "idle0",
+    "idle1"
+   ],
+   "alias": {
+    "wind0": "walk1",
+    "wind1": "walk3",
+    "walk3": "walk5"
+   }
+  },
+  "gunner": {
+   "src": "gunner-1",
+   "rows": [
+    4,
+    4,
+    4,
+    4
+   ],
+   "frames": [
+    "walk0",
+    "walk1",
+    "walk2",
+    "walk3",
+    "walk4",
+    "walk5",
+    "idle0",
+    "idle1",
+    "wind1",
+    "wind0",
+    "hit0",
+    "hit1",
+    "hurt",
+    "fly",
+    "taunt",
+    "down"
+   ],
+   "height": 146,
+   "bare": [
+    "idle0",
+    "idle1"
+   ],
+   "alias": {
+    "walk3": "walk5",
+    "walk4": "walk1",
+    "idle1": "idle0"
+   }
+  },
+  "rusher": {
+   "src": "rusher-1",
+   "rows": [
+    4,
+    4,
+    4,
+    4
+   ],
+   "frames": [
+    "walk0",
+    "walk1",
+    "walk2",
+    "walk3",
+    "walk4",
+    "walk5",
+    "idle0",
+    "idle1",
+    "wind0",
+    "wind1",
+    "hit0",
+    "hit1",
+    "hurt",
+    "fly",
+    "taunt",
+    "down"
+   ],
+   "height": 146,
+   "bare": [
+    "idle0",
+    "idle1"
+   ],
+   "lines": true
+  },
+  "digger": {
+   "src": "digger-1",
+   "rows": [
+    4,
+    4,
+    4,
+    4
+   ],
+   "frames": [
+    "walk0",
+    "walk1",
+    "walk2",
+    "walk3",
+    "walk4",
+    "walk5",
+    "idle0",
+    "idle1",
+    "wind0",
+    "wind1",
+    "hit0",
+    "hit1",
+    "hurt",
+    "fly",
+    "taunt",
+    "down"
+   ],
+   "height": 158,
+   "bare": [
+    "idle0",
+    "idle1"
+   ],
+   "alias": {
+    "walk2": "walk3"
+   }
+  },
+  "chainer": {
+   "src": "chainer-1",
+   "rows": [
+    4,
+    4,
+    4,
+    4
+   ],
+   "frames": [
+    "walk0",
+    "walk1",
+    "walk2",
+    "walk3",
+    "idle0",
+    "idle1",
+    "-",
+    "-",
+    "wind0",
+    "wind1",
+    "hit0",
+    "hit1",
+    "hurt",
+    "fly",
+    "taunt",
+    "down"
+   ],
+   "height": 158,
+   "bare": [
+    "idle0",
+    "idle1"
+   ],
+   "alias": {
+    "walk4": "walk1",
+    "walk5": "walk2"
+   }
+  },
+  "bomber": {
+   "src": "bomber-1",
+   "rows": [
+    4,
+    4,
+    4,
+    4
+   ],
+   "frames": [
+    "walk0",
+    "walk1",
+    "walk2",
+    "walk3",
+    "walk4",
+    "walk5",
+    "idle0",
+    "idle1",
+    "wind0",
+    "-",
+    "-",
+    "hit1",
+    "hurt",
+    "fly",
+    "taunt",
+    "down"
+   ],
+   "height": 130,
+   "bare": [
+    "idle0",
+    "idle1"
+   ],
+   "alias": {
+    "wind1": "wind0",
+    "hit0": "hit1"
+   }
+  },
+  "hammerer": {
+   "src": "hammerer-1",
+   "rows": [
+    4,
+    4,
+    4,
+    4
+   ],
+   "frames": [
+    "walk0",
+    "walk1",
+    "walk2",
+    "walk3",
+    "walk4",
+    "walk5",
+    "idle0",
+    "idle1",
+    "wind0",
+    "wind1",
+    "hit0",
+    "hit1",
+    "hurt",
+    "fly",
+    "taunt",
+    "down"
+   ],
+   "height": 184,
+   "bare": [
+    "idle0",
+    "idle1"
+   ],
+   "alias": {
+    "walk2": "walk4",
+    "walk3": "walk5"
+   }
+  },
+  "diver": {
+   "src": "diver-1",
+   "rows": [
+    4,
+    4,
+    4,
+    4
+   ],
+   "frames": [
+    "walk0",
+    "walk1",
+    "walk2",
+    "walk3",
+    "walk4",
+    "walk5",
+    "idle0",
+    "idle1",
+    "wind0",
+    "wind1",
+    "hit0",
+    "hit1",
+    "hurt",
+    "fly",
+    "taunt",
+    "down"
+   ],
+   "bare": [
+    "idle0",
+    "idle1"
+   ],
+   "anchor": "centre",
+   "width": 140
+  },
+  "knifer": {
+   "src": "knifer-1",
+   "rows": [
+    4,
+    4,
+    4,
+    4
+   ],
+   "frames": [
+    "walk0",
+    "walk1",
+    "walk2",
+    "walk3",
+    "walk4",
+    "walk5",
+    "idle0",
+    "idle1",
+    "wind0",
+    "wind1",
+    "hit0",
+    "hit1",
+    "hurt",
+    "fly",
+    "taunt",
+    "down"
+   ],
+   "bare": [
+    "idle0",
+    "idle1"
+   ],
+   "anchor": "centre",
+   "width": 140
+  },
+  "scooter": {
+   "src": "scooter-1",
+   "rows": [
+    4,
+    4,
+    4,
+    4
+   ],
+   "frames": [
+    "walk0",
+    "walk1",
+    "walk2",
+    "walk3",
+    "walk4",
+    "walk5",
+    "idle0",
+    "idle1",
+    "wind0",
+    "wind1",
+    "hit0",
+    "hit1",
+    "hurt",
+    "fly",
+    "taunt",
+    "down"
+   ],
+   "bare": [
+    "idle0",
+    "idle1"
+   ],
+   "anchor": "centre",
+   "width": 140
+  },
+  "sub": {
+   "src": "sub-1",
+   "rows": [
+    4,
+    4,
+    4,
+    4
+   ],
+   "frames": [
+    "walk0",
+    "walk1",
+    "walk2",
+    "walk3",
+    "walk4",
+    "walk5",
+    "idle0",
+    "idle1",
+    "wind0",
+    "wind1",
+    "hit0",
+    "hit1",
+    "hurt",
+    "fly",
+    "taunt",
+    "down"
+   ],
+   "bare": [
+    "idle0",
+    "idle1"
+   ],
+   "anchor": "centre",
+   "width": 210
+  },
+  "knight": {
+   "src": "knight-1",
+   "rows": [
+    4,
+    4,
+    4,
+    4
+   ],
+   "frames": [
+    "walk0",
+    "walk1",
+    "walk2",
+    "walk3",
+    "walk4",
+    "walk5",
+    "idle0",
+    "idle1",
+    "wind0",
+    "wind1",
+    "hit0",
+    "hit1",
+    "hurt",
+    "fly",
+    "taunt",
+    "down"
+   ],
+   "height": 196,
+   "bare": [
+    "idle0",
+    "idle1"
+   ],
+   "alias": {
+    "walk0": "walk3",
+    "walk1": "walk4",
+    "walk2": "walk5",
+    "idle0": "walk5",
+    "idle1": "walk5"
+   },
+   "ref": "walk3"
+  },
+  "chef": {
+   "src": "chef-1",
+   "rows": [
+    4,
+    4,
+    4,
+    4
+   ],
+   "frames": [
+    "walk0",
+    "walk1",
+    "walk2",
+    "walk3",
+    "walk4",
+    "walk5",
+    "idle0",
+    "idle1",
+    "wind0",
+    "wind1",
+    "hit0",
+    "hit1",
+    "hurt",
+    "fly",
+    "taunt",
+    "down"
+   ],
+   "height": 200,
+   "bare": [
+    "idle0",
+    "idle1"
+   ]
+  },
+  "foreman": {
+   "src": "foreman-1",
+   "rows": [
+    4,
+    4,
+    4,
+    4
+   ],
+   "frames": [
+    "walk0",
+    "walk1",
+    "walk2",
+    "walk3",
+    "walk4",
+    "walk5",
+    "idle0",
+    "idle1",
+    "wind0",
+    "wind1",
+    "hit0",
+    "hit1",
+    "hurt",
+    "fly",
+    "taunt",
+    "down"
+   ],
+   "height": 190,
+   "bare": [
+    "idle0",
+    "idle1"
+   ]
+  },
+  "baron": {
+   "src": "baron-1",
+   "rows": [
+    4,
+    4,
+    4,
+    4
+   ],
+   "frames": [
+    "walk0",
+    "walk1",
+    "walk2",
+    "walk3",
+    "walk4",
+    "walk5",
+    "idle0",
+    "idle1",
+    "wind0",
+    "wind1",
+    "hit0",
+    "hit1",
+    "hurt",
+    "fly",
+    "taunt",
+    "down"
+   ],
+   "height": 186,
+   "bare": [
+    "idle0",
+    "idle1"
+   ]
+  },
+  "props": {
+   "src": "props-1",
+   "rows": [
+    4,
+    4,
+    4,
+    4
+   ],
+   "only": 1,
+   "anchor": "centre",
+   "frames": [
+    "lettuce",
+    "strawberry",
+    "pizza",
+    "sandwich",
+    "piano",
+    "bath",
+    "chandelier",
+    "ball",
+    "bomb",
+    "cleaver0",
+    "torpedo",
+    "mine",
+    "jelly0",
+    "jelly1",
+    "crate",
+    "scooter"
+   ],
+   "each": {
+    "lettuce": 42,
+    "strawberry": 30,
+    "pizza": 42,
+    "sandwich": 46,
+    "piano": 136,
+    "bath": 132,
+    "chandelier": 140,
+    "ball": 84,
+    "bomb": 36,
+    "cleaver0": 44,
+    "torpedo": 62,
+    "mine": 54,
+    "jelly0": 40,
+    "jelly1": 46,
+    "crate": 70,
+    "scooter": 60
+   }
+  },
+  "props2": {
+   "src": "props2-1",
+   "rows": [
+    2,
+    2
+   ],
+   "only": 1,
+   "anchor": "centre",
+   "frames": [
+    "snail",
+    "van",
+    "ledge",
+    "plate"
+   ],
+   "each": {
+    "snail": 64,
+    "van": 200,
+    "ledge": 130,
+    "plate": 80
+   }
+  }
+ },
+ "images": {
+  "street_far": {
+   "src": "street_far-1",
+   "height": 288,
+   "colours": 160,
+   "seam": 16,
+   "crop": [
+    0,
+    0,
+    1,
+    0.72
+   ]
+  },
+  "market_far": {
+   "src": "market_far-1",
+   "height": 288,
+   "colours": 160,
+   "seam": 16
+  },
+  "site_far": {
+   "src": "site_far-1",
+   "height": 288,
+   "colours": 160,
+   "seam": 16
+  },
+  "street_mid": {
+   "src": "street_mid-1",
+   "height": 300,
+   "colours": 160,
+   "seam": 16,
+   "crop": [
+    0,
+    0,
+    1,
+    0.93
+   ],
+   "roofs": [
+    [
+     0.201,
+     0.402,
+     0.235
+    ],
+    [
+     0.402,
+     0.603,
+     0.205
+    ],
+    [
+     0.803,
+     1,
+     0.225
+    ]
+   ]
+  },
+  "market_mid": {
+   "src": "market_mid-1",
+   "height": 300,
+   "colours": 160,
+   "seam": 16,
+   "roofs": [
+    [
+     0,
+     0.105,
+     0.16
+    ],
+    [
+     0.44,
+     0.575,
+     0.2
+    ],
+    [
+     0.575,
+     0.72,
+     0.1
+    ],
+    [
+     0.935,
+     1,
+     0.09
+    ]
+   ]
+  },
+  "site_mid": {
+   "src": "site_mid-1",
+   "height": 300,
+   "colours": 160,
+   "seam": 16,
+   "sky": [
+    235,
+    120,
+    110,
+    0.62
+   ]
+  },
+  "tower_mid": {
+   "src": "tower_mid-1",
+   "height": 300,
+   "colours": 160,
+   "seam": 16,
+   "crop": [
+    0,
+    0,
+    1,
+    0.93
+   ]
+  },
+  "drain_far": {
+   "src": "drain_far-1",
+   "height": 440,
+   "colours": 160,
+   "seam": 16
+  },
+  "tower_far": {
+   "src": "tower_far-1",
+   "height": 288,
+   "colours": 160,
+   "seam": 16
+  },
+  "sewer_in": {
+   "src": "sewer_in-1",
+   "height": 460,
+   "colours": 160
+  },
+  "sewer_out": {
+   "src": "sewer_out-1",
+   "height": 460,
+   "colours": 160
+  },
+  "pond": {
+   "src": "pond-1",
+   "height": 460,
+   "colours": 160
+  },
+  "street_ground": {
+   "src": "street_ground-1",
+   "height": 300,
+   "seam": 40,
+   "colours": 96
+  },
+  "market_ground": {
+   "src": "market_ground-1",
+   "height": 300,
+   "seam": 40,
+   "colours": 96
+  },
+  "site_ground": {
+   "src": "site_ground-1",
+   "height": 300,
+   "seam": 40,
+   "colours": 96
+  },
+  "tower_ground": {
+   "src": "tower_ground-1",
+   "height": 300,
+   "seam": 40,
+   "colours": 96
+  },
+  "ave_dusk": {
+   "src": "ave_dusk-1",
+   "height": 540,
+   "colours": 160
+  },
+  "ave_night": {
+   "src": "ave_night-1",
+   "height": 540,
+   "colours": 160
+  }
+ }
+}
