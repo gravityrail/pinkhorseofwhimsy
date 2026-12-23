@@ -111,7 +111,8 @@ export class RivalDriver {
       if (gapM < -12) {
         aheadOfPlayer = true;
         // Smoothly throttle rivals that pull too far ahead so the pack stays competitive
-        paceFactor = clamp(paceFactor + gapM * 0.0024, 0.66, 0.92);
+        // A long lead eases off much further, so a struggling player always has someone to chase.
+        paceFactor = clamp(paceFactor + gapM * 0.0024, gapM < -220 ? 0.3 : 0.66, 0.92);
       } else if (gapM > 18) {
         // Let trailing rivals surge back into contention
         paceFactor = clamp(paceFactor + gapM * 0.0018, 0.84, 1.04);
@@ -119,7 +120,7 @@ export class RivalDriver {
     }
 
     // Gas maps paceFactor cleanly (gas=0.66 -> ~75% cruise, gas=1.0 -> 100% cruise)
-    let gas = clamp(0.62 + (paceFactor - 0.66) * 1.0, 0.60, 1.0);
+    let gas = clamp(0.62 + (paceFactor - 0.66) * 1.0, 0.26, 1.0) * (ctx.pace ?? 1);
     let brake = 0;
     if (Math.abs(fFar.curvature) > 0.0078 && car.speed > 105) {
       gas = Math.min(gas, 0.68);

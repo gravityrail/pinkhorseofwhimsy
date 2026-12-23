@@ -4,6 +4,7 @@
 import { buildTrack } from './tracks.js';
 import { HoverCar, collideCars, wrapDelta } from './physics.js';
 import { RACERS, RivalDriver } from './rivals.js';
+import { ASSISTS, assistInput } from './assist.js';
 
 export const FIXED_DT = 1 / 60;
 
@@ -17,6 +18,7 @@ export class RaceSim {
     this.track = buildTrack(trackId);
     this.laps = Math.max(1, opts.laps ?? this.track.laps ?? 3);
     this.players = players;
+    this.assist = ASSISTS[opts.assist] || ASSISTS.racer;
 
     this.state = 'countdown'; // 'countdown' | 'racing' | 'finished'
     this.countdownTimer = 3.0;
@@ -60,7 +62,11 @@ export class RaceSim {
       const startS = this.track.length - backDist;
       const startD = col === 0 ? -4.2 : 4.2;
 
-      const car = new HoverCar(this.track, { id: racerDef.id, slot: gridSlot });
+      const car = new HoverCar(this.track, {
+        id: racerDef.id,
+        slot: gridSlot,
+        wallHurt: isPlayer ? this.assist.wall : 1,
+      });
       car.reset(startS, startD);
 
       this.cars.push(car);
@@ -145,7 +151,7 @@ export class RaceSim {
       let input;
 
       if (meta.isPlayer && this.state === 'racing' && !meta.finished) {
-        input = playerInputs[meta.playerIndex] || {};
+        input = assistInput(car, playerInputs[meta.playerIndex] || {}, this.assist);
       } else if (meta.isPlayer) {
         // After player finishes, gentle autopilot keeps craft gliding smoothly
         const driver = this._drivers[i] || (this._drivers[i] = new RivalDriver(car, RACERS[0], { index: i }));
@@ -155,6 +161,7 @@ export class RaceSim {
         input = this._drivers[i].update(dt, {
           cars: this.cars,
           leadPlayerProgress,
+          pace: this.assist.rivalPace,
           myProgress: meta.routeProgress,
           track: this.track,
         });

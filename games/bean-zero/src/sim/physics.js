@@ -28,6 +28,7 @@ export class HoverCar {
     this.track = track;
     this.id = opts.id || 'bean';
     this.slot = opts.slot || 0;
+    this.wallHurt = opts.wallHurt ?? 1; // how much of each wall hit's damage lands (gentler on easier levels)
     this.events = [];
     this.reset(0, 0);
   }
@@ -78,6 +79,9 @@ export class HoverCar {
     this._crashing = false;
     this._falling = false;
     this._lastSafeS = f.s;
+    this._fellInGap = false;
+    this._wallCooldown = 0;
+    this._sinceHurt = 9;
     this._padCooldown = 0;
     this._rechargeSoundCooldown = 0;
     this._bumpCooldown = 0;
@@ -107,6 +111,8 @@ export class HoverCar {
     this._padCooldown = Math.max(0, this._padCooldown - dt);
     this._rechargeSoundCooldown = Math.max(0, this._rechargeSoundCooldown - dt);
     this._bumpCooldown = Math.max(0, this._bumpCooldown - dt);
+    this._wallCooldown = Math.max(0, this._wallCooldown - dt);
+    this._sinceHurt += dt;
     this.recharging = false;
 
     const track = this.track;
@@ -143,12 +149,15 @@ export class HoverCar {
           this.airborne = false;
           this.airTime = 0;
           this.energy = 60;
-          this.speed = Math.max(this.speed, 38);
-          this.invulnTimer = 1.8;
+          this.speed = Math.max(this.speed, 55);
+          this.invulnTimer = 2.2;
           this.events.push('respawn');
         } else if (this._falling) {
           this._falling = false;
-          this.s = this._lastSafeS;
+          // A missed jump is carried to the far side: putting the car back in front of the canyon at low
+          // speed made the same jump impossible, and trapped players there for good.
+          this.s = this._fellInGap ? this._pastGap(this.s) : this._lastSafeS;
+          this._fellInGap = false;
           this.d = 0;
           this.h = 1.5;
           this._vh = 0;
@@ -158,8 +167,8 @@ export class HoverCar {
           this.roll = 0;
           this.airborne = true;
           this.airTime = 0;
-          this.speed = 38;
-          this.invulnTimer = 1.5;
+          this.speed = 62;
+          this.invulnTimer = 2;
           this.energy = Math.max(50, this.energy - 20);
           this.events.push('respawn');
         }
@@ -220,6 +229,11 @@ export class HoverCar {
         this.events.push('recharge');
         this._rechargeSoundCooldown = 0.35;
       }
+    }
+
+    // Shields creep back after a clean spell, but only to a third: enough to survive, not enough to skip the pit.
+    if (this._sinceHurt > 2.5 && !this._boosting && this.energy > 0 && this.energy < 34) {
+      this.energy = Math.min(34, this.energy + 7 * dt);
     }
 
     // Longitudinal acceleration & braking
@@ -379,9 +393,14 @@ export class HoverCar {
           const keepFactor = Math.max(0.80, 0.96 - impact * 0.004);
           this.speed = this.speed * Math.max(0.78, keepFactor);
 
-          this.energy = Math.max(0, this.energy - Math.min(14, impact * 0.6));
           this.scrapeTimer = 0.18;
-          this.events.push('scrape');
+          // One hit is one hit: a long slide along the wall used to bill the shield every single frame.
+          if (this._wallCooldown <= 0 && this.invulnTimer <= 0) {
+            this.energy = Math.max(0, this.energy - Math.min(12, 2 + impact * 0.45) * this.wallHurt);
+            this._wallCooldown = 0.55;
+            this._sinceHurt = 0;
+            this.events.push('scrape');
+          }
         } else {
           this.latVel = -side * Math.max(2, Math.abs(this.latVel) * 0.55);
         }
@@ -392,6 +411,8 @@ export class HoverCar {
       const fellInGap = nextFrame.gap && (this.h <= -2.5 || Math.abs(this.d) > halfWidth + 6);
       if (fellOffEdge || fellInGap) {
         this._falling = true;
+        this._fellInGap = fellInGap;
+        this.events.push('fall');
         this.respawnTimer = 0.65;
         this.airborne = true;
         this._vh = Math.min(this._vh, -8);
@@ -422,6 +443,16 @@ export class HoverCar {
 
     // Update world vectors & velocity
     this._syncWorld(prevS, dt);
+  }
+
+  /** First solid, guarded piece of road after a gap, a little way in so the landing is easy to read. */
+  _pastGap(s) {
+    const { ds, length } = this.track;
+    let at = s;
+    for (let i = 0; i < 200 && !this.track.sampleAt(at).gap; i++) at += ds; // the fall may end just short of it
+    if (!this.track.sampleAt(at).gap) return wrapS(s, length);
+    while (this.track.sampleAt(at).gap) at += ds;
+    return wrapS(at + 14, length);
   }
 
   _syncWorld() {
