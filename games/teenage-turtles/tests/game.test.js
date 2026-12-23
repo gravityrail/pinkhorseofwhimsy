@@ -1,10 +1,11 @@
 import test from 'node:test';
+import { readFileSync } from 'node:fs';
 import assert from 'node:assert/strict';
 import { createWorld, step, revive, players, friendsOf, spawn, hidden, RULES, DT, blast } from '../src/sim/world.js';
 import { MOVES, ENEMIES } from '../src/sim/moves.js';
 import { STAGES, TURTLES } from '../src/sim/stages.js';
 import { makeBot } from '../src/sim/bot.js';
-import { THEME, cueAt } from '../src/theme.js';
+import { THEME, wordsAt, shotAt } from '../src/theme.js';
 
 const IN = o => ({ x: 0, y: 0, hide: false, bite: false, ...o });
 const friend = [{ name: 'COLIN' }];
@@ -125,6 +126,8 @@ test('turtles are slow on land and quick in water', () => {
 test('the slime does nothing', () => {
   const { W, e, p } = duel('baron', { dx: 120 }); const before = { hp: p.hp, look: p.look, speed: p.speed }; e.move = 'slime'; swing(e, 0.3); const seen = until(W, () => W.t > 4.2); assert.ok(seen.some(q => q.type === 'slime') && seen.some(q => q.type === 'nothing')); assert.deepEqual({ hp: p.hp, look: p.look, speed: p.speed }, before);
 });
-test('the opening: cues are in order and fit the song', () => {
-  for (let i = 1; i < THEME.cues.length; i++) assert.ok(THEME.cues[i].t > THEME.cues[i - 1].t); assert.ok(THEME.cues.at(-1).t < THEME.length); assert.equal(cueAt(0).scene, 'slime'); assert.equal(cueAt(26).scene, 'walkout');
+test('the opening: words and shots are in order, fit the song, and every shot exists', () => {
+  const { words, shots, length } = THEME; for (let i = 1; i < words.length; i++) assert.ok(words[i].t > words[i - 1].t); for (let i = 1; i < shots.length; i++) assert.ok(shots[i][0] > shots[i - 1][0]);
+  assert.ok(shots.at(-1)[0] < length); assert.equal(shotAt(0).name, 'storm'); assert.equal(shotAt(41.7).name, 'title'); assert.equal(wordsAt(17).text, 'THE TURTLES WERE FINE.'); assert.equal(wordsAt(43), null);
+  const src = readFileSync(new URL('../src/draw/intro.js', import.meta.url), 'utf8'); for (const [, n] of shots) assert.match(src, new RegExp(`sc\\.${n} =`), n);
 });

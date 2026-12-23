@@ -1,10 +1,11 @@
 import { SONGS } from './songs.js';
 import { THEME } from '../theme.js';
-let ac, master, musicBus, fxBus, noiseBuf, pulse, now = null, themeBuf = null, muted = false;
+let ac, master, songBus, musicBus, fxBus, noiseBuf, pulse, now = null, song = null, muted = false;
 try { muted = localStorage.getItem('tt-mute') === '1'; } catch (e) {}
 const N = { C: 0, 'C#': 1, D: 2, 'D#': 3, E: 4, F: 5, 'F#': 6, G: 7, 'G#': 8, A: 9, 'A#': 10, B: 11 };
 const midi = n => N[n.slice(0, -1)] + 12 * (+n.slice(-1) + 1), hz = m => 440 * 2 ** ((m - 69) / 12);
 
+export function preload() { song = new Audio(); song.preload = 'auto'; song.src = import.meta.env.BASE_URL + THEME.file; }
 export function unlock() {
   if (!ac) {
     ac = new (window.AudioContext || window.webkitAudioContext)();
@@ -13,8 +14,8 @@ export function unlock() {
     musicBus = ac.createGain(); musicBus.gain.value = 0.42; musicBus.connect(master); fxBus = ac.createGain(); fxBus.gain.value = 0.6; fxBus.connect(master);
     noiseBuf = ac.createBuffer(1, ac.sampleRate, ac.sampleRate); const d = noiseBuf.getChannelData(0); for (let i = 0; i < d.length; i++) d[i] = Math.random() * 2 - 1;
     const n = 24, re = new Float32Array(n), im = new Float32Array(n); for (let i = 1; i < n; i++) re[i] = 2 / (i * Math.PI) * Math.sin(i * Math.PI * 0.25) * Math.exp(-i / 14); pulse = ac.createPeriodicWave(re, im);
-    if (THEME.file) fetch(import.meta.env.BASE_URL + THEME.file).then(r => r.arrayBuffer()).then(b => ac.decodeAudioData(b)).then(b => { themeBuf = b; }).catch(() => {});
-    document.addEventListener('visibilitychange', () => document.hidden ? ac.suspend() : ac.resume());
+    song.connected = ac.createMediaElementSource(song); song.connected.connect(songBus = ac.createGain()); songBus.connect(master);
+    document.addEventListener('visibilitychange', () => { document.hidden ? ac.suspend() : ac.resume(); if (now && now.el) document.hidden ? now.el.pause() : now.el.play(); });
   }
   if (ac.state === 'suspended') ac.resume();
 }
@@ -70,11 +71,14 @@ function sound(t, [, k, m, len, vol], out) {
   else if (k === 's') { noise(out, t, 0.14, { vol: 0.2, f: 1500 }); tone(out, t, 210, 0.08, { type: 'triangle', vol: 0.2, to: 120 }); }
   else if (k === 'h') noise(out, t, 0.04, { vol: 0.06, f: 8000 });
 }
-export function play(name) {
-  if (now && now.name === name) return; stop(); if (!ac) return;
+export function play(name, from = 0, to = 0) { // from and to pick a stretch of the theme song; with `to` it loops
+  if (now && now.name === name && name !== 'theme') return; stop(); if (!ac) return;
   const bus = ac.createGain(); bus.connect(musicBus);
-  if (name === 'theme' && themeBuf) { const s = ac.createBufferSource(); s.buffer = themeBuf; s.connect(bus); s.start(ac.currentTime + 0.05); bus.gain.value = 1.8; now = { name, bus, src: s, start: ac.currentTime + 0.05 }; return; }
-  const song = compile(name); now = { name, bus, song, start: ac.currentTime + 0.08, i: 0, base: 0 };
+  if (name === 'theme') { // the recording, streamed, so it does not hold up the game
+    songBus.gain.cancelScheduledValues(0); songBus.gain.value = 1.15; now = { name, bus, el: song, from, to }; song.currentTime = from; song.ontimeupdate = () => { if (now && now.el && now.to && song.currentTime > now.to) song.currentTime = now.from; };
+    const p = song.play(); if (p) p.catch(() => {}); return;
+  }
+  const tune = compile(name); now = { name, bus, song: tune, start: ac.currentTime + 0.08, i: 0, base: 0 };
   now.timer = setInterval(pump, 60); pump();
 }
 function pump() { // write the next half second of music
@@ -85,8 +89,8 @@ function pump() { // write the next half second of music
     if (t >= ac.currentTime - 0.02) sound(Math.max(t, ac.currentTime), n, m.bus); m.i++;
   }
 }
-export function stop() { if (!now) return; const m = now; now = null; clearInterval(m.timer); m.bus.gain.setTargetAtTime(0, ac.currentTime, 0.04); setTimeout(() => { try { if (m.src) m.src.stop(); m.bus.disconnect(); } catch (e) {} }, 300); }
-export const songTime = () => now && ac && ac.state === 'running' ? Math.max(0, ac.currentTime - now.start) : null;
+export function stop() { if (!now) return; const m = now; now = null; clearInterval(m.timer); if (m.el) { m.el.pause(); return; } m.bus.gain.setTargetAtTime(0, ac.currentTime, 0.04); setTimeout(() => { try { m.bus.disconnect(); } catch (e) {} }, 300); }
+export const songTime = () => now && now.el && !now.el.paused ? now.el.currentTime : null; // seconds into the theme song, or null if it is not playing
 
 const last = {};
 const FX = {

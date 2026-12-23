@@ -1,8 +1,13 @@
 // Stand-in characters drawn in code. Used until (and wherever) there is no finished sprite.
-import { rect, limb, disc } from './pix.js';
+import { rect, limb, disc, canvas } from './pix.js';
+// Each stand-in pose is drawn once and kept.
+const kept = {};
+const keep = (key, w, h, ax, ay, draw) => (g, x, y, flip) => { let c = kept[key]; if (!c) { c = kept[key] = canvas(w, h); draw(c.getContext('2d'), ax, ay); } g.save(); g.translate(Math.round(x), Math.round(y)); if (flip) g.scale(-1, 1); g.drawImage(c, -ax, -ay); g.restore(); };
+export const turtle = (g, look, f, x, y, flip) => keep('t' + look + f, 90, 70, 45, 45, (q, X, Y) => drawTurtle(q, look, f, X, Y, false))(g, x, y, flip);
+export const enemy = (g, type, f, x, y, flip) => keep('e' + type + f, 180, 160, 90, 125, (q, X, Y) => drawEnemy(q, type, f, X, Y, false))(g, x, y, flip);
 const SKIN = { gary: ['#6fbf4a', '#3f7d34', '#8a5a2b'], linda: ['#8fca5a', '#4f8d3a', '#b0683a'], keith: ['#5a9a56', '#2f6638', '#5f5a3a'], susan: ['#a3c94a', '#5d8a2f', '#8f3f3a'], friend: ['#7fb58a', '#477a5a', '#6a5a7a'] };
 // Anchor: x centre, y ground.
-export function turtle(g, look, f, x, y, flip) {
+function drawTurtle(g, look, f, x, y, flip) {
   const [lite, dark, shell] = SKIN[look] || SKIN.friend, s = flip ? -1 : 1; g.save(); g.translate(Math.round(x), Math.round(y)); g.scale(s, 1);
   const n = +f.slice(-1) || 0, shellAt = (yy, w = 15) => { disc(g, '#1a0f1e', 0, yy, w + 1, 11); disc(g, shell, 0, yy, w, 10); disc(g, '#d9a45b', -4, yy - 5, 4, 2); rect(g, 'rgba(0,0,0,.28)', -9, yy - 1, 18, 1); rect(g, 'rgba(0,0,0,.28)', -4, yy - 8, 1, 15); rect(g, 'rgba(0,0,0,.28)', 5, yy - 8, 1, 15); rect(g, '#e8d59a', -w + 1, yy + 6, w * 2 - 2, 3); };
   const head = (hx, hy, eye = '#111') => { disc(g, '#1a0f1e', hx, hy, 7, 6); disc(g, lite, hx, hy, 6, 5); rect(g, '#fff', hx + 1, hy - 3, 4, 4); rect(g, eye, hx + 3, hy - 2, 2, 2); rect(g, dark, hx + 1, hy + 2, 5, 1); };
@@ -10,7 +15,7 @@ export function turtle(g, look, f, x, y, flip) {
   else if (f.startsWith('flip')) { g.scale(1, -1); const k = n ? 3 : -3; limb(g, dark, -10, 17 - 2, -14 + k, 24, 4); limb(g, dark, 9, 15, 13 + k, 24, 4); shellAt(10); g.scale(1, -1); head(19, -8 + k / 3); }
   else if (f.startsWith('swim')) { const k = [-8, -3, 5, 0][n]; limb(g, dark, 6, -8, 10 - 4, -8 + k * 1.6, 5); limb(g, dark, -11, -7, -18, -7 - k * 0.7, 4); shellAt(-10); head(20, -12); limb(g, lite, 8, -6, 2, -6 + k * 1.4, 5); }
   else { const w = f.startsWith('walk') ? [[4, -3], [0, 2], [-3, 4], [2, 0]][n] : [0, 0]; limb(g, dark, 9, -6, 10 + w[1], -2, 5); limb(g, dark, -9, -6, -10 + w[0], -2, 5); shellAt(-12 - (f === 'walk1' || f === 'walk3' ? 1 : 0)); limb(g, lite, 11, -6, 12 + w[0], -2, 5); limb(g, lite, -8, -6, -8 + w[1], -2, 5);
-    const h = { chomp0: [17, -14], chomp1: [25, -7], bob0: [19, -20], bob1: [20, -9], hurt: [17, -17], peek: [21, -18] }[f] || [19, -14 + (n % 2)]; limb(g, lite, 12, -11, h[0], h[1], 6); head(...h, f === 'hurt' ? '#d22' : '#111'); if (f === 'chomp0') rect(g, '#7a1f2a', h[0] + 2, h[1] + 1, 5, 3); }
+    const h = { chomp0: [17, -14], chomp1: [25, -7], bob0: [19, -20], bob1: [20, -9], hurt: [17, -17], peek: [21, -18], sleep: [20, -8], chew: [19, -13] }[f] || [19, -14 + (n % 2)]; limb(g, lite, 12, -11, h[0], h[1], 6); head(...h, f === 'hurt' ? '#d22' : '#111'); if (f === 'blink' || f === 'sleep') { rect(g, lite, h[0] + 1, h[1] - 3, 4, 4); rect(g, dark, h[0] + 1, h[1] - 1, 4, 1); } if (f === 'chew') rect(g, '#7a1f2a', h[0] + 2, h[1] + 2, 4, 2); if (f === 'chomp0') rect(g, '#7a1f2a', h[0] + 2, h[1] + 1, 5, 3); }
   g.restore();
 }
 const LOOK = {
@@ -18,7 +23,7 @@ const LOOK = {
   diver: ['#1c6a7a', '#103a4a', 'gun'], knifer: ['#8a3a7a', '#103a4a', 'sword'], scooter: ['#d8a21c', '#103a4a', 'helmet'],
   knight: ['#b8c0d0', '#6a7288', 'sword'], chef: ['#f4f0e4', '#8a8a96', 'cleaver'], foreman: ['#f0c020', '#35506a', 'spade'], baron: ['#e8e4f0', '#a01838', 'gun'],
 };
-export function enemy(g, type, f, x, y, flip) {
+function drawEnemy(g, type, f, x, y, flip) {
   const [a, b, tool] = LOOK[type] || LOOK.slasher, big = ['hammerer', 'knight', 'chef', 'foreman', 'baron', 'sub'].includes(type), k = big ? 1.28 : 1, n = +f.slice(-1) || 0;
   g.save(); g.translate(Math.round(x), Math.round(y)); g.scale(flip ? -1 : 1, 1);
   if (type === 'sub') { disc(g, '#1a0f1e', 0, -24, 49, 25); disc(g, '#e8b820', 0, -24, 47, 23); rect(g, '#e8b820', -14, -56, 26, 14); disc(g, '#8fe8ff', 26, -26, 10); disc(g, '#8fe8ff', -2, -24, 7); disc(g, '#8fe8ff', -26, -24, 7); rect(g, '#7a4a10', -47, -10, 94, 3); g.restore(); return; }

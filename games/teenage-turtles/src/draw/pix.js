@@ -20,10 +20,17 @@ function sheet(col) { // a colour, or [top, bottom] for two-tone lettering
   return sheets[k] = c;
 }
 export const textW = (s, k = 1) => s.length * 8 * k;
-export function text(g, s, x, y, col = '#fff', { k = 1, align = 0, shadow = '#120a24' } = {}) {
-  s = String(s); x = Math.round(x - textW(s, k) * align); y = Math.round(y);
-  const put = (sh, dx, dy) => { for (let i = 0; i < s.length; i++) { const n = s.charCodeAt(i) - FIRST; if (n > 0 && n < COUNT) g.drawImage(sh, n * 8, 0, 8, 9, x + i * 8 * k + dx, y + dy, 8 * k, 9 * k); } };
+// Each finished string is kept as one small picture: copying letters one at a time is slow on a graphics chip.
+const made = new Map();
+function word(s, col, k, shadow) {
+  const key = s + '|' + col + '|' + k + '|' + shadow; let c = made.get(key); if (c) { made.delete(key); made.set(key, c); return c; }
+  c = canvas(textW(s, k) + 2 * k, 10 * k + 2); const q = c.getContext('2d'); q.imageSmoothingEnabled = false;
+  const put = (sh, dx, dy) => { for (let i = 0; i < s.length; i++) { const n = s.charCodeAt(i) - FIRST; if (n > 0 && n < COUNT) q.drawImage(sh, n * 8, 0, 8, 9, 1 + i * 8 * k + dx, 1 + dy, 8 * k, 9 * k); } };
   if (shadow) { const sh = sheet(shadow); put(sh, k, k); put(sh, 0, k); put(sh, k, 0); if (k > 1) { put(sh, -1, 0); put(sh, 0, -1); } } put(sheet(col), 0, 0);
+  if (base) { made.set(key, c); if (made.size > 240) made.delete(made.keys().next().value); } return c;
+}
+export function text(g, s, x, y, col = '#fff', { k = 1, align = 0, shadow = '#120a24' } = {}) {
+  s = String(s); if (!s) return; g.drawImage(word(s, col, k, shadow), Math.round(x - textW(s, k) * align) - 1, Math.round(y) - 1);
 }
 export function wrap(s, max) { const out = []; let l = ''; for (const w of s.split(' ')) { if ((l + ' ' + w).trim().length > max) { out.push(l); l = w; } else l = (l + ' ' + w).trim(); } out.push(l); return out; }
 export function lines(g, s, x, y, col, o = {}) { const ls = wrap(s, o.max || 30); ls.forEach((l, i) => text(g, l, x, y + i * 11 * (o.k || 1), col, o)); return ls.length; }

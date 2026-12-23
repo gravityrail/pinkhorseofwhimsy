@@ -24,7 +24,7 @@ export function react(w) {
   for (const e of w.events) switch (e.type) {
     case 'hide': if (!e.friend) fx('hide'); burst(e.x, e.z, 4, 4, ['#cdbb9a'], 40); break;
     case 'dive': fx('splash'); burst(e.x, e.z, 8, 8, ['#aef6ff', '#fff'], 70, { g: -60 }); break;
-    case 'perfect': fx('perfect'); shake = 5; flash = 0.08; burst(e.x, e.z, 12, 18, ['#fff', '#ffd23f', '#46d95b'], 150); parts.push({ ring: 1, x: e.x, z: e.z, h: 10, t: 0, life: 0.3, c: '#fff' }); pop('PERFECT!', e.x, e.z, ['#fff', '#ffd23f'], { h: 44 }); break;
+    case 'perfect': fx('perfect'); shake = 5; burst(e.x, e.z, 12, 18, ['#fff', '#ffd23f', '#46d95b'], 150); parts.push({ ring: 1, x: e.x, z: e.z, h: 10, t: 0, life: 0.3, c: '#fff' }); pop('PERFECT!', e.x, e.z, ['#fff', '#ffd23f'], { h: 44 }); break;
     case 'block': fx('block'); burst(e.x, e.z, 12, 7, ['#fff', '#ffd23f'], 90); pop('CLANG', e.x, e.z, '#d9d4ff', { h: 40, life: 0.6 }); break;
     case 'hit': fx('hit'); if (e.big) { shake = Math.max(shake, 3); burst(e.x, e.z, 30, 8, ['#fff', '#ffd23f', '#ff7a3f'], 110); } break;
     case 'ko': fx('ko'); pop(COMPLAINT[Math.random() * COMPLAINT.length | 0], e.x, e.z, '#fff', { h: 74, life: 1 }); if (e.boss) { shake = 14; flash = 0.3; fx('blast'); } break;
@@ -209,7 +209,7 @@ export function draw(g, w, dt, o = {}) {
   pops = pops.filter(p => p.t < p.life);
   for (const t of players(w)) if (active(t) && w.state === 'play') { const tip = tipFor(w, t); if (tip) { const y = sy(w, t.z, 42), x = Math.max(textW(tip[0]) / 2 + 4, Math.min(V.W - textW(tip[0]) / 2 - 4, sx(w, t.x))); rect(g, '#120a24', x - textW(tip[0]) / 2 - 3, y - 3, textW(tip[0]) + 6, 14); text(g, tip[0], x, y, tip[1], { align: 0.5 }); } }
   g.restore();
-  if (flash > 0) { g.globalAlpha = Math.min(0.55, flash * 5); rect(g, w.slimeT > 0 ? '#b8ff3a' : '#fff', 0, 0, V.W, V.H); g.globalAlpha = 1; }
+  if (flash > 0) { g.globalAlpha = Math.min(0.35, flash * 2); rect(g, w.slimeT > 0 ? '#b8ff3a' : '#fff', 0, 0, V.W, V.H); g.globalAlpha = 1; }
   if (!o.plain) hud(g, w);
   if (banner && !o.plain) { banner.t += dt; const b = banner, k = Math.min(1, b.t * 7), big = textW(b.s, 2) < V.W - 12 ? 2 : 1, x = V.W / 2 + (1 - k) * V.W; if (b.t > b.life) banner = null; else { const y = 72; rect(g, 'rgba(10,4,22,.66)', 0, y - 6, V.W, (big > 1 ? 24 : 16) + (b.sub ? 14 : 4)); text(g, b.s, x, y, b.col, { k: big, align: 0.5 }); if (b.sub) text(g, b.sub, V.W - x + (V.W * 0), y + (big > 1 ? 21 : 12), '#fff', { align: 0.5 }); } }
 }
