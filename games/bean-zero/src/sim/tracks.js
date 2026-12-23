@@ -46,7 +46,7 @@ function smoothPeriodic(arr, passes = 4) {
 //
 // Other settings: w = road width, tunnel, open = no walls, fork = the road splits in two around a gap this far from the middle, and
 // `rise` lifts the left road that much higher; ramp and gap = a jump, bank = extra tilt, pads = [[how far along 0 to 1, side to side]].
-const TRACK_SPECS = {
+export const TRACK_SPECS = {
   city: {
     id: 'city',
     name: 'Neon Metropolis',
@@ -58,19 +58,19 @@ const TRACK_SPECS = {
     pieces: [
       { id: 'avenue', name: 'Grand Avenue', len: 300, w: 32, pads: [[0.55, 0]] },
       { id: 'bridge', name: 'Skybridge', len: 340, flex: true, climb: 46, w: 27, bridge: true },
-      { id: 'climb', name: 'Skyline Climb', len: 320, turn: 90, climb: 24, w: 28 },
-      { id: 'rooftops', name: 'Rooftop Run', len: 200, w: 27, pads: [[0.6, 0]] },
+      { id: 'climb', name: 'Skyline Climb', len: 230, turn: 70, climb: 24, w: 28 },
+      { id: 'rooftops', name: 'Rooftop Run', len: 160, w: 27, pads: [[0.6, 0]] },
       { id: 'ramp', name: 'Rooftop Leap', len: 50, w: 30, ramp: 0.13 },
-      { id: 'leap', name: 'Rooftop Leap', len: 52, w: 32, gap: true, climb: -3 },
+      { id: 'leap', name: 'Rooftop Leap', len: 50, w: 32, gap: true, climb: -3 },
       { id: 'landing', name: 'Rooftop Leap', len: 170, w: 30, climb: -9 },
-      { id: 'bend', name: 'Billboard Bend', len: 300, turn: 90, w: 28 },
-      { id: 'plunge', name: 'The Plunge', len: 280, climb: -66, w: 25, pads: [[0.12, 0]] },
-      { id: 'subway1', name: 'Old Subway', len: 230, turn: -55, w: 22, tunnel: true },
-      { id: 'subway2', name: 'Old Subway', len: 250, turn: 55, w: 22, tunnel: true, climb: 8 },
-      { id: 'hairpin', name: 'Harbour Bend', len: 340, turn: 90, w: 31 },
+      { id: 'bend', name: 'Billboard Bend', len: 410, turn: 125, w: 28 },
+      { id: 'plunge', name: 'The Plunge', len: 380, climb: -66, w: 25, pads: [[0.12, 0]] },
+      { id: 'subway1', name: 'Old Subway', len: 410, turn: -125, w: 22, tunnel: true },
+      { id: 'subway2', name: 'Old Subway', len: 180, turn: 55, w: 22, tunnel: true, climb: 8 },
+      { id: 'hairpin', name: 'Harbour Bend', len: 460, turn: 140, w: 31 },
       { id: 'harbour', name: 'Harbour Split', len: 560, flex: true, w: 31, fork: 13, rise: 15, pads: [[0.5, -21.5]] },
       { id: 'twist', name: 'Tower Twist', len: 340, pads: [[0.05, 0]], twist: 1, climb: 12, w: 26 },
-      { id: 'last', name: 'Neon Gate', len: 320, pads: [[0.9, 4]], turn: 90, w: 29 },
+      { id: 'last', name: 'Neon Gate', len: 310, pads: [[0.9, 4]], turn: 95, w: 29 },
     ],
     home: { len: 260, w: 31, name: 'Pit Lane' },
   },
@@ -84,25 +84,25 @@ const TRACK_SPECS = {
     theme: { skyTop: '#1d0714', skyBot: '#c94c24', accent: '#ff9e2c', accent2: '#2cf6b3', roadColor: '#36211e' },
     start: { y: 12 },
     pieces: [
-      { id: 'flats', name: 'Salt Flats', len: 300, w: 34, pads: [[0.6, 0]] },
-      { id: 'dune1', name: 'The Rollers', len: 130, climb: 15, w: 31 },
-      { id: 'dune2', name: 'The Rollers', len: 130, climb: -17, w: 31 },
-      { id: 'dune3', name: 'The Rollers', len: 140, climb: 19, w: 31, pads: [[0.2, 5]] },
-      { id: 'sweep', name: 'Mesa Sweep', len: 340, turn: -90, climb: 22, w: 30 },
-      { id: 'mesa', name: 'High Mesa', len: 200, w: 32, pads: [[0.75, 0]] },
+      { id: 'flats', name: 'Salt Flats', len: 240, w: 34, pads: [[0.6, 0]] },
+      { id: 'dune1', name: 'The Rollers', len: 100, climb: 15, w: 31 },
+      { id: 'dune2', name: 'The Rollers', len: 100, climb: -17, w: 31 },
+      { id: 'dune3', name: 'The Rollers', len: 130, climb: 19, w: 31, pads: [[0.2, 5]] },
+      { id: 'sweep', name: 'Mesa Sweep', len: 230, turn: -70, climb: 22, w: 30 },
+      { id: 'mesa', name: 'High Mesa', len: 160, w: 32, pads: [[0.75, 0]] },
       { id: 'ramp', name: 'The Great Leap', len: 60, w: 34, ramp: 0.17 },
-      { id: 'leap', name: 'The Great Leap', len: 72, w: 36, gap: true, climb: -5 },
-      { id: 'landing', name: 'The Great Leap', len: 220, w: 34, climb: -30, pads: [[0.6, 0]] },
-      { id: 'elbow', name: 'Bone Elbow', len: 320, turn: -90, w: 30 },
+      { id: 'leap', name: 'The Great Leap', len: 70, w: 36, gap: true, climb: -5 },
+      { id: 'landing', name: 'The Great Leap', len: 260, w: 34, climb: -30, pads: [[0.6, 0]] },
+      { id: 'elbow', name: 'Bone Elbow', len: 510, turn: -155, w: 30 },
       { id: 'loop', name: 'The Stone Loop', len: 340, loop: 1, side: 48, w: 28, pads: [[0.03, 0]] },
       { id: 'causeway', name: 'Rope Bridge', len: 200, flex: true, w: 25, bridge: true },
-      { id: 'slot1', name: 'Slot Canyon', len: 200, turn: -50, w: 22 },
-      { id: 'slot2', name: 'Slot Canyon', len: 200, turn: 50, w: 21, climb: 14 },
-      { id: 'cavern1', name: 'Crystal Cavern', len: 210, turn: 45, w: 26, tunnel: true, climb: -8 },
-      { id: 'cavern2', name: 'Crystal Cavern', len: 210, turn: -45, w: 26, tunnel: true, climb: -10 },
-      { id: 'horn', name: 'Horn Rock', len: 330, turn: -90, w: 31 },
+      { id: 'slot1', name: 'Slot Canyon', len: 330, turn: 100, w: 22 },
+      { id: 'slot2', name: 'Slot Canyon', len: 200, turn: -60, w: 21, climb: 14 },
+      { id: 'cavern1', name: 'Crystal Cavern', len: 260, turn: 80, w: 26, tunnel: true, climb: -8 },
+      { id: 'cavern2', name: 'Crystal Cavern', len: 330, turn: -100, w: 26, tunnel: true, climb: -10 },
+      { id: 'horn', name: 'Horn Rock', len: 330, turn: -100, w: 31 },
       { id: 'arches', name: 'Twin Arches', len: 560, flex: true, w: 32, fork: 13, rise: 16, pads: [[0.5, -21.5]] },
-      { id: 'last', name: 'Sunset Curve', len: 320, turn: -90, w: 31 },
+      { id: 'last', name: 'Sunset Curve', len: 180, turn: -55, w: 31 },
     ],
     home: { len: 260, w: 33, name: 'Oasis Pits' },
   },
@@ -116,23 +116,23 @@ const TRACK_SPECS = {
     theme: { skyTop: '#030414', skyBot: '#12184a', accent: '#ff4fa3', accent2: '#40f9ff', roadColor: '#1a1540' },
     start: { y: 0 },
     pieces: [
-      { id: 'launch', name: 'Launch Deck', len: 240, w: 32, pads: [[0.6, 0]] },
+      { id: 'launch', name: 'Launch Deck', len: 200, w: 32, pads: [[0.6, 0]] },
       { id: 'loop', name: 'Halo Loop', len: 380, loop: 1, side: 50, w: 28 },
       { id: 'span', name: 'Star Bridge', len: 300, flex: true, climb: 34, w: 26, bridge: true },
-      { id: 'outer', name: 'Outer Ring', len: 330, turn: 90, climb: 24, w: 29 },
-      { id: 'ribbon1', name: 'Rainbow Ribbon', len: 300, turn: -50, w: 28, open: true },
-      { id: 'ribbon2', name: 'Rainbow Ribbon', len: 300, turn: 50, w: 28, open: true, climb: -12 },
+      { id: 'outer', name: 'Outer Ring', len: 170, turn: 25, climb: 24, w: 29 },
+      { id: 'ribbon1', name: 'Rainbow Ribbon', len: 300, turn: -90, w: 28, open: true },
+      { id: 'ribbon2', name: 'Rainbow Ribbon', len: 330, turn: 100, w: 28, open: true, climb: -12 },
       { id: 'deck', name: 'Observation Deck', len: 260, w: 28, pads: [[0.5, 5]] },
-      { id: 'helix', name: 'The Helix', len: 1020, turn: 450, climb: -104, w: 29, bank: 0.12, pads: [[0.5, -4]] },
-      { id: 'core', name: 'Station Core', len: 300, w: 23, tunnel: true, pads: [[0.5, 0]] },
-      { id: 'dive', name: 'Starfall', len: 300, climb: -46, w: 29, open: true, pads: [[0.75, 0]] },
+      { id: 'helix', name: 'The Helix', len: 1090, turn: 475, climb: -104, w: 29, bank: 0.12, pads: [[0.5, -4]] },
+      { id: 'core', name: 'Station Core', len: 330, w: 23, tunnel: true, pads: [[0.5, 0]] },
+      { id: 'dive', name: 'Starfall', len: 260, climb: -46, w: 29, open: true, pads: [[0.75, 0]] },
       { id: 'ramp', name: 'Moon Jump', len: 50, w: 32, ramp: 0.16 },
-      { id: 'leap', name: 'Moon Jump', len: 66, w: 34, gap: true },
-      { id: 'landing', name: 'Moon Jump', len: 250, w: 32 },
-      { id: 'under', name: 'Dark Side', len: 330, turn: 90, w: 29, climb: 30 },
+      { id: 'leap', name: 'Moon Jump', len: 70, w: 34, gap: true },
+      { id: 'landing', name: 'Moon Jump', len: 310, w: 32 },
+      { id: 'under', name: 'Dark Side', len: 260, turn: 80, w: 29, climb: 30 },
       { id: 'screw', name: 'Double Corkscrew', len: 500, twist: 2, w: 27, pads: [[0.04, 0]] },
       { id: 'solar', name: 'Solar Split', len: 560, flex: true, w: 31, fork: 13, rise: 16, pads: [[0.5, -21.5]] },
-      { id: 'last', name: 'Dawn Curve', len: 330, turn: 90, w: 30, climb: 40 },
+      { id: 'last', name: 'Dawn Curve', len: 430, turn: 130, w: 30, climb: 40 },
     ],
     home: { len: 280, w: 31, name: 'Docking Bay' },
   },
@@ -195,7 +195,7 @@ function drawPiece(piece, pose, path) {
   return { p: [x, y, z], heading };
 }
 
-function drawCircuit(spec) {
+export function drawCircuit(spec) {
   const pieces = spec.pieces.map((p) => ({ ...p }));
   const origin = { p: [0, spec.start.y, 0], heading: 0 };
   const run = () => {
@@ -216,7 +216,7 @@ function drawCircuit(spec) {
   const det = Math.sin(ha) * -Math.cos(hb) - Math.sin(hb) * -Math.cos(ha);
   a.len += (wantX * -Math.cos(hb) - Math.sin(hb) * wantZ) / det;
   b.len += (Math.sin(ha) * wantZ - wantX * -Math.cos(ha)) / det;
-  if (Math.min(a.len, b.len) < 90 && !globalThis.LOOSE) throw new Error(`${spec.id}: ${a.id} would be ${a.len.toFixed(0)}m and ${b.id} ${b.len.toFixed(0)}m`);
+  if (!(Math.min(a.len, b.len) >= 90 && Math.max(a.len, b.len) <= 900)) throw new Error(`${spec.id}: ${a.id} would be ${a.len.toFixed(0)}m and ${b.id} ${b.len.toFixed(0)}m`);
   const { path, pose } = run();
   drawPiece({ id: 'home', pit: [0.25, 0.8], ...spec.home, climb: spec.start.y - pose.p[1] }, pose, path);
   return path;

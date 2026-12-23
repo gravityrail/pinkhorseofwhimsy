@@ -84,7 +84,8 @@ test('TRACKS metadata and all 3 track geometries satisfy spline & basis invarian
 
     assert.ok(pitCount * track.ds >= 95, `${desc.id} pit strip >= 95m`);
     if (desc.id === 'city') {
-      assert.equal(railLessCount, 0, 'city has full guardrails');
+      const jump = track.samples.filter((s) => s.gap).length;
+      assert.ok(jump > 0 && railLessCount === jump, 'the city has walls everywhere except its rooftop jump');
     }
     if (desc.id === 'planet') {
       assert.ok(rampCount > 0, 'planet has jump ramp');

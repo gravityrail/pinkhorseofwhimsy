@@ -30,7 +30,7 @@ export const LAP_EVENTS = Object.freeze({
   },
   planet: {
     2: { id: 'sandstorm', title: 'SANDSTORM', line: 'Big wind coming. Lean into it!', hazards: [
-      gust('flats', 0.6, 7, 0), gust('causeway', 0.5, -6, 0.4), gust('mesa', 0.4, 6, 0.7), gust('horn', 0.4, -7, 0.2),
+      gust('flats', 0.6, 7, 0), gust('causeway', 0.5, -6, 0.4), gust('elbow', 0.5, 6, 0.7), gust('horn', 0.4, -7, 0.2),
     ] },
     3: { id: 'sandworm', title: 'SOMETHING IS UNDER THE SAND', line: 'Watch for the shaking ground!', hazards: [
       strike('flats', 0.7, -7, 0), strike('dune3', 0.6, 6.5, 0.35), strike('sweep', 0.5, -6, 0.6), strike('elbow', 0.4, 6.5, 0.2), strike('horn', 0.6, -6.5, 0.8),
