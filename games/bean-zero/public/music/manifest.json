@@ -1,3 +1,9 @@
 {
-  "tracks": {}
+  "tracks": {
+    "menu": "menu.mp3",
+    "city": "city.mp3",
+    "planet": "planet.mp3",
+    "space": "space.mp3",
+    "win": "win.mp3"
+  }
 }

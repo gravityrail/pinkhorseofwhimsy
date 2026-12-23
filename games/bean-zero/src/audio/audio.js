@@ -65,7 +65,7 @@ class BeanZeroAudio {
 
     // Required graph: musicBus & sfxBus -> DynamicsCompressorNode -> masterGain -> AnalyserNode(256) -> destination
     const musicBus = ac.createGain();
-    musicBus.gain.value = 0.56;
+    musicBus.gain.value = 0.62;
 
     const sfxBus = ac.createGain();
     sfxBus.gain.value = 0.78;
@@ -228,6 +228,14 @@ class BeanZeroAudio {
       this._mp3Source = null;
       this._mp3Track = null;
     }
+    if (this._mp3Gain) {
+      try {
+        this._mp3Gain.disconnect();
+      } catch {
+        // ignore
+      }
+      this._mp3Gain = null;
+    }
   }
 
   async _getManifest() {
@@ -280,12 +288,18 @@ class BeanZeroAudio {
 
     this._stopMp3();
     const src = this.ac.createBufferSource();
+    const gain = this.ac.createGain();
+    const now = this.ac.currentTime;
+    gain.gain.setValueAtTime(0.001, now);
+    gain.gain.linearRampToValueAtTime(1.0, now + 0.08);
     src.buffer = cached;
     src.loop = trackId !== 'win';
     src.playbackRate.value = this.hurry ? 1.07 : 1.0;
-    src.connect(this.musicBus);
+    src.connect(gain);
+    gain.connect(this.musicBus);
     src.start(0);
     this._mp3Source = src;
+    this._mp3Gain = gain;
     this._mp3Track = trackId;
   }
 
@@ -339,8 +353,8 @@ class BeanZeroAudio {
       while (this._nextNoteTime < curTime + lookahead) {
         if (this.ac && this.ac.state === 'running') {
           this.unlocked = true;
-          // Only play fallback procedural synth when a real MP3 track isn't actively playing
-          if (!this._mp3Source) {
+          // Only play fallback procedural synth if the track is confirmed missing from manifest/MP3
+          if (!this._mp3Source && this._mp3Buffers.get(this.currentTrack) === 'missing') {
             this._scheduleStep(track, this._stepIndex, this._nextNoteTime, stepDur);
           }
         }
