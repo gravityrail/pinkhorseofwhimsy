@@ -6,6 +6,7 @@ import { MOVES, ENEMIES } from '../src/sim/moves.js';
 import { STAGES, TURTLES } from '../src/sim/stages.js';
 import { makeBot } from '../src/sim/bot.js';
 import { THEME, wordsAt, shotAt } from '../src/theme.js';
+import { readPad, resetPadGuards } from '../src/input.js';
 
 const IN = o => ({ x: 0, y: 0, hide: false, bite: false, ...o });
 const friend = [{ name: 'COLIN' }];
@@ -130,4 +131,29 @@ test('the opening: words and shots are in order, fit the song, and every shot ex
   const { words, shots, length } = THEME; for (let i = 1; i < words.length; i++) assert.ok(words[i].t > words[i - 1].t); for (let i = 1; i < shots.length; i++) assert.ok(shots[i][0] > shots[i - 1][0]);
   assert.ok(shots.at(-1)[0] < length); assert.equal(shotAt(0).name, 'storm'); assert.equal(shotAt(41.7).name, 'title'); assert.equal(wordsAt(17).text, 'THE TURTLES WERE FINE.'); assert.equal(wordsAt(43), null);
   const src = readFileSync(new URL('../src/draw/intro.js', import.meta.url), 'utf8'); for (const [, n] of shots) assert.match(src, new RegExp(`sc\\.${n} =`), n);
+});
+
+const mockPad = (index, buttons = {}) => ({
+  index, id: 'Xbox Wireless Controller', connected: true, axes: [0, 0, 0, 0],
+  buttons: Array.from({ length: 16 }, (_, i) => ({ pressed: false, value: 0, ...(buttons[i] || {}) })),
+});
+test('second Xbox controller with drifting or stuck RT trigger does not jam hide for player 2 (Linda)', () => {
+  resetPadGuards();
+  const p2Drift = mockPad(1, { 7: { pressed: true, value: 0.08 } });
+  assert.equal(readPad(p2Drift).hide, false);
+  assert.equal(readPad(mockPad(1, { 0: { pressed: true, value: 1 }, 7: { pressed: true, value: 0.08 } })).hide, true);
+  assert.equal(readPad(mockPad(1, { 7: { pressed: true, value: 0.9 } })).hide, true);
+
+  resetPadGuards();
+  const W = createWorld({ stage: 0, turtles: ['gary', 'linda'] });
+  const p2 = players(W)[1];
+  assert.equal(p2.look, 'linda');
+  // Stuck/inverted RT at rest on controller 2 must not lock hide true
+  const stuckRest = mockPad(1, { 7: { pressed: true, value: 1 } });
+  for (let i = 0; i < 10; i++) step(W, [IN(), readPad(stuckRest)]);
+  assert.equal(p2.state, 'walk');
+  // Pressing A on controller 2 still hides Linda in her shell
+  const pressA = mockPad(1, { 0: { pressed: true, value: 1 }, 7: { pressed: true, value: 1 } });
+  step(W, [IN(), readPad(pressA)]);
+  assert.equal(p2.state, 'hide');
 });
