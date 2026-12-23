@@ -23,11 +23,11 @@ html, body { height: 100%; overflow: hidden; background: #07040f; touch-action: 
 .mini.mute { margin-left: 6px; font-family: sans-serif; font-size: 22px; }
 .two .deck { padding: 6px 1.4%; }
 .two .deck.p2 { flex-direction: row; }
-.two .stick { height: auto; width: 27%; }
+.two .stick { height: auto; width: 27%; max-width: calc(var(--ph) * .84); }
 .two .btns { gap: 7px; width: 70%; justify-content: flex-end; }
-.two .btn { height: auto; width: 34%; }
-.two .btn.hide { width: 45%; }
-.two .btn { font-size: clamp(8px, 1.05vw, 15px); }
+.two .btn { height: auto; width: 34%; max-width: calc(var(--ph) * .66); }
+.two .btn.hide { width: 45%; max-width: calc(var(--ph) * .84); }
+.two .btn { font-size: clamp(8px, 1.05vw, 20px); }
 .two .mini { bottom: 2px; width: 36px; height: 36px; margin-left: -38px; }
 .two .mini.mute { margin-left: 2px; }
 /* A phone held upright: fit everything across, and lift pause and sound off the buttons. */

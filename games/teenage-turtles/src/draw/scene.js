@@ -147,7 +147,13 @@ function drawThing(g, w, o) {
 }
 function drawGate(g, w, o) { // things as wide as the street
   const x = sx(w, o.x), t = V.y0 - 4, b = V.H; if (x < -90 || x > V.W + 90) return;
-  if (o.type === 'belt') { rect(g, '#1c1828', x, t + 8, o.w, b - t); for (let i = 0; i < o.w; i += 16) { const q = x + (i + w.t * o.v) % o.w; for (let y = t + 12; y < b; y += 16) { rect(g, '#ffd23f', q, y, 3, 6); rect(g, '#ffd23f', q + 3, y + 2, 3, 2); } } rect(g, '#8a90a8', x, t + 6, o.w, 3); }
+  if (o.type === 'belt') { // a rubber conveyor: moving slats, worn arrows, steel rails with hazard stripes
+    const y0 = t + 8, h = b - y0, mv = w.t * o.v, wrap = (v, n) => ((v % n) + n) % n, dir = Math.sign(o.v) || 1; g.save(); g.beginPath(); g.rect(x, y0 - 4, o.w, h + 8); g.clip();
+    rect(g, '#2b2633', x, y0, o.w, h); for (let q = x - 12 + wrap(mv, 12); q < x + o.w; q += 12) { rect(g, '#191520', q, y0, 1.5, h); rect(g, '#403949', q + 1.5, y0, 1, h); rect(g, '#322c3b', q + 6, y0, 3, h); }
+    g.fillStyle = '#b8862a'; for (let q = x - 60 + wrap(mv, 60); q < x + o.w + 60; q += 60) { const m = y0 + h / 2, a = h * 0.26; g.beginPath(); g.moveTo(q, m - a); g.lineTo(q + dir * 9, m - a); g.lineTo(q + dir * 27, m); g.lineTo(q + dir * 9, m + a); g.lineTo(q, m + a); g.lineTo(q + dir * 18, m); g.fill(); }
+    for (const y of [y0 - 4, b - 5]) { rect(g, '#120a24', x, y - 1, o.w, 8); rect(g, '#e0a92e', x, y, o.w, 5); g.fillStyle = '#241c2e'; for (let q = x - 8; q < x + o.w; q += 14) { g.beginPath(); g.moveTo(q + 4, y); g.lineTo(q + 10, y); g.lineTo(q + 6, y + 5); g.lineTo(q, y + 5); g.fill(); } rect(g, '#ffe08a', x, y, o.w, 1); }
+    g.restore();
+  }
   if (o.type === 'ledge') { // seen side on: a step up across the whole street
     let done = 0; for (let y = t + 14; y < b + 16; y += 15) done += art.prop(g, 'props2', 'ledge', x + 10, y + 6, false, { k: 0.62 }); if (done) return;
     for (let y = t; y < b; y += 10) { rect(g, '#120a24', x - 2, y - 24, 24, 34); rect(g, (y / 10 | 0) % 2 ? '#8a5a4a' : '#a06a52', x, y - 22, 20, 9); } rect(g, '#d8c8b0', x - 2, t - 26, 26, 6);

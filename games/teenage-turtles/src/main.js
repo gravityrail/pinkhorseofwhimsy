@@ -21,7 +21,7 @@ try { S.easy = localStorage.getItem('tt-easy') === '1'; } catch (e) {}
 // ---- size: whole pixels only, so the art stays crisp ----
 function fit() {
   const w = innerWidth, h = innerHeight, showPanel = touchy && (mode === 'play' && !W.demo); panel.hidden = !showPanel;
-  const ph = showPanel ? Math.round(Math.max(120, Math.min(260, h * 0.24))) : 0; panel.style.height = ph + 'px';
+  const ph = showPanel ? Math.round(Math.max(120, Math.min(260, h * 0.24))) : 0; panel.style.height = ph + 'px'; panel.style.setProperty('--ph', ph + 'px');
   const dpr = Math.min(window.devicePixelRatio || 1, 3), pw = w * dpr, phh = (h - ph) * dpr;
   K = Math.max(1, Math.min(Math.round(phh / 224), Math.floor(phh / 206), Math.floor(pw / 292) || 1)); const cw = Math.min(430, Math.floor(pw / K)), ch = Math.min(290, Math.floor(phh / K));
   // The game thinks in cw by ch, and is drawn at twice that so the sprites can be finer.
