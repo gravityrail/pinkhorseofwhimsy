@@ -50,7 +50,7 @@ const onVine = (x, z) => TRELLIS.some(([vx, vz, w, side]) => side === 'x' ? Math
 export const PORCH = { x: 0, z: 55, w: 9, d: 5, y: 2.4 };
 /** The oak's big limbs, thick end first. walk: Tiger can stand on it. */
 export const LIMBS = [
-  { a: [15.5, 12.6, -37.5], b: [32, 16.4, -27], r: 2, r2: .95 }, { a: [13, 25.2, -41], b: [35, 17.6, -36.5], r: 2.1, r2: .9 }, { a: [8, 20, -40], b: [-18, 31, -30], r: 2.4, r2: .5 }, { a: [12, 28, -46], b: [18, 44, -72], r: 2.6, r2: .6 },
+  { a: [15.5, 12.6, -37.5], b: [32, 16.4, -27], r: 2, r2: .95 }, { a: [13, 25.2, -41], b: [35, 14.4, -33.6], r: 2.1, r2: .95 }, { a: [8, 20, -40], b: [-18, 31, -30], r: 2.4, r2: .5 }, { a: [12, 28, -46], b: [18, 44, -72], r: 2.6, r2: .6 },
   { a: [8, 30, -45], b: [-14, 47, -58], r: 2.6, r2: .5 }, { a: [16.5, 32, -45.5], b: [40, 52, -54], r: 2.8, r2: .6 }, { a: [7.5, 32, -39.5], b: [-10, 52, -28], r: 2.2, r2: .4 }, { a: [15.5, 31, -37], b: [30, 50, -14], r: 1.9, r2: .4 },
 ];
 export const ROOTS = [[.5, 11], [1.35, 8.5], [2.2, 11], [3, 8], [3.9, 10], [4.8, 9], [5.6, 10]];
@@ -59,6 +59,8 @@ function oakClimb(x, y, z, st) {
   const a = atan2(x - OAK.x, z - OAK.z); /* 0 faces the lawn */
   if (Math.abs(a - .15) < .5) return y > (st.vine > .95 ? -9 : 9) && y < 15.5; return Math.abs(a - 1.75) < .75 && y > 21 && y < 40;
 }
+/** Which way to shuffle at the top of a climb that ends beside a branch: 1 is right. */
+const edge = p => p.y > 12 && p.y < 18 ? 1 : 0;
 export const SOLIDS = [];
 for (const p of PROPS) for (const q of p.parts) {
   const c = Math.cos(p.yaw), s = Math.sin(p.yaw), gy = ground(p.x, p.z) - (p.sink || 0), at = (x, y, z) => [p.x + x * c + z * s, gy + y, p.z - x * s + z * c], o = { ...q, prop: p.id, tag: { log: 'wood', stump: 'wood', table: 'wood', chair: 'cloth' }[p.id] || 'stone' };
@@ -74,13 +76,13 @@ for (const s of [
 ]) SOLIDS.push(solid(s));
 /* ---------- the story ---------- */
 export default {
-  name: 'The Back Yard Jungle', size: SIZE, start: { x: 0, y: PORCH.y, z: 53.5, yaw: 0 }, solids: SOLIDS, ground, grassAt, limit: 57.9,
+  name: 'The Back Yard Jungle', size: SIZE, start: { x: 0, y: PORCH.y, z: 53.5, yaw: 0 }, solids: SOLIDS, ground, grassAt, edge, limit: 57.9,
   /** Where Tiger wakes up again after losing a life: the last of these reached. */
-  safe: [[0, 2.4, 53.5, 6], [-4, 0, 31, 5], [-20, 0, 18, 6], [-31, 0, -4, 7], [2, 0, -29, 6], [31, 17.6, -27.6, 4], [20, 24.2, -39.5, 3.5], [14, 33, -38, 6]],
+  safe: [[0, 2.4, 53.5, 6], [-4, 0, 31, 5], [-20, 0, 18, 6], [-31, 0, -4, 7], [2, 0, -29, 6], [31, 17.6, -27.6, 4], [20, 23.4, -38.7, 3.5], [14, 33, -38, 6]],
   /** Dry tangles a swipe tears down. */
   brush: [
     { id: 'pot1', x: -19.7, y: 1.9, z: 17.7, r: 2.3, hp: 3 }, { id: 'pot2', x: -21.4, y: 3.3, z: 18.9, r: 1.5, hp: 1 },
-    { id: 'trail', x: -7.6, y: 1.2, z: 28, r: 2.1, hp: 2 }, { id: 'trail2', x: -28.6, y: 1.4, z: 1.5, r: 2.3, hp: 2 }, { id: 'limb', x: 25, y: 22.8, z: -38.6, r: 1.9, hp: 3 },
+    { id: 'trail', x: -7.6, y: 1.2, z: 28, r: 2.1, hp: 2 }, { id: 'trail2', x: -28.6, y: 1.4, z: 1.5, r: 2.3, hp: 2 }, { id: 'limb', x: 25, y: 20.6, z: -37, r: 1.9, hp: 3 },
   ],
   jars: [
     { id: 'pot', x: -24.2, y: 1.6, z: 23.7, how: 'swipe', hp: 2 },
