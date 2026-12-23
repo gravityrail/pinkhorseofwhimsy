@@ -21,19 +21,19 @@ function strip(id, W, H, layer) {
   }
   return cache[k] = c;
 }
-const tile = (g, c, off, y, W) => { let x = -((off % c.width + c.width) % c.width) | 0; for (; x < W; x += c.width) g.drawImage(c, x, y); };
+const tile = (g, c, off, y, W, k = 1, h = c.height / k) => { const w = c.width / k; let x = -((off % w + w) % w); for (; x < W; x += w) g.drawImage(c, Math.round(x * 2) / 2, y, w, h); };
 export function backdrop(g, V, world, t) {
   const { W, H, y0 } = V, id = world.def.id, cam = Math.round(world.cam);
   if (world.water) return drain(g, V, world, t);
   const p = PAL[id], horizon = y0 - 4, far = image(id + '_far'), mid = image(id + '_mid'), ground = image(id + '_ground');
-  if (far) tile(g, far, cam * 0.22, horizon - far.height, W); else { const sk = p.sky; for (let i = 0; i < 12; i++) rect(g, sk[Math.min(2, i / 4 | 0)], 0, horizon * i / 12, W, horizon / 12 + 1); disc(g, '#fff1c9', W * 0.76 - cam * 0.03, 42, 15); tile(g, strip(id, 720, horizon - 20, 'far'), cam * 0.25, 20, W); }
-  if (mid) tile(g, mid, cam, horizon - mid.height, W); else tile(g, strip(id, 960, horizon - 26, 'mid'), cam, 26, W);
-  if (ground) tile(g, ground, cam, horizon, W); else { rect(g, p.kerb, 0, horizon, W, 6); rect(g, '#120a24', 0, horizon + 6, W, 2); rect(g, p.road, 0, horizon + 8, W, H - horizon); for (let r = 0; r < 4; r++) for (let x = -((cam + r * 23) % 64); x < W; x += 64) rect(g, p.line, x, horizon + 16 + r * 18, 26, 2); }
+  if (far) tile(g, far, cam * 0.22, horizon - far.height / 2, W, 2); else { const sk = p.sky; for (let i = 0; i < 12; i++) rect(g, sk[Math.min(2, i / 4 | 0)], 0, horizon * i / 12, W, horizon / 12 + 1); disc(g, '#fff1c9', W * 0.76 - cam * 0.03, 42, 15); tile(g, strip(id, 720, horizon - 20, 'far'), cam * 0.25, 20, W); }
+  if (mid) tile(g, mid, cam, horizon - mid.height / 2, W, 2); else tile(g, strip(id, 960, horizon - 26, 'mid'), cam, 26, W);
+  if (ground) tile(g, ground, cam, horizon, W, 2, Math.max(100, H - horizon)); else { rect(g, p.kerb, 0, horizon, W, 6); rect(g, '#120a24', 0, horizon + 6, W, 2); rect(g, p.road, 0, horizon + 8, W, H - horizon); for (let r = 0; r < 4; r++) for (let x = -((cam + r * 23) % 64); x < W; x += 64) rect(g, p.line, x, horizon + 16 + r * 18, 26, 2); }
 }
 function drain(g, V, world, t) {
   const { W, H } = V, cam = Math.round(world.cam), far = image('drain_far'), mid = image('drain_mid');
-  if (far) tile(g, far, cam * 0.3, H - far.height, W); else { rect(g, '#0b2a3e', 0, 0, W, H); for (let y = 0, r = 0; y < H; y += 16, r++) for (let x = -((cam * 0.4 + (r % 2) * 16) % 32); x < W; x += 32) { rect(g, '#0f3850', x, y, 30, 14); if (h(r * 31 + Math.floor((x + cam * 0.4) / 32)) > 0.85) rect(g, '#1a5a5a', x + 4, y + 3, 12, 6); } }
-  if (mid) tile(g, mid, cam * 0.8, H - mid.height, W); else for (let x = -((cam * 0.75) % 260); x < W; x += 260) { rect(g, '#07202e', x, 0, 26, H); rect(g, '#1a4a5a', x + 3, 0, 5, H); disc(g, '#07202e', x + 140, 60, 34); disc(g, '#041018', x + 140, 60, 28); rect(g, '#46d95b', x + 126, 74, 4, 40); }
+  if (far) tile(g, far, cam * 0.45, 0, W, 2, H); else { rect(g, '#0b2a3e', 0, 0, W, H); for (let y = 0, r = 0; y < H; y += 16, r++) for (let x = -((cam * 0.4 + (r % 2) * 16) % 32); x < W; x += 32) { rect(g, '#0f3850', x, y, 30, 14); if (h(r * 31 + Math.floor((x + cam * 0.4) / 32)) > 0.85) rect(g, '#1a5a5a', x + 4, y + 3, 12, 6); } }
+  if (mid) tile(g, mid, cam * 0.8, H - mid.height / 2, W, 2); else if (!far) for (let x = -((cam * 0.75) % 260); x < W; x += 260) { rect(g, '#07202e', x, 0, 26, H); rect(g, '#1a4a5a', x + 3, 0, 5, H); disc(g, '#07202e', x + 140, 60, 34); disc(g, '#041018', x + 140, 60, 28); rect(g, '#46d95b', x + 126, 74, 4, 40); }
   g.globalAlpha = 0.1; for (let i = 0; i < 5; i++) { const x = ((i * 113 - cam * 0.5 + Math.sin(t + i) * 12) % (W + 80) + W + 80) % (W + 80) - 40; for (let y = 0; y < H; y += 4) rect(g, '#aef6ff', x - y * 0.3, y, 20, 4); } g.globalAlpha = 1;
   for (let x = 0; x < W; x += 4) rect(g, '#8fe8ff', x, 24 + Math.sin((x + cam) * 0.05 + t * 2) * 2, 4, 2);
 }

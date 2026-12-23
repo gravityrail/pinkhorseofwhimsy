@@ -12,7 +12,7 @@ import * as snd from './audio/audio.js';
 import { THEME } from './theme.js';
 
 const q = new URLSearchParams(location.search), cv = document.getElementById('game'), panel = document.getElementById('panel'), g = cv.getContext('2d', { alpha: false });
-const touchy = isTouch(); let K = 3, off = 0;
+const touchy = isTouch(); const FINE = 2, V = scene.view; let K = 3, off = 0;
 let mode = 'load', t = 0, W = null, bots = null, hits = [], acc = 0, paused = false, mi = 0, name = '', mine = -1, clock = 0;
 const S = { two: false, easy: false, picks: [], who: 0, i: 0, stage: 0, carry: null };
 try { S.easy = localStorage.getItem('tt-easy') === '1'; } catch (e) {}
@@ -23,7 +23,8 @@ function fit() {
   const ph = showPanel ? Math.round(Math.max(120, Math.min(260, h * 0.24))) : 0; panel.style.height = ph + 'px';
   const dpr = Math.min(window.devicePixelRatio || 1, 3), pw = w * dpr, phh = (h - ph) * dpr;
   K = Math.max(1, Math.min(Math.round(phh / 224), Math.floor(phh / 206), Math.floor(pw / 292) || 1)); const cw = Math.min(430, Math.floor(pw / K)), ch = Math.min(290, Math.floor(phh / K));
-  if (cv.width !== cw || cv.height !== ch) { cv.width = cw; cv.height = ch; }
+  // The game thinks in cw by ch, and is drawn at twice that so the sprites can be finer.
+  if (cv.width !== cw * FINE || cv.height !== ch * FINE) { cv.width = cw * FINE; cv.height = ch * FINE; } g.setTransform(FINE, 0, 0, FINE, 0, 0); cv.classList.toggle('soft', K % FINE > 0);
   const sw = cw * K / dpr, sh = ch * K / dpr; cv.style.width = sw + 'px'; cv.style.height = sh + 'px'; cv.style.left = (w - sw) / 2 + 'px'; cv.style.top = (h - ph - sh) / 2 + 'px';
   scene.resize(cw, ch); if (W) W.viewW = cw; g.imageSmoothingEnabled = false;
 }
@@ -38,7 +39,7 @@ function attract() { W = null; to('opening'); clock = 0; snd.stop(); snd.play('t
 function menu() { W = null; snd.stop(); snd.play('map'); to('menu'); }
 function mapScreen() { snd.play('map'); to('map'); W = null; }
 function start(stage, demo) {
-  scene.reset(); S.stage = stage; W = createWorld({ stage, turtles: demo ? ['gary'] : S.picks, viewW: cv.width, easy: S.easy && !demo, seed: demo ? 3 : (Math.random() * 1e6 | 0) + 1, carry: S.carry });
+  scene.reset(); S.stage = stage; W = createWorld({ stage, turtles: demo ? ['gary'] : S.picks, viewW: V.W, easy: S.easy && !demo, seed: demo ? 3 : (Math.random() * 1e6 | 0) + 1, carry: S.carry });
   W.demo = !!demo; bots = demo ? [makeBot({ react: 0.4 })] : q.has('bot') ? S.picks.map((_, i) => makeBot({ player: i })) : null; paused = false; acc = 0; boss = false;
   if (!demo) { buildPanel(panel, S.two); for (const [l, k] of [['II', 'pause'], ['♪', 'mute']]) { const b = document.createElement('div'); b.className = 'mini ' + k; b.textContent = l; b.addEventListener('pointerdown', e => { e.preventDefault(); if (k === 'pause') paused = !paused; else snd.toggleMute(); }); panel.append(b); } snd.play(STAGES[stage].music); }
   to('play');
@@ -74,7 +75,7 @@ function advance() { // screens with nothing to choose
 }
 function next() { S.carry = carryOver(W); S.score = W.score; if (S.stage + 1 >= STAGES.length) { clock = 0; snd.play('theme', 120.5); to('ending'); } else { S.stage++; mapScreen(); } }
 cv.addEventListener('pointerdown', e => {
-  e.preventDefault(); snd.unlock(); const r = cv.getBoundingClientRect(), x = (e.clientX - r.left) / r.width * cv.width, y = (e.clientY - r.top) / r.height * cv.height;
+  e.preventDefault(); snd.unlock(); const r = cv.getBoundingClientRect(), x = (e.clientX - r.left) / r.width * V.W, y = (e.clientY - r.top) / r.height * V.H;
   if (mode === 'play' && !paused && !W.demo) { if (y < 26) paused = true; return; } if (mode === 'play' && W.demo) { snd.fx('coin'); return menu(); }
   if (hits.length) { const i = hits.findIndex(h => x >= h.x && x < h.x + h.w && y >= h.y && y < h.y + h.h); if (i >= 0) { if (mode === 'select' || mode === 'initials') S.i = i; else mi = i; choose(i); } } else advance();
 });
@@ -98,7 +99,7 @@ function frame(now) {
     case 'ending': ui.ending(g, t, S.picks.concat(['gary', 'linda', 'keith', 'susan'].filter(l => !S.picks.includes(l))), songT); if (t > 58) finish(); break;
     case 'play': case 'over': case 'tally': play(dt); break;
   }
-  if (q.has('fps')) text(g, Math.round(fps) + ' FPS ' + cv.width + 'X' + cv.height, 4, cv.height - 10, '#fff');
+  if (q.has('fps')) text(g, Math.round(fps) + ' FPS ' + cv.width + 'X' + cv.height, 4, V.H - 10, '#fff');
 }
 function play(dt) {
   if (mode === 'play' && !paused && !frozen) {
@@ -106,7 +107,7 @@ function play(dt) {
     if (touchy && !W.demo && mode === 'play') lightPanel(panel, W);
   }
   scene.draw(g, W, paused ? 0 : dt);
-  if (W.demo && mode === 'play') { if (Math.floor(t * 2) % 3) text(g, 'DEMO - ' + (touchy ? 'TAP' : 'PRESS') + ' TO START', cv.width / 2, cv.height - 34, ['#fff', '#ffd23f'], { align: 0.5 }); if (t > 40) attract(); }
+  if (W.demo && mode === 'play') { if (Math.floor(t * 2) % 3) text(g, 'DEMO - ' + (touchy ? 'TAP' : 'PRESS') + ' TO START', V.W / 2, V.H - 34, ['#fff', '#ffd23f'], { align: 0.5 }); if (t > 40) attract(); }
   if (paused) hits = ui.pause(g, mi, snd.isMuted());
   if (mode === 'over') hits = ui.over(g, t, mi);
   if (mode === 'tally') { ui.tally(g, t, W); if (t > 9) next(); }
@@ -119,10 +120,10 @@ function settle() {
 }
 
 (async () => {
-  snd.preload(); fit(); rect(g, '#07040f', 0, 0, cv.width, cv.height); await loadFont(); await loadArt(k => { rect(g, '#07040f', 0, 0, cv.width, cv.height); text(g, 'LOADING SLOWLY ' + Math.round(k * 100) + '%', cv.width / 2, cv.height / 2, '#46d95b', { align: 0.5 }); });
+  snd.preload(); fit(); rect(g, '#07040f', 0, 0, V.W, V.H); await loadFont(); await loadArt(k => { rect(g, '#07040f', 0, 0, V.W, V.H); text(g, 'LOADING SLOWLY ' + Math.round(k * 100) + '%', V.W / 2, V.H / 2, '#46d95b', { align: 0.5 }); });
   if (q.has('stage') || q.has('bot')) { S.two = q.has('two'); S.picks = S.two ? ['gary', 'linda'] : [q.get('turtle') || 'gary']; const s = +(q.get('stage') || 1) - 1; if (s) S.carry = { score: 0, best: 0, friends: [{ name: 'COLIN' }] }; start(s); }
   else to(q.get('screen') || 'coin');
   requestAnimationFrame(frame);
 })();
-if (import.meta.env.DEV || q.has('debug')) window.TT = { snd, opening: t => opening(g, t, { start: 'INSERT COIN', touchy }), cv, hold: v => { held = v; }, bot: makeBot, start: (st, two) => { S.two = !!two; S.picks = two ? ['gary', 'linda'] : ['gary']; S.carry = st ? { score: 0, best: 0, friends: [{ name: 'COLIN' }] } : null; start(st); }, freeze: v => { frozen = v; paused = false; }, ff: (until, max = 9000) => { const b = players(W).map((_, i) => makeBot({ player: i })); for (let i = 0; i < max && W.state === 'play' && !until(W); i++) { step(W, b.map(f => f(W))); scene.react(W); } return W.t; }, get W() { return W; }, get mode() { return mode; }, to, attract, set clock(v) { clock = v; }, S, step: (n, fn) => { for (let i = 0; i < n; i++) { step(W, fn ? [fn(W)] : [{}]); scene.react(W); } } };
+if (import.meta.env.DEV || q.has('debug')) window.TT = { snd, draw: () => scene.draw(g, W, 0.016), panel,  opening: t => opening(g, t, { start: 'INSERT COIN', touchy }), cv, hold: v => { held = v; }, bot: makeBot, start: (st, two) => { S.two = !!two; S.picks = two ? ['gary', 'linda'] : ['gary']; S.carry = st ? { score: 0, best: 0, friends: [{ name: 'COLIN' }] } : null; start(st); }, freeze: v => { frozen = v; paused = false; }, ff: (until, max = 9000) => { const b = players(W).map((_, i) => makeBot({ player: i })); for (let i = 0; i < max && W.state === 'play' && !until(W); i++) { step(W, b.map(f => f(W))); scene.react(W); } return W.t; }, get W() { return W; }, get mode() { return mode; }, to, attract, set clock(v) { clock = v; }, S, step: (n, fn) => { for (let i = 0; i < n; i++) { step(W, fn ? [fn(W)] : [{}]); scene.react(W); } } };
 { const s = document.createElement('script'); s.src = '/arcade/exit.js'; s.defer = true; document.body.appendChild(s); } // hold Select + Start to return to the arcade

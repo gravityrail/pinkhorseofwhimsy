@@ -8,7 +8,7 @@ import { food, view as V } from './scene.js';
 
 const LOOKS = ['gary', 'linda', 'keith', 'susan'];
 const T = (g, look, f, x, y, flip, k = 1) => { if (k === 1) return art.turtle(g, look, f, x, y, flip); g.save(); g.translate(Math.round(x), Math.round(y)); g.scale(k, k); art.turtle(g, look, f, 0, 0, flip); g.restore(); };
-const walk = (t, s = 2) => 'walk' + (Math.floor(t * s) % 4);
+const walk = (t, s = 2) => 'walk' + (Math.floor(t * s * 1.5) % 6);
 const cover = (g, im, dx = 0) => { const k = Math.max(V.W / im.width, V.H / im.height), w = im.width * k, h = im.height * k; g.drawImage(im, Math.round((V.W - w) / 2 + dx), Math.round((V.H - h) / 2), Math.round(w), Math.round(h)); };
 
 function sewer(g, t, { glow = 1, entrance = false } = {}) {

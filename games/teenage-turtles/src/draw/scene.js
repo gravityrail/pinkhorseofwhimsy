@@ -90,33 +90,34 @@ function warn(g, w, e) { // where it will land, and when
   if (m.answer === 'none') return;
   g.globalAlpha = 0.16 + 0.3 * k; const len = m.shot || e.move === 'charge' ? V.W : m.range;
   if (m.depth < 90) { const d = m.depth; rect(g, c, e.face > 0 ? x + 6 : x - 6 - len, y - d, len, d * 2); g.globalAlpha = 0.8; rect(g, c, e.face > 0 ? x + 6 : x - 6 - len * k, y - d, len * k, 1); rect(g, c, e.face > 0 ? x + 6 : x - 6 - len * k, y + d - 1, len * k, 1); }
-  g.globalAlpha = 1; const top = y - (e.big ? 96 : 76) - (w.water ? -26 : 0), hot = left < RULES.perfect && !bad;
+  g.globalAlpha = 1; const top = y - Math.max(e.big ? 96 : 76, art.tall(e.type) + 6) - (w.water ? -26 : 0), hot = left < RULES.perfect && !bad;
   rect(g, '#120a24', x - 10, top - 9, 21, 19); rect(g, hot && (w.t * 20 | 0) % 2 ? '#fff' : c, x - 9, top - 8, 19, 17); rect(g, '#120a24', x - 8, top - 7, 17, 15); icon(g, bad ? 'move' : 'hide', x, top); rect(g, c, x - 9, top + 11, 19 * (1 - k), 2);
 }
 function shadow(g, x, y, w) { g.globalAlpha = 0.35; disc(g, '#0a0416', x, y, w, Math.max(2, w * 0.22)); g.globalAlpha = 1; }
-const wn = (step, d) => (Math.floor(step / d) % 4 + 4) % 4;
+const wn = (step, d, n = 4) => (Math.floor(step / d) % n + n) % n;
 
 function drawTurtle(g, w, t) {
-  let x = sx(w, t.x), y = sy(w, t.z, t.h); const water = w.water; let f = 'walk' + wn(t.step, 3.2);
+  let x = sx(w, t.x), y = sy(w, t.z, t.h); const water = w.water; let f = 'walk' + wn(t.step, 2.4, 6);
   if (water) f = 'swim' + wn(t.step + w.t * 6, 9);
-  if (t.state === 'hide') f = 'shell0'; else if (t.state === 'slide') f = 'shell' + ((w.t * 14 | 0) % 2); else if (t.state === 'chomp') f = t.st < 0.12 ? 'chomp0' : 'chomp1'; else if (t.state === 'hurt') f = 'hurt'; else if (t.state === 'flip') f = 'flip' + ((w.t * 7 | 0) % 2); else if (t.state === 'peek') f = 'peek';
-  else if (!water && Math.hypot(t.vx, t.vz) < 2) f = 'walk0';
+  if (t.state === 'hide') f = 'shell0'; else if (t.state === 'slide') f = 'shell0'; else if (t.state === 'chomp') f = t.st < 0.12 ? 'chomp0' : 'chomp1'; else if (t.state === 'hurt') f = 'hurt'; else if (t.state === 'flip') f = 'flip' + ((w.t * 7 | 0) % 2); else if (t.state === 'peek') f = 'peek';
+  else if (!water && Math.hypot(t.vx, t.vz) < 2) { const q = (w.t + t.x * 0.013) % 3.4; f = q < 0.16 ? 'blink' : 'walk0'; }
   if (t.inv > 0 && t.state !== 'hurt' && (w.t * 16 | 0) % 2) return;
   if (!water) shadow(g, x, sy(w, t.z) + 1, 16);
   if (t.state === 'hide' && t.hideT > 1.9) x += (w.t * 30 | 0) % 2;
   if (t.state === 'slide') for (let i = 1; i < 4; i++) { g.globalAlpha = 0.3 / i; art.turtle(g, t.look, f, x - t.vx * 0.03 * i, y - t.vz * 0.03 * i, t.face < 0); g.globalAlpha = 1; }
-  art.turtle(g, t.look, f, x, y, t.face < 0, { white: t.state === 'hide' && t.hideT < 0.05 });
+  art.turtle(g, t.look, f, x, y, t.state === 'slide' ? (w.t * 13 | 0) % 2 > 0 : t.face < 0, { white: t.state === 'hide' && t.hideT < 0.05 });
   if (w.slimeT > 0) { g.globalAlpha = 0.35 + 0.25 * Math.sin(w.t * 20); disc(g, '#b8ff3a', x, y - 10, 22, 16); g.globalAlpha = 1; }
   if (t.state === 'hide' && t.player !== null && t.cur > 0.8) { const k = 1 - t.cur / RULES.curiosity; rect(g, '#120a24', x - 13, y + 4, 26, 4); rect(g, k > 0.35 ? '#8fe05a' : '#ff5a5a', x - 12, y + 5, 24 * Math.max(0, k), 2); }
   const label = players(w).length > 1 && t.player !== null ? 'P' + (t.player + 1) : ''; if (label) text(g, label, x, y - 38, t.player ? '#8fe8ff' : '#ff9a9a', { align: 0.5 });
 }
+const idle = (w, e) => w.water ? 'walk' + ((w.t * 5 + e.id | 0) % 6) : 'idle' + ((w.t * 2.5 + e.id | 0) % 2);
 function enemyFrame(w, e) {
   switch (e.state) {
-    case 'wind': return e.reps < (move(e).repeat || 1) && e.st < 0.18 ? 'hit' : 'wind';
-    case 'rec': return e.st < 0.28 ? 'hit' : 'walk1'; case 'stun': case 'hop': case 'dizzy': return 'hurt'; case 'drop': return 'taunt';
-    case 'fly': return 'hurt'; case 'ko': return e.h > 0 && e.st < 0.35 ? 'hurt' : 'down'; case 'down': return 'down';
-    case 'run': return 'walk' + ((w.t * 16 | 0) % 4);
-    default: return e.mood === 'taunt' ? 'taunt' : Math.hypot(e.vx, e.vz) < 4 ? 'walk1' : 'walk' + wn(e.step, 9);
+    case 'wind': return e.reps < (move(e).repeat || 1) && e.st < 0.18 ? 'hit1' : e.st < e.wind * 0.35 ? 'wind0' : 'wind1';
+    case 'rec': return e.st < 0.14 ? 'hit0' : e.st < 0.34 ? 'hit1' : idle(w, e); case 'stun': case 'hop': case 'dizzy': return 'hurt'; case 'drop': return 'taunt';
+    case 'fly': return 'fly'; case 'ko': return e.h > 0 && e.st < 0.35 ? 'fly' : 'down'; case 'down': return 'down';
+    case 'run': return 'walk' + ((w.t * 18 | 0) % 6);
+    default: return e.mood === 'taunt' ? 'taunt' : Math.hypot(e.vx, e.vz) < 4 ? idle(w, e) : 'walk' + wn(e.step, 7, 6);
   }
 }
 function drawEnemy(g, w, e) {
@@ -148,7 +149,7 @@ function drawGate(g, w, o) { // things as wide as the street
   const x = sx(w, o.x), t = V.y0 - 4, b = V.H; if (x < -90 || x > V.W + 90) return;
   if (o.type === 'belt') { rect(g, '#1c1828', x, t + 8, o.w, b - t); for (let i = 0; i < o.w; i += 16) { const q = x + (i + w.t * o.v) % o.w; for (let y = t + 12; y < b; y += 16) { rect(g, '#ffd23f', q, y, 3, 6); rect(g, '#ffd23f', q + 3, y + 2, 3, 2); } } rect(g, '#8a90a8', x, t + 6, o.w, 3); }
   if (o.type === 'ledge') { // seen side on: a step up across the whole street
-    if (art.prop(g, 'props', 'ledge', x, b)) return;
+    let done = 0; for (let y = t + 14; y < b + 16; y += 15) done += art.prop(g, 'props2', 'ledge', x + 10, y + 6, false, { k: 0.62 }); if (done) return;
     for (let y = t; y < b; y += 10) { rect(g, '#120a24', x - 2, y - 24, 24, 34); rect(g, (y / 10 | 0) % 2 ? '#8a5a4a' : '#a06a52', x, y - 22, 20, 9); } rect(g, '#d8c8b0', x - 2, t - 26, 26, 6);
   }
   if (o.type === 'salad' && !o.done) { const k = o.n / o.max, n = Math.ceil(12 * k); for (let i = 0; i < n; i++) { const yy = t + 14 + i * (b - t - 12) / 12; if (!art.prop(g, 'props', 'lettuce', x + (i % 2 ? 7 : -6), yy, i % 2, { k: 1.5 })) { disc(g, '#120a24', x + (i % 2 ? 7 : -6), yy - 9, 14, 12); disc(g, i % 3 ? '#46b84a' : '#6fcf4a', x + (i % 2 ? 7 : -6), yy - 9, 13, 11); disc(g, '#a8ee7a', x + (i % 2 ? 4 : -9), yy - 12, 6, 4); } } }
@@ -162,7 +163,8 @@ function drawRope(g, w, o) {
 }
 function drawShot(g, w, s) {
   const x = sx(w, s.x), y = sy(w, s.z, s.h), d = Math.sign(s.vx); if (!w.water) shadow(g, x, sy(w, s.z), s.kind === 'ball' ? 22 : 7);
-  const key = { cleaver: 'cleaver' + ((w.t * 14 | 0) % 2), ball: 'ball', torpedo: 'torpedo', bomb: 'bomb' }[s.kind]; if (key && !(s.kind === 'bomb' && s.fuse - s.t < 0.7 && (w.t * 16 | 0) % 2) && art.prop(g, 'props', key, x, y + (s.kind === 'ball' ? 18 : 6), d < 0)) { if (s.kind === 'ball') limb(g, '#2a2a3a', x, y - 16, x + 10, 0, 2); if (s.kind === 'bomb') burst(s.x + 4, s.z, s.h + 14, 1, ['#ffd23f'], 30); return; }
+  if (s.kind === 'cleaver') { g.save(); g.translate(x, y - 6); g.rotate(w.t * 16 * Math.sign(d)); art.prop(g, 'props', 'cleaver0', 0, 11, d < 0); g.restore(); return; }
+  const key = { cleaver: 'cleaver0', ball: 'ball', torpedo: 'torpedo', bomb: 'bomb' }[s.kind]; if (key && !(s.kind === 'bomb' && s.fuse - s.t < 0.7 && (w.t * 16 | 0) % 2) && art.prop(g, 'props', key, x, y + (s.kind === 'ball' ? 18 : 6), d < 0)) { if (s.kind === 'ball') limb(g, '#2a2a3a', x, y - 16, x + 10, 0, 2); if (s.kind === 'bomb') burst(s.x + 4, s.z, s.h + 14, 1, ['#ffd23f'], 30); return; }
   if (s.kind === 'laser') { rect(g, s.mine ? '#46d95b' : '#ff3a4a', x - 12, y - 2, 24, 5); rect(g, '#fff', x - 9, y - 1, 18, 2); }
   else if (s.kind === 'harpoon') { rect(g, '#120a24', x - 13, y - 1, 26, 3); rect(g, '#e6f4ff', x - 12, y, 24, 1); rect(g, '#ffd23f', x + d * 12, y - 2, 3, 5); }
   else if (s.kind === 'cleaver') { const a = w.t * 18; limb(g, '#7a4a2a', x, y, x - Math.cos(a) * 9, y - Math.sin(a) * 9, 3); disc(g, '#e6f4ff', x + Math.cos(a) * 5, y + Math.sin(a) * 5, 6, 5); }
@@ -200,7 +202,7 @@ export function draw(g, w, dt, o = {}) {
   const all = [...w.things.map(o => [o.z - 1, 0, o]), ...w.enemies.map(e => [e.z, 1, e]), ...w.turtles.filter(t => active(t)).map(t => [t.z, 2, t]), ...w.shots.map(s => [s.z, 3, s])].sort((a, b) => a[0] - b[0]);
   for (const [, k, q] of all) k === 0 ? drawThing(g, w, q) : k === 1 ? drawEnemy(g, w, q) : k === 2 ? drawTurtle(g, w, q) : drawShot(g, w, q);
   for (const o of w.things) if (o.type === 'rope') drawRope(g, w, o);
-  for (const h of home) { h.t += dt; art.turtle(g, 'friend', 'walk' + wn(h.t * 10, 3), sx(w, h.x - h.t * 14), sy(w, h.z), true); }
+  for (const h of home) { h.t += dt; art.turtle(g, 'friend', 'walk' + wn(h.t * 10, 3, 6), sx(w, h.x - h.t * 14), sy(w, h.z), true); }
   home = home.filter(h => h.t < 5);
   if (w.water && Math.random() < 0.3) { const t = w.turtles[Math.random() * w.turtles.length | 0]; if (t && active(t)) parts.push({ x: t.x + 14 * t.face, z: t.z, h: 12, vx: 0, vh: 26, t: 0, life: 1, c: '#aef6ff', s: 2, g: 0 }); }
   for (const p of parts) { p.t += dt; if (p.ring) { const r = p.t / p.life * (p.ring > 1 ? 48 : 34); g.strokeStyle = p.c; g.lineWidth = 2; g.beginPath(); g.ellipse(sx(w, p.x), sy(w, p.z, p.h), r, r * 0.7, 0, 0, 7); g.stroke(); continue; } p.x += p.vx * dt; p.h += p.vh * dt; p.vh -= p.g * dt; rect(g, p.c, sx(w, p.x), sy(w, p.z, p.h), p.s, p.s); }
