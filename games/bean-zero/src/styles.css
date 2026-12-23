@@ -440,79 +440,86 @@ body.bz-touch .bz-dash {
   pointer-events: none;
 }
 
+/* The whole lower left of each player's view steers; the stick jumps to wherever the thumb lands. */
 .bz-steer {
+  --stick: clamp(124px, calc(190px * var(--u)), 230px);
+  --px: calc(var(--stick) * 0.62);
+  --py: calc(100% - var(--stick) * 0.5);
   position: absolute;
-  left: max(12px, env(safe-area-inset-left, 0px));
-  bottom: max(14px, env(safe-area-inset-bottom, 0px));
-  width: clamp(138px, calc(176px * var(--u)), 200px);
-  height: clamp(72px, calc(84px * var(--u)), 96px);
-  border-radius: 999px;
-  background: rgba(8, 13, 30, 0.56);
-  border: 2px solid rgba(0, 229, 255, 0.65);
-  box-shadow: 0 6px 20px rgba(0, 0, 0, 0.45);
+  left: 0;
+  top: 30%;
+  bottom: 0;
+  width: 50%;
   pointer-events: auto;
   touch-action: none;
+}
+
+.bz-stick {
+  position: absolute;
+  left: var(--px);
+  top: var(--py);
+  width: var(--stick);
+  height: calc(var(--stick) * 0.5);
+  transform: translate(-50%, -50%);
+  border-radius: 999px;
+  background: rgba(8, 13, 30, 0.5);
+  border: 2px solid rgba(0, 229, 255, 0.65);
   display: flex;
   align-items: center;
   justify-content: center;
+  pointer-events: none;
 }
 
 .bz-steer-knob {
   --sx: 0;
-  position: relative;
-  width: 58px;
-  height: 58px;
+  width: calc(var(--stick) * 0.38);
+  height: calc(var(--stick) * 0.38);
   border-radius: 50%;
   background: linear-gradient(135deg, #00e5ff, #38bdf8);
   color: #050814;
   display: flex;
   align-items: center;
   justify-content: space-between;
-  padding: 0 9px;
-  font-size: 0.9rem;
+  padding: 0 calc(var(--stick) * 0.05);
   font-weight: 900;
-  transform: translateX(calc(var(--sx) * 44px));
-  box-shadow: 0 2px 12px rgba(0, 229, 255, 0.55);
-  pointer-events: none;
+  transform: translateX(calc(var(--sx) * var(--stick) * 0.28));
 }
 
-.bz-steer.on {
+.bz-steer.on .bz-stick {
   border-color: #ffffff;
   background: rgba(12, 22, 48, 0.72);
 }
 
+/* Boost is biggest and nearest the right thumb. */
 .bz-touch-pads {
+  --pad: clamp(64px, calc(104px * var(--u)), 128px);
   position: absolute;
-  right: max(12px, env(safe-area-inset-right, 0px));
-  bottom: max(14px, env(safe-area-inset-bottom, 0px));
+  right: max(14px, env(safe-area-inset-right, 0px));
+  bottom: max(18px, env(safe-area-inset-bottom, 0px));
   display: grid;
-  grid-template-columns: repeat(2, minmax(54px, calc(68px * var(--u))));
-  gap: 8px;
+  grid-template-columns: repeat(2, var(--pad));
+  gap: calc(14px * var(--u));
   pointer-events: none;
 }
 
 .bz-touch-pads button {
   pointer-events: auto;
   touch-action: none;
-  min-width: 54px;
-  min-height: 54px;
-  height: clamp(54px, calc(64px * var(--u)), 76px);
-  border-radius: 16px;
-  background: rgba(8, 13, 30, 0.65);
+  height: var(--pad);
+  border-radius: 24px;
   border: 2px solid rgba(255, 255, 255, 0.48);
   color: #ffffff;
-  font-size: clamp(0.68rem, calc(0.76rem * var(--u)), 0.88rem);
+  font-size: calc(var(--pad) * 0.17);
   font-weight: 900;
-  letter-spacing: 0.05em;
+  letter-spacing: 0.04em;
   display: flex;
   align-items: center;
   justify-content: center;
-  box-shadow: 0 4px 14px rgba(0, 0, 0, 0.45);
 }
 
-.bz-touch-pads button[data-ctrl='gas'] {
-  background: rgba(18, 140, 88, 0.78);
-  border-color: var(--bz-green);
+.bz-touch-pads button[data-ctrl='boost'] {
+  grid-column: 1 / -1;
+  order: 3;
 }
 
 .bz-touch-pads button[data-ctrl='boost'] {
@@ -534,30 +541,6 @@ body.bz-touch .bz-dash {
   transform: scale(0.94);
   filter: brightness(1.3);
   border-color: #ffffff;
-}
-
-/* Compact 2P pane adjustments so steering + 4 pads never collide */
-@container pane (inline-size < 360px) {
-  .bz-steer {
-    width: 124px;
-    height: 60px;
-  }
-  .bz-steer-knob {
-    width: 48px;
-    height: 48px;
-    transform: translateX(calc(var(--sx) * 32px));
-  }
-  .bz-touch-pads {
-    grid-template-columns: repeat(2, 50px);
-    gap: 6px;
-  }
-  .bz-touch-pads button {
-    min-width: 48px;
-    min-height: 48px;
-    height: 50px;
-    font-size: 0.62rem;
-    border-radius: 12px;
-  }
 }
 
 /* ---- Menu / Pause / Finish Overlays ---- */
@@ -878,4 +861,13 @@ body.bz-touch .bz-dash {
   overflow: hidden;
   clip-path: inset(50%);
   white-space: nowrap;
+}
+
+[hidden] {
+  display: none !important;
+}
+
+/* The pause button sits on the line between two players, so player 2's readouts start clear of it. */
+.bz-hud-grid.duo:not(.stacked) .bz-pane + .bz-pane :is(.bz-tl, .bz-dash) {
+  margin-left: 28px;
 }

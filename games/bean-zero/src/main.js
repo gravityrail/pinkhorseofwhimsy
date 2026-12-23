@@ -115,6 +115,14 @@ const scene = new GameScene(canvas);
 let mode = 'title'; // 'title' | 'race' | 'finish'
 let selectedTrack = TRACKS[0]?.id || 'city';
 let playerCount = 1;
+const HELP_LEVELS = ['cruise', 'racer', 'ace'];
+let assists = ['racer', 'racer'];
+try {
+  const saved = JSON.parse(localStorage.getItem('bz-help'));
+  if (Array.isArray(saved)) assists = [0, 1].map((p) => (HELP_LEVELS.includes(saved[p]) ? saved[p] : 'racer'));
+} catch {
+  // Private browsing: keep the defaults
+}
 let paused = false;
 
 let trackData = buildTrack(selectedTrack);
@@ -203,6 +211,18 @@ const ui = new GameUI(uiMount, {
     unlockOnGesture();
     audio.play('ui');
     playerCount = count === 2 ? 2 : 1;
+    showTitleMenu();
+  },
+  onCycleHelp: (p) => {
+    unlockOnGesture();
+    audio.play('ui');
+    assists[p] = HELP_LEVELS[(HELP_LEVELS.indexOf(assists[p]) + 1) % HELP_LEVELS.length];
+    try {
+      localStorage.setItem('bz-help', JSON.stringify(assists));
+    } catch {
+      // Not saved, still applies to this visit
+    }
+    showTitleMenu();
   },
   onRace: () => {
     unlockOnGesture();
@@ -278,11 +298,16 @@ function returnToMenu() {
   audio.updateEngine(null, true);
   audio.setMusic('menu');
   ui.resize(window.innerWidth, window.innerHeight, 1);
+  showTitleMenu();
+}
+
+function showTitleMenu() {
   ui.showTitle({
     tracks: TRACKS,
     selectedTrack,
     players: playerCount,
     muted: audio.isMuted(),
+    assists,
   });
 }
 
@@ -301,6 +326,7 @@ function startRace(trackId = selectedTrack, players = playerCount) {
     players: playerCount,
     rivalCount: playerCount === 2 ? 8 : 9,
     laps: trackDesc.laps,
+    assist: assists,
   });
 
   mode = 'race';

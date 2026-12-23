@@ -64,6 +64,7 @@ const touchButtons = [new Set(), new Set()];
 const touchSteer = [0, 0];
 const touchCleanups = [];
 const prevPad = [{}, {}];
+const ownDriver = [false, false]; // this player has used a keyboard or controller, so they work their own throttle
 
 let callbacks = {};
 let isDuoMode = false;
@@ -142,6 +143,7 @@ export function initInput(cbs = {}) {
     }
     if (mapped) {
       keysHeld.add(mapped);
+      ownDriver[Number(mapped[0])] = true;
     }
 
     if (e.repeat) return;
@@ -220,9 +222,15 @@ export function bindTouchControls(containerEl, playerIndex = 0) {
       } catch {
         // Synthetic test pointer events may not have active pointer capture
       }
+      ownDriver[playerIndex] = false;
+      // The stick appears under the thumb, wherever it lands, so nobody has to look down to find it.
       const rect = steerPad.getBoundingClientRect();
-      reach = Math.max(28, rect.width * 0.34);
-      originX = rect.left + rect.width / 2;
+      const half = (knob?.parentElement?.offsetWidth || 150) / 2;
+      reach = half * 0.62;
+      originX = clamp(e.clientX, rect.left + half, Math.max(rect.left + half, rect.right - half));
+      const y = clamp(e.clientY, rect.top + half * 0.6, rect.bottom - half * 0.6);
+      steerPad.style.setProperty('--px', `${originX - rect.left}px`);
+      steerPad.style.setProperty('--py', `${y - rect.top}px`);
       applySteer((e.clientX - originX) / reach);
       callbacks.gesture?.();
     });
@@ -323,6 +331,8 @@ export function pollInputs(playerCount = 1, airStates = []) {
     let airBrakeR = hasKey('abr');
     let drift = hasKey('drift') || tBtns.has('drift') || airBrakeL || airBrakeR;
     let pitch = airStates[i] ? (hasKey('d') ? 1 : 0) - (hasKey('u') ? 1 : 0) : 0;
+
+    if (touchVisible && !ownDriver[i] && !pads[i] && !brake) gas = 1;
 
     // Gamepad API polling (indices locked in SPEC.md 4.3)
     const pad = pads[i];

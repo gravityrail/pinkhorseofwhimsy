@@ -1,3 +1,4 @@
+import { ASSISTS } from './sim/assist.js';
 const RECORDS_KEY = 'bz-records';
 
 export function loadRecords() {
@@ -93,13 +94,12 @@ function createPaneDom(playerIndex) {
     </div>
     <div class="bz-touch-layer" hidden>
       <div class="bz-steer" data-ctrl="steer" role="slider" aria-label="Player ${playerIndex + 1} steering" aria-valuemin="-100" aria-valuemax="100" aria-valuenow="0">
-        <div class="bz-steer-knob"><span>◀</span><span>▶</span></div>
+        <div class="bz-stick" aria-hidden="true"><div class="bz-steer-knob"><span>◀</span><span>▶</span></div></div>
       </div>
       <div class="bz-touch-pads">
         <button type="button" data-ctrl="brake" aria-label="Player ${playerIndex + 1} brake">BRAKE</button>
         <button type="button" data-ctrl="drift" aria-label="Player ${playerIndex + 1} air-brake drift">DRIFT</button>
         <button type="button" data-ctrl="boost" aria-label="Player ${playerIndex + 1} boost">BOOST</button>
-        <button type="button" data-ctrl="gas" aria-label="Player ${playerIndex + 1} accelerate">GO</button>
       </div>
     </div>
   `;
@@ -256,7 +256,7 @@ export class GameUI {
     this.liveRegion.textContent = text;
   }
 
-  showTitle({ tracks, selectedTrack, players, muted }) {
+  showTitle({ tracks, selectedTrack, players, muted, assists = ['racer', 'racer'] }) {
     this.overlayOpen = true;
     this.hudGrid.hidden = true;
     this.pauseBtn.hidden = true;
@@ -301,6 +301,13 @@ export class GameUI {
             <button type="button" class="bz-mode-btn ${players === 2 ? 'sel' : ''}" data-players="2" aria-pressed="${players === 2}">2P SPLIT-SCREEN</button>
           </div>
 
+          ${[0, 1]
+            .map((p) => {
+              const a = ASSISTS[assists[p]] || ASSISTS.racer;
+              return `<button type="button" class="bz-chip-btn" data-help="${p}" ${p >= players ? 'hidden' : ''} aria-label="Player ${p + 1} driving help">${players > 1 ? `P${p + 1} ` : ''}HELP: ${a.name.toUpperCase()}</button>`;
+            })
+            .join('')}
+
           <button type="button" class="bz-race-btn" data-action="race">RACE!</button>
 
           <button type="button" class="bz-chip-btn" data-action="mute" aria-pressed="${muted ? 'true' : 'false'}">
@@ -315,6 +322,10 @@ export class GameUI {
         </p>
       </section>
     `;
+
+    this.overlay.querySelectorAll('[data-help]').forEach((btn) => {
+      btn.addEventListener('click', () => this.callbacks.onCycleHelp?.(Number(btn.dataset.help)));
+    });
 
     this.overlay.querySelectorAll('[data-track]').forEach((btn) => {
       btn.addEventListener('click', () => {

@@ -18,7 +18,10 @@ export class RaceSim {
     this.track = buildTrack(trackId);
     this.laps = Math.max(1, opts.laps ?? this.track.laps ?? 3);
     this.players = players;
-    this.assist = ASSISTS[opts.assist] || ASSISTS.racer;
+    // Each player has their own help level, so a grown-up and a child can share one race.
+    const levels = Array.isArray(opts.assist) ? opts.assist : [opts.assist, opts.assist];
+    this.assists = [0, 1].map((p) => ASSISTS[levels[p]] || ASSISTS.racer);
+    this.rivalPace = Math.min(...this.assists.slice(0, Math.max(1, players)).map((a) => a.rivalPace));
 
     this.state = 'countdown'; // 'countdown' | 'racing' | 'finished'
     this.countdownTimer = 3.0;
@@ -65,7 +68,7 @@ export class RaceSim {
       const car = new HoverCar(this.track, {
         id: racerDef.id,
         slot: gridSlot,
-        wallHurt: isPlayer ? this.assist.wall : 1,
+        wallHurt: isPlayer ? this.assists[playerIndex].wall : 1,
       });
       car.reset(startS, startD);
 
@@ -151,7 +154,7 @@ export class RaceSim {
       let input;
 
       if (meta.isPlayer && this.state === 'racing' && !meta.finished) {
-        input = assistInput(car, playerInputs[meta.playerIndex] || {}, this.assist);
+        input = assistInput(car, playerInputs[meta.playerIndex] || {}, this.assists[meta.playerIndex]);
       } else if (meta.isPlayer) {
         // After player finishes, gentle autopilot keeps craft gliding smoothly
         const driver = this._drivers[i] || (this._drivers[i] = new RivalDriver(car, RACERS[0], { index: i }));
@@ -161,7 +164,7 @@ export class RaceSim {
         input = this._drivers[i].update(dt, {
           cars: this.cars,
           leadPlayerProgress,
-          pace: this.assist.rivalPace,
+          pace: this.rivalPace,
           myProgress: meta.routeProgress,
           track: this.track,
         });
