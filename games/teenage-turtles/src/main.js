@@ -42,7 +42,7 @@ function start(stage, demo) {
   if (!demo) { buildPanel(panel, S.two); for (const [l, k] of [['II', 'pause'], ['♪', 'mute']]) { const b = document.createElement('div'); b.className = 'mini ' + k; b.textContent = l; b.addEventListener('pointerdown', e => { e.preventDefault(); if (k === 'pause') paused = !paused; else snd.toggleMute(); }); panel.append(b); } snd.play(STAGES[stage].music); }
   to('play');
 }
-let boss = false;
+let boss = false, frozen = false;
 function finish() { if (W.score > table[table.length - 1].s || table.length < 8) { name = ''; const score = W.score; to('initials'); S.score = score; } else menu(); }
 function saveName() { const e = { n: (name || 'GAR').padEnd(3, ' '), s: S.score, w: S.stage >= STAGES.length - 1 ? 'DID IT' : 'STAGE ' + (S.stage + 1) }; table = [...table, e].sort((a, b) => b.s - a.s).slice(0, 8); mine = table.indexOf(e); try { localStorage.setItem('tt-scores', JSON.stringify(table)); } catch (x) {} snd.fx('mate'); to('scores'); }
 
@@ -78,7 +78,7 @@ cv.addEventListener('pointerdown', e => {
   if (hits.length) { const i = hits.findIndex(h => x >= h.x && x < h.x + h.w && y >= h.y && y < h.y + h.h); if (i >= 0) { if (mode === 'select' || mode === 'initials') S.i = i; else mi = i; choose(i); } } else advance();
 });
 addEventListener('keydown', () => { if (mode !== 'load') snd.unlock(); });
-document.addEventListener('visibilitychange', () => { if (document.hidden && mode === 'play' && !W.demo) paused = true; });
+document.addEventListener('visibilitychange', () => { if (document.hidden && !frozen && mode === 'play' && !W.demo) paused = true; });
 
 // ---- the loop ----
 let last = 0, fps = 60, slow = 0;
@@ -100,7 +100,7 @@ function frame(now) {
   if (q.has('fps')) text(g, Math.round(fps) + ' FPS ' + cv.width + 'X' + cv.height, 4, cv.height - 10, '#fff');
 }
 function play(dt) {
-  if (mode === 'play' && !paused) {
+  if (mode === 'play' && !paused && !frozen) {
     acc = Math.min(acc + dt, 0.1); while (acc >= DT) { acc -= DT; step(W, bots ? bots.map(b => b(W)) : inputs(S.two)); scene.react(W); music(); if (W.state !== 'play' && mode === 'play') settle(); if (mode !== 'play') break; }
     if (touchy && !W.demo && mode === 'play') lightPanel(panel, W);
   }
@@ -122,5 +122,5 @@ function settle() {
   else to(q.get('screen') || 'coin');
   requestAnimationFrame(frame);
 })();
-if (import.meta.env.DEV || q.has('debug')) window.TT = { bot: makeBot, start: (st, two) => { S.two = !!two; S.picks = two ? ['gary', 'linda'] : ['gary']; S.carry = st ? { score: 0, best: 0, mates: [{ name: 'COLIN' }] } : null; start(st); }, pause: v => { paused = v; }, ff: (until, max = 9000) => { const b = players(W).map((_, i) => makeBot({ player: i })); for (let i = 0; i < max && W.state === 'play' && !until(W); i++) { step(W, b.map(f => f(W))); scene.react(W); } return W.t; }, get W() { return W; }, get mode() { return mode; }, to, attract, set clock(v) { clock = v; }, S, step: (n, fn) => { for (let i = 0; i < n; i++) { step(W, fn ? [fn(W)] : [{}]); scene.react(W); } } };
+if (import.meta.env.DEV || q.has('debug')) window.TT = { bot: makeBot, start: (st, two) => { S.two = !!two; S.picks = two ? ['gary', 'linda'] : ['gary']; S.carry = st ? { score: 0, best: 0, mates: [{ name: 'COLIN' }] } : null; start(st); }, freeze: v => { frozen = v; paused = false; }, ff: (until, max = 9000) => { const b = players(W).map((_, i) => makeBot({ player: i })); for (let i = 0; i < max && W.state === 'play' && !until(W); i++) { step(W, b.map(f => f(W))); scene.react(W); } return W.t; }, get W() { return W; }, get mode() { return mode; }, to, attract, set clock(v) { clock = v; }, S, step: (n, fn) => { for (let i = 0; i < n; i++) { step(W, fn ? [fn(W)] : [{}]); scene.react(W); } } };
 { const s = document.createElement('script'); s.src = '/arcade/exit.js'; s.defer = true; document.body.appendChild(s); } // hold Select + Start to return to the arcade

@@ -1,0 +1,23 @@
+{
+ "style": "Authentic late-1980s arcade cabinet beat-em-up sprite art, as drawn by a top Japanese arcade studio in 1989: crisp hand-placed pixels, big chunky visible pixels all on one consistent grid, limited 16-colour palette per character, strong dark plum outline, two or three flat shading steps with light from the upper left, bold readable silhouette, exaggerated comic expression. No smooth gradients, no blur, no text, no letters, no logos, no watermark. Completely original characters: not based on any existing film, comic, cartoon, toy or game.",
+ "kinds": {
+  "turtle": "A sprite sheet on a perfectly flat pure green #00FF00 background, no shadows on the background, no grid lines, no borders, no numbers. Exactly 16 poses of the SAME character in a tidy grid of 4 columns and 4 rows, evenly spaced with wide empty green gaps so that no pose touches another or the edge of its cell. Every pose is seen from the side FACING RIGHT, drawn at exactly the same scale, with feet on the same line in each row.",
+  "enemy": "A sprite sheet on a perfectly flat pure green #00FF00 background, no shadows on the background, no grid lines, no borders, no numbers. Exactly 9 poses of the SAME character in a tidy grid of 4 columns and 3 rows, evenly spaced with wide empty green gaps so that no pose touches another or the edge of its cell. Every pose is seen from the side FACING RIGHT, drawn at exactly the same scale, with feet on the same line in each row.",
+  "back": "A seamless, wide side-view scrolling backdrop for the game, seen perfectly straight on, flat elevation with no perspective vanishing point. It must tile horizontally: the left and right edges match exactly. No people, no animals, no vehicles moving, no readable words on signs: use pictures and symbols on signs instead."
+ },
+ "jobs": {
+  "gary": {
+   "kind": "turtle",
+   "prompt": "The character is GARY, a turtle with bright leaf-green skin, a warm brown shell with orange-tan highlights, a cream underside and a mild, slightly gormless expression. It is an ordinary, realistic small pond turtle with a comic face: four short stubby legs, walks on all fours, low to the ground, domed shell. NOT a humanoid, never standing upright, no clothing, no mask, no headband, no belt, no weapons, no hands. Poses, left to right, top to bottom. Row 1: four frames of a slow plodding walk cycle, each with clearly different leg positions. Row 2: (5) completely withdrawn into its shell on the ground, only the shell with a dark opening at the front and two worried eyes peering out; (6) the same closed shell on the ground turned to face LEFT with speed streak highlights as if spinning; (7) neck stretched forward with mouth wide open about to bite; (8) neck stretched far forward and low, jaws snapped shut. Row 3: (9) head raised high on a stretched neck, friendly; (10) head bobbed right down low, friendly; (11) wincing, hurt, eyes screwed shut, head jerked back; (12) peeking out of the shell, neck up, curious, eyebrows up. Row 4: (13) flipped upside down on its back, belly up, legs waving one way, alarmed; (14) upside down on its back, legs waving the other way; (15) swimming gracefully, front flippers-legs swept up; (16) swimming, front legs swept back."
+  },
+  "slasher": {
+   "kind": "enemy",
+   "prompt": "The character is a BLADE GOON: wiry street thug with a tall magenta mohawk, mirrored visor sunglasses, ragged red sleeveless jacket with spiked shoulders, dark purple trousers, big boots, and one absurdly oversized curved sword. Tall, menacing, ridiculous comic street villain, full figure, about four heads tall. Poses, left to right, top to bottom. Row 1: four frames of a swaggering walk cycle with clearly different leg positions, weapon held ready. Row 2: (5) attack wind-up: sword raised high behind the head with both hands, leaning back, teeth gritted; (6) attack strike: lunging forward, sword swept right down to ankle height in front, blade horizontal near the ground; (7) hurt: reeling backwards, eyes popping, comic pain; (8) taunting: laughing with head thrown back, free hand beckoning. Row 3: (9) knocked out, lying flat on their back on the ground, horizontal; and leave the other three cells of row 3 empty green."
+  },
+  "street_mid": {
+   "kind": "back",
+   "ratio": "21:9",
+   "prompt": "A row of run-down city shopfronts at night: laundry, noodle bar with paper lantern, video rental shop with glowing window, pawn shop, arcade with neon, brick walls, fire escapes, steam pipes, drainpipes, glowing windows. Deep violet and indigo shadows with hot pink, orange and teal neon light. The buildings fill the full height and full width of the picture. Along the very bottom is just a thin strip of pavement kerb."
+  }
+ }
+}

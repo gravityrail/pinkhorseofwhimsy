@@ -1,0 +1,74 @@
+{
+ "sheets": {
+  "gary": {
+   "src": "gary-1",
+   "frames": [
+    "walk0",
+    "walk1",
+    "walk2",
+    "walk3",
+    "shell0",
+    "shell1",
+    "chomp0",
+    "chomp1",
+    "bob0",
+    "bob1",
+    "hurt",
+    "peek",
+    "flip0",
+    "flip1",
+    "swim0",
+    "swim1"
+   ],
+   "anchor": "back",
+   "back": 19,
+   "centre": [
+    "shell0",
+    "shell1",
+    "flip0",
+    "flip1",
+    "swim0",
+    "swim1",
+    "peek"
+   ],
+   "flip": [
+    "shell1"
+   ],
+   "green": true
+  },
+  "slasher": {
+   "src": "slasher-1",
+   "frames": [
+    "walk0",
+    "walk1",
+    "walk2",
+    "walk3",
+    "wind",
+    "hit",
+    "hurt",
+    "taunt",
+    "down",
+    "-",
+    "-",
+    "-"
+   ],
+   "height": 76,
+   "centre": [
+    "down"
+   ]
+  }
+ },
+ "images": {
+  "street_mid": {
+   "src": "street_mid-1",
+   "height": 172,
+   "seam": 10,
+   "crop": [
+    0,
+    0,
+    1,
+    0.93
+   ]
+  }
+ }
+}
