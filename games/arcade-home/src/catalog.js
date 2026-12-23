@@ -15,6 +15,7 @@ export const SHELVES = [
     { id: 'maze-explorer', title: 'Maze Explorer', url: '/arcade/games/maze-explorer/', blurb: 'Find the keys and beat the Beholder in a spooky dungeon.', color: '#54c94a', color2: '#4a55c9', tags: ['Dungeon', 'Spooky'] },
   ] },
   { id: 'arcade', name: 'Arcade', icon: 'stick', sky: ['#0d2a5c', '#3b4fc4', 'arcade'], games: [
+    { id: 'teenage-turtles', title: 'Teenage Turtles', url: '/teenage-turtles/', blurb: 'They are ordinary turtles. Everyone else is having a terrible time.', color: '#3fae3a', color2: '#ffd23f', tags: ['Beat-em-up', '1 or 2 players'] },
     { id: 'bean-quiz', title: 'Bean Quiz', url: '/bean-quiz/', blurb: 'The Bean and Tiger host the silliest quiz on wheels.', color: '#ffc22e', color2: '#2e9bff', tags: ['Pass & play', 'Quiz'] },
     { id: 'worm', title: 'Worm', url: '/worm/', blurb: 'Tunnel, gobble treasure and dodge the birds.', color: '#ff86b3', color2: '#8fd5ff', tags: ['Touch first', 'Endless'] },
     { id: 'paws-vs-pixels', title: 'Paws vs. Pixels', url: '/paws-vs-pixels/', blurb: 'One shaggy dog against a room full of screens.', color: '#37c6ff', color2: '#e08a3c', tags: ['5 levels', 'Zoomies'] },
