@@ -2,6 +2,7 @@
 // art: a 4:3 picture in public/home/art. color/color2: cabinet and light colours. tags: up to three short chips.
 export const SHELVES = [
   { id: '3d', name: '3D Worlds', icon: 'cube', sky: ['#2b0f52', '#7a2a93', '3d'], games: [
+    { id: 'bean-zero', title: 'Bean Zero', url: '/bean-zero/', blurb: 'Little Bean races Mach-speed hover-cars across 3 cosmic tracks.', color: '#00e5ff', color2: '#ff4fa3', tags: ['1–2 players', 'Hover racing'] },
     { id: 'space-bean', title: 'Space Bean', url: '/space-bean/', blurb: 'A very small dog in a very fast spaceship. Barrel roll!', color: '#ff4fc3', color2: '#4b5dff', tags: ['4 missions', 'Boss fights'] },
     { id: 'bean-kart', title: 'Bean Kart', url: '/bean-kart/', blurb: 'Race Bean and friends through a real Grass Valley.', color: '#ff5a3c', color2: '#ffc83d', tags: ['1–2 players', 'Racing'] },
     { id: 'scibiplane', title: 'Scibiplane', url: '/scibiplane/', blurb: 'Biplanes, lasers and an endless art deco city.', color: '#e9a23b', color2: '#d1495b', tags: ['1–2 players', 'Flying'] },

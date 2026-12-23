@@ -1,0 +1,148 @@
+// AI rival roster & high-speed hover-car driver controller.
+// Zero external dependencies (no Three.js imports) — runnable directly in Node.
+
+import { wrapDelta } from './physics.js';
+
+function clamp(v, lo, hi) {
+  return v < lo ? lo : v > hi ? hi : v;
+}
+
+export const RACERS = Object.freeze([
+  { id: 'bean',   name: 'Little Bean', craft: 'Bone Falcon',   primary: '#ffffff', secondary: '#00e5ff', accent: '#ff4fa3', skill: 1.00 },
+  { id: 'tiger',  name: 'Tiger',       craft: 'Sun Striker',   primary: '#ff9500', secondary: '#26180a', accent: '#ffe14d', skill: 0.99 },
+  { id: 'pinky',  name: 'Pinky',       craft: 'Whimsy Nova',   primary: '#ff66b2', secondary: '#ffffff', accent: '#ffe6f2', skill: 0.98 },
+  { id: 'major',  name: 'Major',       craft: 'Ironhound',     primary: '#3a66ff', secondary: '#d8e4ff', accent: '#00ffd5', skill: 0.97 },
+  { id: 'nugget', name: 'Nugget',      craft: 'Gold Rush',     primary: '#ffd000', secondary: '#3b2400', accent: '#ff5500', skill: 0.96 },
+  { id: 'lola',   name: 'Lola',        craft: 'Violet Comet',  primary: '#9d4edd', secondary: '#f8e1ff', accent: '#00f5d4', skill: 0.95 },
+  { id: 'indigo', name: 'Indigo',      craft: 'Deep Mach',     primary: '#4b0082', secondary: '#00d9ff', accent: '#ff2a85', skill: 0.94 },
+  { id: 'dan',    name: 'Dan',         craft: 'Apex Silver',   primary: '#d9e2ec', secondary: '#1f2933', accent: '#38bdf8', skill: 0.93 },
+  { id: 'asa',    name: 'Asa',         craft: 'Emerald Viper', primary: '#10b981', secondary: '#064e3b', accent: '#a7f3d0', skill: 0.92 },
+  { id: 'griff',  name: 'Griff',       craft: 'Crimson Dart',  primary: '#ef4444', secondary: '#1c1917', accent: '#fbbf24', skill: 0.91 },
+]);
+
+export class RivalDriver {
+  constructor(car, racerDef, opts = {}) {
+    this.car = car;
+    this.racerDef = racerDef || RACERS[1];
+    this.index = opts.index ?? 1;
+    // Spread preferred lanes across the width so rivals form exciting packs
+    const laneSlots = [-0.45, 0.45, -0.22, 0.22, -0.58, 0.58, 0, -0.35, 0.35];
+    this.preferredLane = laneSlots[this.index % laneSlots.length];
+    this._lanePhase = this.index * 1.37;
+    this._boostBurstTimer = 0;
+  }
+
+  update(dt, ctx = {}) {
+    const car = this.car;
+    const track = car.track;
+    const cars = ctx.cars || [];
+    const leadPlayerProgress = ctx.leadPlayerProgress;
+    const myProgress = ctx.myProgress ?? 0;
+
+    this._lanePhase += dt * 0.45;
+    this._boostBurstTimer = Math.max(0, this._boostBurstTimer - dt);
+
+    const fNow = track.sampleAt(car.s);
+    const lookDist = clamp(24 + car.speed * 0.22, 22, 46);
+    const fAhead = track.sampleAt(car.s + lookDist);
+    const fFar = track.sampleAt(car.s + 65);
+    const halfW = fAhead.width * 0.5;
+
+    // 1. Base racing lane with gentle weave
+    let targetD = this.preferredLane * (halfW * 0.52) + Math.sin(this._lanePhase) * 1.6;
+
+    // 2. Safety centering on rail-less sections, ramps, and gaps
+    const exposed = !fNow.rails || !fAhead.rails || !fFar.rails || fNow.gap || fAhead.gap || fFar.gap || fAhead.ramp > 0;
+    if (exposed) {
+      targetD = clamp(targetD * 0.35, -halfW * 0.32, halfW * 0.32);
+    }
+
+    // 3. Pit recharge seeking if energy is low
+    if (car.energy < 38 && (fNow.pit || fAhead.pit || fFar.pit)) {
+      targetD = 0;
+    }
+
+    // 4. Boost pad seeking if close and safe
+    let padAligned = false;
+    for (let i = 0; i < track.boostPads.length; i++) {
+      const pad = track.boostPads[i];
+      const ds = wrapDelta(pad.s, car.s, track.length);
+      if (ds > 4 && ds < 78 && Math.abs(pad.d - car.d) < 7.5) {
+        targetD = pad.d;
+        padAligned = true;
+        break;
+      }
+    }
+
+    // 5. Car avoidance so pack passes cleanly without piling up
+    if (!padAligned) {
+      for (let i = 0; i < cars.length; i++) {
+        const other = cars[i];
+        if (other === car || other.respawnTimer > 0) continue;
+        const ds = wrapDelta(other.s, car.s, track.length);
+        if (ds > 0 && ds < 18) {
+          const dd = other.d - car.d;
+          if (Math.abs(dd) < 3.4) {
+            const evadeDir = other.d >= 0 ? -1 : 1;
+            targetD += evadeDir * (3.6 - Math.abs(dd)) * 1.1;
+          }
+        }
+      }
+    }
+
+    const safeMargin = exposed ? halfW * 0.48 : halfW - 2.6;
+    targetD = clamp(targetD, -safeMargin, safeMargin);
+
+    // 6. Steering + curvature feedforward
+    const desiredRelYaw = clamp(Math.atan2(targetD - car.d, lookDist), -0.62, 0.62);
+    const curvFeedforward = clamp(fAhead.curvature * 11, -0.45, 0.45);
+    const yawErr = desiredRelYaw - car.relYaw;
+    const steer = clamp(yawErr * 2.55 + curvFeedforward * 0.35, -1, 1);
+
+    const sharpCorner = Math.abs(fAhead.curvature) > 0.0052 || Math.abs(fFar.curvature) > 0.006;
+    const drift = sharpCorner && Math.abs(yawErr) > 0.14;
+
+    // 7. Gentle rubber-banding pace factor (0.88 .. 1.10)
+    let paceFactor = 0.94 * (this.racerDef.skill || 0.95);
+    if (typeof leadPlayerProgress === 'number' && Number.isFinite(leadPlayerProgress)) {
+      const gapM = leadPlayerProgress - myProgress; // > 0 means player is ahead of this rival
+      paceFactor = clamp(paceFactor + gapM * 0.0014, 0.88, 1.10);
+    }
+
+    let gas = clamp(0.84 + (paceFactor - 0.88) * 0.72, 0.80, 1.0);
+    let brake = 0;
+    if (Math.abs(fFar.curvature) > 0.0082 && car.speed > 125) {
+      gas = 0.72;
+    }
+
+    // 8. Jump ramp boost & airborne pitch glide
+    const approachingJump = fNow.ramp > 0 || fAhead.ramp > 0 || fAhead.gap || fNow.gap;
+    let pitch = 0;
+    if (car.airborne) {
+      pitch = 0.78; // glide smoothly over chasms
+    }
+
+    // Strategic boosting on straights, ramps, or when chasing player
+    if (
+      this._boostBurstTimer <= 0 &&
+      car.energy > 58 &&
+      !car.airborne &&
+      (approachingJump || (Math.abs(fAhead.curvature) < 0.003 && paceFactor > 0.97))
+    ) {
+      this._boostBurstTimer = approachingJump ? 1.1 : 0.75;
+    }
+
+    const boost = (this._boostBurstTimer > 0 && car.energy > 28) || (approachingJump && car.energy > 35 && car.speed < 110);
+
+    return {
+      steer,
+      gas: approachingJump ? 1 : gas,
+      brake,
+      boost,
+      drift,
+      airBrakeL: drift && steer < -0.5,
+      airBrakeR: drift && steer > 0.5,
+      pitch,
+    };
+  }
+}
