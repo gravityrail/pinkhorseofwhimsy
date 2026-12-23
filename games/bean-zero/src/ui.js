@@ -243,7 +243,7 @@ export class GameUI {
   }
 
   setMuted(muted) {
-    const label = muted ? '🔇 SOUND: OFF' : '🔊 SOUND: ON';
+    const label = muted ? 'AUDIO: MUTED' : 'AUDIO: ON';
     this.overlay.querySelectorAll('[data-action="mute"]').forEach((btn) => {
       btn.textContent = label;
       btn.setAttribute('aria-pressed', muted ? 'true' : 'false');
@@ -304,7 +304,7 @@ export class GameUI {
           <button type="button" class="bz-race-btn" data-action="race">RACE!</button>
 
           <button type="button" class="bz-chip-btn" data-action="mute" aria-pressed="${muted ? 'true' : 'false'}">
-            ${muted ? '🔇 SOUND: OFF' : '🔊 SOUND: ON'}
+            ${muted ? 'AUDIO: MUTED' : 'AUDIO: ON'}
           </button>
 
           <a class="bz-chip-btn" href="/arcade/" data-action="arcade">Back to Arcade</a>
@@ -378,7 +378,7 @@ export class GameUI {
           <button type="button" class="bz-race-btn" data-action="resume">RESUME</button>
           <button type="button" class="bz-chip-btn" data-action="restart">RESTART</button>
           <button type="button" class="bz-chip-btn" data-action="mute" aria-pressed="${muted ? 'true' : 'false'}">
-            ${muted ? '🔇 SOUND: OFF' : '🔊 SOUND: ON'}
+            ${muted ? 'AUDIO: MUTED' : 'AUDIO: ON'}
           </button>
           <button type="button" class="bz-chip-btn" data-action="menu">MENU</button>
           <a class="bz-chip-btn" href="/arcade/" data-action="arcade">Back to Arcade</a>
@@ -409,7 +409,7 @@ export class GameUI {
 
     this.overlay.innerHTML = `
       <div class="bz-modal-card" role="dialog" aria-modal="true" aria-label="Race Results">
-        <h1>${p1?.place === 1 ? '🏆 VICTORY!' : `FINISHED ${ord.num}${ord.suf}`}</h1>
+        <h1>${p1?.place === 1 ? 'FIRST PLACE VICTORY' : `FINISHED ${ord.num}${ord.suf}`}</h1>
         <div class="bz-podium-summary">
           <span><strong>${track?.name || 'Circuit'}</strong></span>
           <span>Total: <strong>${formatTime(finishSec)}</strong></span>
@@ -439,7 +439,7 @@ export class GameUI {
           <button type="button" class="bz-chip-btn" data-action="restart">Race Again</button>
           <button type="button" class="bz-chip-btn" data-action="menu">Menu</button>
           <button type="button" class="bz-chip-btn" data-action="mute" aria-pressed="${muted ? 'true' : 'false'}">
-            ${muted ? '🔇 SOUND: OFF' : '🔊 SOUND: ON'}
+            ${muted ? 'AUDIO: MUTED' : 'AUDIO: ON'}
           </button>
           <a class="bz-chip-btn" href="/arcade/" data-action="arcade">Back to Arcade</a>
         </div>

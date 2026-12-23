@@ -1,10 +1,10 @@
 // Pure anti-gravity hover-car physics simulation.
 // Zero external dependencies (no Three.js imports) — runnable directly in Node.
 
-export const CRUISE_SPEED = 105; // ~1100 km/h
-export const BOOST_SPEED = 158;  // ~1660 km/h
-export const PAD_SPEED = 172;    // ~1805 km/h
-export const SPEED_TO_KMH = 10.5;
+export const CRUISE_SPEED = 98;  // ~1060 km/h crisp F-Zero cruise
+export const BOOST_SPEED = 128;  // ~1380 km/h controllable +30% boost surge
+export const PAD_SPEED = 140;    // ~1510 km/h boost-pad rush
+export const SPEED_TO_KMH = 10.8;
 export const MAX_ENERGY = 100;
 
 function clamp(v, lo, hi) {
@@ -183,7 +183,7 @@ export class HoverCar {
     }
 
     if (this._boosting) {
-      this.energy = Math.max(0, this.energy - 22 * dt);
+      this.energy = Math.max(0, this.energy - 18 * dt);
       this.boostTimer = 0.16;
       if (this.energy <= 5) {
         this._boosting = false;
@@ -241,32 +241,32 @@ export class HoverCar {
       if (this.speed < targetSpeed) {
         let accel;
         if (this.padTimer > 0) {
-          accel = 155;
-        } else if (this._boosting) {
           accel = 115;
+        } else if (this._boosting) {
+          accel = 82;
         } else {
-          // Snappy F-Zero X launch reaching ~104+ m/s cleanly within ~2.6s
+          // Snappy F-Zero X launch reaching ~97+ m/s cleanly within ~2.4s
           const ratio = clamp(this.speed / CRUISE_SPEED, 0, 1);
-          accel = (72 - 32 * ratio) * Math.max(0.35, gasIn);
+          accel = (74 - 30 * ratio) * Math.max(0.35, gasIn);
         }
         this.speed = Math.min(targetSpeed, this.speed + accel * dt);
       } else if (this.speed > targetSpeed) {
-        const drag = gasIn > 0 ? 15 : 28;
+        const drag = gasIn > 0 ? 18 : 30;
         this.speed = Math.max(targetSpeed, this.speed - drag * dt);
       }
     }
 
-    // Steering, air-brake & drift yaw dynamics
-    const speedNorm = clamp(Math.abs(this.speed) / CRUISE_SPEED, 0.25, 1.35);
-    let turnRate = 1.68 * (0.7 + 0.3 * speedNorm);
+    // Steering, air-brake & drift yaw dynamics — crisp, planted, controllable even while boosting
+    const speedNorm = clamp(Math.abs(this.speed) / CRUISE_SPEED, 0.3, 1.3);
+    let turnRate = 1.48 * (0.76 + 0.24 * speedNorm);
     if (driftIn) {
-      turnRate *= 1.52;
+      turnRate *= 1.56;
     }
     if (this.airborne) {
-      turnRate *= 0.65;
+      turnRate *= 0.62;
     }
 
-    const airBrakeYawBias = this.airBrake * 0.65;
+    const airBrakeYawBias = this.airBrake * 0.58;
     this.relYaw += (steerIn * turnRate + airBrakeYawBias) * dt;
 
     // Advance along track spline and account for curvature rotation of tangent frame
@@ -285,17 +285,17 @@ export class HoverCar {
 
     // Lateral velocity & drift carving
     const lateralTarget = driftIn
-      ? (steerIn * 14 + this.airBrake * 8) * clamp(Math.abs(this.speed) / 80, 0.2, 1.2)
+      ? (steerIn * 12.5 + this.airBrake * 7.5) * clamp(Math.abs(this.speed) / 80, 0.2, 1.2)
       : 0;
-    const gripRate = driftIn ? 7.5 : 10.5;
+    const gripRate = driftIn ? 8.5 : 13.5;
     this.latVel += (lateralTarget - this.latVel) * Math.min(1, gripRate * dt);
 
     const vLatTotal = this.speed * sinY + this.latVel;
     this.d += vLatTotal * dt;
 
-    // Gentle hover alignment damping on grounded straights when steer == 0
-    if (!this.airborne && Math.abs(steerIn) < 0.05 && !driftIn && Math.abs(this.relYaw) < 1.2) {
-      this.relYaw *= Math.exp(-0.55 * dt);
+    // Crisp hover alignment damping on grounded straights when steer == 0 (no floaty tail-slide)
+    if (!this.airborne && Math.abs(steerIn) < 0.05 && !driftIn && Math.abs(this.relYaw) < 1.15) {
+      this.relYaw *= Math.exp(-2.6 * dt);
     }
 
     const nextFrame = track.sampleAt(this.s);

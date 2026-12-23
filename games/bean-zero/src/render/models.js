@@ -1,9 +1,76 @@
-// 3D models for Little Bean (cyberpunk visor + pink mohawk), her shiny PBR chrome Bone Falcon,
-// and 9 distinct metallic cyberpunk rival hover-cars.
+// 3D models for Little Bean (sculpted cyberpunk GLB + fallback), her Bone Falcon hover-car
+// (sculpted fal.ai GLB + live thrusters/headlights), and 9 distinct rival hover-cars.
 // Coordinate convention: -Z forward, +Y up, +X right.
 
 import * as THREE from 'three';
+import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { getSharedPBR } from './pbr.js';
+
+const BASE_URL = (typeof import.meta !== 'undefined' && import.meta.env && import.meta.env.BASE_URL) || '/';
+const gltfLoader = new GLTFLoader();
+const glbCache = new Map(); // name -> Promise<THREE.Group | null>
+
+function loadSculptedGlb(name) {
+  if (glbCache.has(name)) return glbCache.get(name);
+  const p = gltfLoader
+    .loadAsync(`${BASE_URL}models/${name}.glb`)
+    .then((gltf) => {
+      const root = gltf.scene || gltf.scenes?.[0];
+      if (!root) return null;
+      root.updateMatrixWorld(true);
+      const box = new THREE.Box3().setFromObject(root);
+      const size = new THREE.Vector3();
+      const center = new THREE.Vector3();
+      box.getSize(size);
+      box.getCenter(center);
+      const maxDim = Math.max(size.x, size.y, size.z) || 1;
+      // Normalize to unit height/length centered at origin, sitting on y=0
+      const norm = new THREE.Group();
+      root.position.set(-center.x, -box.min.y, -center.z);
+      norm.add(root);
+      norm.scale.setScalar(1 / maxDim);
+      // Enhance PBR metalness / clearcoat / environment reflection on all meshes
+      norm.traverse((o) => {
+        if (o.isMesh) {
+          o.castShadow = true;
+          o.receiveShadow = true;
+          const mats = Array.isArray(o.material) ? o.material : [o.material];
+          for (const m of mats) {
+            if (!m) continue;
+            if ('envMapIntensity' in m) m.envMapIntensity = 1.9;
+            if ('metalness' in m && m.metalness < 0.35 && name !== 'cyber-bean') {
+              m.metalness = 0.65;
+            }
+            if ('roughness' in m && name !== 'cyber-bean') {
+              m.roughness = Math.min(m.roughness, 0.32);
+            }
+          }
+        }
+      });
+      return norm;
+    })
+    .catch(() => null);
+  glbCache.set(name, p);
+  return p;
+}
+
+function cloneSculpted(template, { targetLen = 3.8, tint = null, yawOffset = Math.PI } = {}) {
+  const clone = template.clone(true);
+  clone.scale.multiplyScalar(targetLen);
+  clone.rotation.y = yawOffset;
+  if (tint) {
+    const tintCol = new THREE.Color(tint);
+    clone.traverse((o) => {
+      if (o.isMesh && o.material) {
+        o.material = o.material.clone();
+        if (o.material.color) {
+          o.material.color.lerp(tintCol, 0.35);
+        }
+      }
+    });
+  }
+  return clone;
+}
 
 const _mTrack = new THREE.Matrix4();
 const _mLocal = new THREE.Matrix4();
@@ -467,6 +534,10 @@ export function createHoverCar(racerDef = {}, { isHero = false, lowDetail = fals
   const body = new THREE.Group();
   root.add(body);
 
+  // Procedural hull group (shown immediately; smoothly swapped out when fal.ai sculpted GLB loads!)
+  const procHull = new THREE.Group();
+  body.add(procHull);
+
   const pbr = getSharedPBR();
 
   // Shiny brushed-chrome / metallic clearcoat PBR hull + carbon-fiber chassis + HDR neon trim
@@ -550,21 +621,21 @@ export function createHoverCar(racerDef = {}, { isHero = false, lowDetail = fals
   if (arch === 'falcon') {
     // === HERO CRAFT: THE BONE FALCON ===
     // Lower aerodynamic keel & anti-grav belly pan
-    addPart(body, boxGeo, darkMat, 0, 0.16, 0.1, 0, 0, 0, 1.15, 0.16, 3.25);
+    addPart(procHull, boxGeo, darkMat, 0, 0.16, 0.1, 0, 0, 0, 1.15, 0.16, 3.25);
 
     // Central sculpted fuselage core (pearl white)
-    addPart(body, boxGeo, hullMat, 0, 0.31, 0.15, 0, 0, 0, 0.92, 0.28, 2.75);
+    addPart(procHull, boxGeo, hullMat, 0, 0.31, 0.15, 0, 0, 0, 0.92, 0.28, 2.75);
 
     // Sharp aerodynamic central nose cone (-Z)
-    addPart(body, coneGeo, hullMat, 0, 0.27, -1.68, -Math.PI / 2, 0, 0, 0.38, 1.35, 0.18);
+    addPart(procHull, coneGeo, hullMat, 0, 0.27, -1.68, -Math.PI / 2, 0, 0, 0.38, 1.35, 0.18);
     // Electric cyan center racing stripe along nose
-    addPart(body, boxGeo, trimMat, 0, 0.38, -1.45, 0.11, 0, 0, 0.22, 0.05, 1.25);
+    addPart(procHull, boxGeo, trimMat, 0, 0.38, -1.45, 0.11, 0, 0, 0.22, 0.05, 1.25);
 
     // Subtle glowing pink bone crest on the foredeck!
-    addPart(body, boxGeo, accentMat, 0, 0.42, -1.25, 0.12, 0, 0, 0.16, 0.03, 0.06);
+    addPart(procHull, boxGeo, accentMat, 0, 0.42, -1.25, 0.12, 0, 0, 0.16, 0.03, 0.06);
     for (const sx of [-1, 1]) {
       for (const sz of [-1, 1]) {
-        addPart(body, sphereGeo, accentMat, sx * 0.085, 0.425 - sz * 0.005, -1.25 + sz * 0.032, 0, 0, 0, 0.035, 0.025, 0.035);
+        addPart(procHull, sphereGeo, accentMat, sx * 0.085, 0.425 - sz * 0.005, -1.25 + sz * 0.032, 0, 0, 0, 0.035, 0.025, 0.035);
       }
     }
 
@@ -581,25 +652,25 @@ export function createHoverCar(racerDef = {}, { isHero = false, lowDetail = fals
     beamGeo.rotateX(Math.PI / 2);
     beamGeo.translate(0, 0, -2.1);
     for (const s of [-1, 1]) {
-      addPart(body, boxGeo, hullMat, s * 0.44, 0.27, -1.15, 0, s * 0.05, 0, 0.26, 0.19, 1.65);
-      addPart(body, coneGeo, chromeMat, s * 0.47, 0.26, -2.22, -Math.PI / 2, 0, -s * 0.04, 0.15, 0.72, 0.12);
+      addPart(procHull, boxGeo, hullMat, s * 0.44, 0.27, -1.15, 0, s * 0.05, 0, 0.26, 0.19, 1.65);
+      addPart(procHull, coneGeo, chromeMat, s * 0.47, 0.26, -2.22, -Math.PI / 2, 0, -s * 0.04, 0.15, 0.72, 0.12);
       // Glowing cyan intake scoop + bright LED headlight lens
-      addPart(body, boxGeo, glowMat, s * 0.44, 0.28, -0.58, 0, 0, 0, 0.18, 0.10, 0.06);
-      addPart(body, boxGeo, new THREE.MeshBasicMaterial({ color: '#e8feff' }), s * 0.46, 0.28, -1.96, 0, s * 0.05, 0, 0.16, 0.06, 0.05);
-      // Volumetric cyberpunk headlight cone
+      addPart(procHull, boxGeo, glowMat, s * 0.44, 0.28, -0.58, 0, 0, 0, 0.18, 0.10, 0.06);
+      addPart(procHull, boxGeo, new THREE.MeshBasicMaterial({ color: '#e8feff' }), s * 0.46, 0.28, -1.96, 0, s * 0.05, 0, 0.16, 0.06, 0.05);
+      // Volumetric cyberpunk headlight cone (stays on body even with GLB!)
       const hlBeam = new THREE.Mesh(beamGeo, beamMat);
       hlBeam.position.set(s * 0.46, 0.26, -1.98);
       hlBeam.rotation.y = s * 0.04;
       body.add(hlBeam);
       // Hot-pink accent stripe on needle nose
-      addPart(body, boxGeo, accentMat, s * 0.46, 0.37, -1.28, 0.04, s * 0.05, 0, 0.12, 0.035, 1.22);
+      addPart(procHull, boxGeo, accentMat, s * 0.46, 0.37, -1.28, 0.04, s * 0.05, 0, 0.12, 0.035, 1.22);
     }
 
     // Swept Delta Side-Wings + Downward Cyber Winglets
     for (const s of [-1, 1]) {
       const wing = new THREE.Group();
       wing.position.set(s * 0.85, 0.27, 0.38);
-      body.add(wing);
+      procHull.add(wing);
 
       addPart(wing, boxGeo, hullMat, s * 0.16, 0, 0.12, 0, -s * 0.42, -s * 0.08, 0.88, 0.09, 1.42);
       // Cyan wing stripe
@@ -614,40 +685,40 @@ export function createHoverCar(racerDef = {}, { isHero = false, lowDetail = fals
     for (const [key, s] of [['left', -1], ['right', 1]]) {
       const pivot = new THREE.Group();
       pivot.position.set(s * 0.62, 0.39, 1.05);
-      body.add(pivot);
+      procHull.add(pivot);
       addPart(pivot, boxGeo, accentMat, s * 0.08, 0.11, 0.25, 0.12, 0, -s * 0.18, 0.06, 0.24, 0.68);
       addPart(pivot, boxGeo, glowMat, s * 0.09, 0.22, 0.25, 0.12, 0, -s * 0.18, 0.03, 0.04, 0.62);
       flaps[key] = pivot;
     }
 
     // Cockpit Tub & Low Front Cowling (carefully sculpted so Little Bean's collar & pink bone tag stay unobstructed!)
-    addPart(body, boxGeo, darkMat, 0, 0.34, 0.08, 0, 0, 0, 0.64, 0.16, 0.95);
+    addPart(procHull, boxGeo, darkMat, 0, 0.34, 0.08, 0, 0, 0, 0.64, 0.16, 0.95);
     // Side cockpit bolsters
     for (const s of [-1, 1]) {
-      addPart(body, boxGeo, hullMat, s * 0.39, 0.44, 0.06, 0, 0, -s * 0.15, 0.14, 0.20, 1.10);
-      addPart(body, boxGeo, trimMat, s * 0.40, 0.55, 0.06, 0, 0, -s * 0.15, 0.06, 0.035, 1.02);
+      addPart(procHull, boxGeo, hullMat, s * 0.39, 0.44, 0.06, 0, 0, -s * 0.15, 0.14, 0.20, 1.10);
+      addPart(procHull, boxGeo, trimMat, s * 0.40, 0.55, 0.06, 0, 0, -s * 0.15, 0.06, 0.035, 1.02);
     }
     // Low front cowling lip (-Z of cockpit) + glowing cyan cockpit dash arc
-    addPart(body, boxGeo, hullMat, 0, 0.42, -0.52, 0.18, 0, 0, 0.68, 0.10, 0.32);
-    addPart(body, boxGeo, glowMat, 0, 0.47, -0.37, 0.25, 0, 0, 0.42, 0.03, 0.05);
+    addPart(procHull, boxGeo, hullMat, 0, 0.42, -0.52, 0.18, 0, 0, 0.68, 0.10, 0.32);
+    addPart(procHull, boxGeo, glowMat, 0, 0.47, -0.37, 0.25, 0, 0, 0.42, 0.03, 0.05);
 
     // Open-air wrap-around translucent windscreen (frames Little Bean without hiding her face/collar)
     const visorGeo = new THREE.CylinderGeometry(0.39, 0.42, 0.28, lowDetail ? 12 : 20, 1, true, Math.PI * 0.62, Math.PI * 0.76);
     const visor = new THREE.Mesh(visorGeo, canopyMat);
     visor.position.set(0, 0.54, -0.14);
     visor.rotation.x = 0.28;
-    body.add(visor);
+    procHull.add(visor);
 
     // Sporty rear headrest / roll-hoop behind Little Bean (+Z)
-    addPart(body, boxGeo, accentMat, 0, 0.57, 0.60, -0.22, 0, 0, 0.52, 0.28, 0.24);
-    addPart(body, boxGeo, hullMat, 0, 0.56, 0.92, -0.15, 0, 0, 0.68, 0.24, 0.72);
+    addPart(procHull, boxGeo, accentMat, 0, 0.57, 0.60, -0.22, 0, 0, 0.52, 0.28, 0.24);
+    addPart(procHull, boxGeo, hullMat, 0, 0.56, 0.92, -0.15, 0, 0, 0.68, 0.24, 0.72);
     // Rear twin stabilizer fins
     for (const s of [-1, 1]) {
-      addPart(body, boxGeo, hullMat, s * 0.46, 0.56, 1.38, -0.25, 0, s * 0.18, 0.07, 0.34, 0.85);
-      addPart(body, boxGeo, trimMat, s * 0.46, 0.72, 1.48, -0.25, 0, s * 0.18, 0.05, 0.05, 0.74);
+      addPart(procHull, boxGeo, hullMat, s * 0.46, 0.56, 1.38, -0.25, 0, s * 0.18, 0.07, 0.34, 0.85);
+      addPart(procHull, boxGeo, trimMat, s * 0.46, 0.72, 1.48, -0.25, 0, s * 0.18, 0.05, 0.05, 0.74);
     }
     // Rear high-speed spoiler bar
-    addPart(body, boxGeo, trimMat, 0, 0.76, 1.65, 0.12, 0, 0, 1.04, 0.045, 0.26);
+    addPart(procHull, boxGeo, trimMat, 0, 0.76, 1.65, 0.12, 0, 0, 1.04, 0.045, 0.26);
 
     // Twin Rear Plasma Thruster Nozzles (+Z) with polished chrome rings
     for (const s of [-1, 1]) {
@@ -685,48 +756,48 @@ export function createHoverCar(racerDef = {}, { isHero = false, lowDetail = fals
     const noseLen = arch === 'dart' || arch === 'interceptor' ? 1.55 : 1.15;
 
     // Underbody chassis
-    addPart(body, boxGeo, darkMat, 0, 0.16, 0.08, 0, 0, 0, wide ? 1.45 : 1.08, 0.15, 3.1);
+    addPart(procHull, boxGeo, darkMat, 0, 0.16, 0.08, 0, 0, 0, wide ? 1.45 : 1.08, 0.15, 3.1);
     // Main fuselage
-    addPart(body, boxGeo, hullMat, 0, 0.31, 0.15, 0, 0, 0, wide ? 1.18 : 0.86, 0.28, 2.55);
+    addPart(procHull, boxGeo, hullMat, 0, 0.31, 0.15, 0, 0, 0, wide ? 1.18 : 0.86, 0.28, 2.55);
 
     if (twinNose) {
       for (const s of [-1, 1]) {
-        addPart(body, boxGeo, hullMat, s * 0.48, 0.27, -1.05, 0, s * 0.04, 0, 0.34, 0.22, 1.55);
-        addPart(body, coneGeo, accentMat, s * 0.50, 0.26, -2.02, -Math.PI / 2, 0, 0, 0.18, 0.65, 0.14);
-        addPart(body, boxGeo, trimMat, s * 0.48, 0.39, -1.02, 0.03, 0, 0, 0.16, 0.03, 1.15);
+        addPart(procHull, boxGeo, hullMat, s * 0.48, 0.27, -1.05, 0, s * 0.04, 0, 0.34, 0.22, 1.55);
+        addPart(procHull, coneGeo, accentMat, s * 0.50, 0.26, -2.02, -Math.PI / 2, 0, 0, 0.18, 0.65, 0.14);
+        addPart(procHull, boxGeo, trimMat, s * 0.48, 0.39, -1.02, 0.03, 0, 0, 0.16, 0.03, 1.15);
       }
-      addPart(body, boxGeo, trimMat, 0, 0.28, -0.95, 0, 0, 0, 0.68, 0.12, 0.55);
+      addPart(procHull, boxGeo, trimMat, 0, 0.28, -0.95, 0, 0, 0, 0.68, 0.12, 0.55);
     } else {
-      addPart(body, coneGeo, hullMat, 0, 0.29, -1.55, -Math.PI / 2, 0, 0, 0.44, noseLen, 0.22);
-      addPart(body, boxGeo, trimMat, 0, 0.40, -1.22, 0.10, 0, 0, 0.26, 0.045, 1.25);
-      addPart(body, boxGeo, accentMat, 0, 0.28, -2.18, -Math.PI / 2, 0, 0, 0.14, 0.42, 0.10);
+      addPart(procHull, coneGeo, hullMat, 0, 0.29, -1.55, -Math.PI / 2, 0, 0, 0.44, noseLen, 0.22);
+      addPart(procHull, boxGeo, trimMat, 0, 0.40, -1.22, 0.10, 0, 0, 0.26, 0.045, 1.25);
+      addPart(procHull, boxGeo, accentMat, 0, 0.28, -2.18, -Math.PI / 2, 0, 0, 0.14, 0.42, 0.10);
     }
 
     // Wings by archetype
     const wingSpan = arch === 'delta' ? 1.15 : arch === 'heavy' ? 0.92 : 0.82;
     const sweep = arch === 'interceptor' ? 0.35 : arch === 'delta' ? -0.52 : -0.25;
     for (const s of [-1, 1]) {
-      addPart(body, boxGeo, hullMat, s * (0.58 + wingSpan * 0.4), 0.26, 0.42, 0, s * sweep, -s * 0.06, wingSpan, 0.09, 1.28);
-      addPart(body, boxGeo, trimMat, s * (0.58 + wingSpan * 0.45), 0.31, 0.45, 0, s * sweep, -s * 0.06, wingSpan * 0.65, 0.03, 0.82);
-      addPart(body, boxGeo, accentMat, s * (0.58 + wingSpan * 0.85), 0.35, 0.65, 0, 0, s * 0.25, 0.07, 0.32, 0.85);
-      addPart(body, boxGeo, glowMat, s * (0.58 + wingSpan * 0.88), 0.46, 0.66, 0, 0, s * 0.25, 0.03, 0.05, 0.78);
+      addPart(procHull, boxGeo, hullMat, s * (0.58 + wingSpan * 0.4), 0.26, 0.42, 0, s * sweep, -s * 0.06, wingSpan, 0.09, 1.28);
+      addPart(procHull, boxGeo, trimMat, s * (0.58 + wingSpan * 0.45), 0.31, 0.45, 0, s * sweep, -s * 0.06, wingSpan * 0.65, 0.03, 0.82);
+      addPart(procHull, boxGeo, accentMat, s * (0.58 + wingSpan * 0.85), 0.35, 0.65, 0, 0, s * 0.25, 0.07, 0.32, 0.85);
+      addPart(procHull, boxGeo, glowMat, s * (0.58 + wingSpan * 0.88), 0.46, 0.66, 0, 0, s * 0.25, 0.03, 0.05, 0.78);
 
       // Air-brake strakes
       const pivot = new THREE.Group();
       pivot.position.set(s * 0.56, 0.38, 1.05);
-      body.add(pivot);
+      procHull.add(pivot);
       addPart(pivot, boxGeo, accentMat, s * 0.07, 0.10, 0.22, 0.10, 0, -s * 0.16, 0.06, 0.22, 0.60);
       flaps[s < 0 ? 'left' : 'right'] = pivot;
     }
 
     // Sleek tinted canopy & dorsal fin
-    addPart(body, sphereGeo, canopyMat, 0, 0.46, -0.05, 0, 0, 0, 0.36, 0.22, 0.72);
+    addPart(procHull, sphereGeo, canopyMat, 0, 0.46, -0.05, 0, 0, 0, 0.36, 0.22, 0.72);
     if (arch === 'dart') {
-      addPart(body, boxGeo, accentMat, 0, 0.66, 0.95, -0.25, 0, 0, 0.07, 0.42, 0.95);
+      addPart(procHull, boxGeo, accentMat, 0, 0.66, 0.95, -0.25, 0, 0, 0.07, 0.42, 0.95);
     } else {
-      addPart(body, boxGeo, trimMat, 0, 0.72, 1.48, 0.10, 0, 0, 1.12, 0.045, 0.28);
+      addPart(procHull, boxGeo, trimMat, 0, 0.72, 1.48, 0.10, 0, 0, 1.12, 0.045, 0.28);
       for (const s of [-1, 1]) {
-        addPart(body, boxGeo, hullMat, s * 0.46, 0.54, 1.38, -0.18, 0, 0, 0.07, 0.32, 0.72);
+        addPart(procHull, boxGeo, hullMat, s * 0.46, 0.54, 1.38, -0.18, 0, 0, 0.07, 0.32, 0.72);
       }
     }
 
@@ -796,12 +867,47 @@ export function createHoverCar(racerDef = {}, { isHero = false, lowDetail = fals
 
   // Pilot: Little Bean in the Bone Falcon!
   let pilot = null;
+  let glbPilot = null;
   if (isHero || id === 'bean') {
     pilot = createLittleBean({ lowDetail });
     pilot.root.scale.setScalar(0.92);
     pilot.root.position.set(0, 0.25, 0.08);
     body.add(pilot.root);
+
+    // Upgrade to sculpted fal.ai Cyberpunk Little Bean GLB once loaded!
+    loadSculptedGlb('cyber-bean').then((tpl) => {
+      if (!tpl) return;
+      glbPilot = cloneSculpted(tpl, { targetLen: 1.04, yawOffset: Math.PI });
+      glbPilot.position.set(0, 0.78, -0.06);
+      body.add(glbPilot);
+      if (pilot?.root) pilot.root.visible = false;
+    });
   }
+
+  // Upgrade chassis to sculpted fal.ai 3D GLB hover-car once loaded!
+  const glbName =
+    arch === 'falcon'
+      ? 'bone-falcon'
+      : arch === 'delta' || arch === 'heavy'
+        ? 'rival-delta'
+        : 'rival-viper';
+  loadSculptedGlb(glbName).then((tpl) => {
+    if (!tpl) return;
+    const ship = cloneSculpted(tpl, {
+      targetLen: arch === 'falcon' ? 4.4 : 4.05,
+      tint: arch === 'falcon' ? null : c0,
+      yawOffset: arch === 'falcon' ? 0 : Math.PI,
+    });
+    ship.position.set(0, 0.06, 0.05);
+    body.add(ship);
+    procHull.visible = false;
+    // Tuck procedural nozzle rings slightly inside the sculpted ship's rear nacelles
+    for (const th of thrusters) {
+      th.nozzle.position.z = 1.38;
+      if (th.nozzle.children[0]) th.nozzle.children[0].visible = false;
+      if (th.nozzle.children[1]) th.nozzle.children[1].visible = false;
+    }
+  });
 
   const baseGlowColor = new THREE.Color(style.glow);
   const boostGlowColor = new THREE.Color('#ff4fa3');
@@ -910,8 +1016,14 @@ export function createHoverCar(racerDef = {}, { isHero = false, lowDetail = fals
     antiGravMat.color.copy(_colA);
     antiGravMat.opacity = 0.52 + 0.28 * Math.sin(t * 14 + phase) + (boosting ? 0.2 : 0);
 
-    // Update Little Bean pilot animations
-    if (pilot) {
+    // Update Little Bean pilot animations (procedural or sculpted GLB lean/head-turn)
+    if (glbPilot) {
+      const targetYaw = Math.PI - steer * 0.35;
+      const targetPitch = (boosting ? -0.10 : 0) + (carSnap.airborne ? 0.12 : 0) + Math.sin(t * 4.5) * 0.025;
+      glbPilot.rotation.y += (targetYaw - glbPilot.rotation.y) * Math.min(1, dt * 10);
+      glbPilot.rotation.x += (targetPitch - glbPilot.rotation.x) * Math.min(1, dt * 10);
+      glbPilot.rotation.z = -steer * 0.14;
+    } else if (pilot) {
       pilot.animate(carSnap, t, dt);
     }
 

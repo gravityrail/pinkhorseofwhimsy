@@ -120,6 +120,66 @@ let paused = false;
 let trackData = buildTrack(selectedTrack);
 let previewSnap = makeTitlePreviewSnapshot(trackData);
 let sim = null;
+let prevRaceSnap = null;
+let currRaceSnap = null;
+
+function lerpAngle(a, b, t) {
+  let d = b - a;
+  while (d > Math.PI) d -= Math.PI * 2;
+  while (d < -Math.PI) d += Math.PI * 2;
+  return a + d * t;
+}
+
+/**
+ * Smoothly interpolates between two fixed-timestep race snapshots so 60/120/144Hz
+ * rendering has zero fixed-step judder on hover-cars and chase cameras.
+ */
+function interpolateSnapshot(prev, curr, alpha) {
+  if (!prev || !curr || alpha >= 0.999 || prev.cars?.length !== curr.cars?.length) {
+    return curr;
+  }
+  const t = Math.max(0, Math.min(1, alpha));
+  const cars = new Array(curr.cars.length);
+  for (let i = 0; i < curr.cars.length; i++) {
+    const a = prev.cars[i];
+    const b = curr.cars[i];
+    // Snap cleanly across respawns or large teleports
+    const distSq = (b.x - a.x) ** 2 + (b.y - a.y) ** 2 + (b.z - a.z) ** 2;
+    if (distSq > 400 || a.respawning !== b.respawning) {
+      cars[i] = b;
+      continue;
+    }
+    const tx = a.tx + (b.tx - a.tx) * t;
+    const ty = a.ty + (b.ty - a.ty) * t;
+    const tz = a.tz + (b.tz - a.tz) * t;
+    const tL = Math.hypot(tx, ty, tz) || 1;
+    const nx = a.nx + (b.nx - a.nx) * t;
+    const ny = a.ny + (b.ny - a.ny) * t;
+    const nz = a.nz + (b.nz - a.nz) * t;
+    const nL = Math.hypot(nx, ny, nz) || 1;
+    const bx = a.bx + (b.bx - a.bx) * t;
+    const by = a.by + (b.by - a.by) * t;
+    const bz = a.bz + (b.bz - a.bz) * t;
+    const bL = Math.hypot(bx, by, bz) || 1;
+    cars[i] = {
+      ...b,
+      x: a.x + (b.x - a.x) * t,
+      y: a.y + (b.y - a.y) * t,
+      z: a.z + (b.z - a.z) * t,
+      d: a.d + (b.d - a.d) * t,
+      h: a.h + (b.h - a.h) * t,
+      tx: tx / tL, ty: ty / tL, tz: tz / tL,
+      nx: nx / nL, ny: ny / nL, nz: nz / nL,
+      bx: bx / bL, by: by / bL, bz: bz / bL,
+      relYaw: lerpAngle(a.relYaw || 0, b.relYaw || 0, t),
+      pitch: (a.pitch || 0) + ((b.pitch || 0) - (a.pitch || 0)) * t,
+      roll: (a.roll || 0) + ((b.roll || 0) - (a.roll || 0)) * t,
+      steer: (a.steer || 0) + ((b.steer || 0) - (a.steer || 0)) * t,
+      speed: (a.speed || 0) + ((b.speed || 0) - (a.speed || 0)) * t,
+    };
+  }
+  return { ...curr, cars };
+}
 
 let fps = 60;
 let fpsFrames = 0;
@@ -255,6 +315,8 @@ function startRace(trackId = selectedTrack, players = playerCount) {
   audio.setMusic(selectedTrack);
 
   const snap = sim.getSnapshot();
+  prevRaceSnap = snap;
+  currRaceSnap = snap;
   ui.updateHud(snap);
   scene.render(snap, FIXED_DT, reducedMotion);
 }
@@ -383,7 +445,8 @@ function drainSimEvents(snapshot) {
 function stepSimulation(dt) {
   if (!sim || mode !== 'race' || paused) return;
 
-  const prevSnap = sim.getSnapshot();
+  const prevSnap = currRaceSnap || sim.getSnapshot();
+  prevRaceSnap = prevSnap;
   const airStates = [];
   for (let i = 0; i < playerCount; i++) {
     const pCar = prevSnap.cars.find((c) => c.isPlayer && c.playerIndex === i);
@@ -394,6 +457,7 @@ function stepSimulation(dt) {
   sim.step(dt, inputs);
 
   const nextSnap = sim.getSnapshot();
+  currRaceSnap = nextSnap;
   drainSimEvents(nextSnap);
   audio.updateEngine(nextSnap.cars, paused || mode !== 'race');
   ui.updateHud(nextSnap);
@@ -427,8 +491,10 @@ function frame(now) {
     } else {
       pollInputs(playerCount, []);
     }
-    const snap = sim?.getSnapshot() || previewSnap;
-    scene.render(snap, paused ? 0 : dt, reducedMotion);
+    const rawSnap = currRaceSnap || sim?.getSnapshot() || previewSnap;
+    const alpha = paused ? 1 : accumulator / FIXED_DT;
+    const renderSnap = interpolateSnapshot(prevRaceSnap, rawSnap, alpha);
+    scene.render(renderSnap, paused ? 0 : dt, reducedMotion);
   } else if (mode === 'finish') {
     pollInputs(1, [false]);
     const snap = sim?.getSnapshot() || previewSnap;

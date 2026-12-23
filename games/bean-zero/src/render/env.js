@@ -1420,5 +1420,11 @@ export function buildEnvironment(scene, trackData, tier = 2) {
     disposables.length = 0;
   }
 
-  return { group, update, dispose };
+  function setSkyTexture(tex) {
+    if (skyDome) {
+      skyDome.visible = !tex;
+    }
+  }
+
+  return { group, update, setSkyTexture, dispose };
 }

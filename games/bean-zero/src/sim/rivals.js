@@ -9,15 +9,15 @@ function clamp(v, lo, hi) {
 
 export const RACERS = Object.freeze([
   { id: 'bean',   name: 'Little Bean', craft: 'Bone Falcon',   primary: '#ffffff', secondary: '#00e5ff', accent: '#ff4fa3', skill: 1.00 },
-  { id: 'tiger',  name: 'Tiger',       craft: 'Sun Striker',   primary: '#ff9500', secondary: '#26180a', accent: '#ffe14d', skill: 0.99 },
-  { id: 'pinky',  name: 'Pinky',       craft: 'Whimsy Nova',   primary: '#ff66b2', secondary: '#ffffff', accent: '#ffe6f2', skill: 0.98 },
-  { id: 'major',  name: 'Major',       craft: 'Ironhound',     primary: '#3a66ff', secondary: '#d8e4ff', accent: '#00ffd5', skill: 0.97 },
-  { id: 'nugget', name: 'Nugget',      craft: 'Gold Rush',     primary: '#ffd000', secondary: '#3b2400', accent: '#ff5500', skill: 0.96 },
-  { id: 'lola',   name: 'Lola',        craft: 'Violet Comet',  primary: '#9d4edd', secondary: '#f8e1ff', accent: '#00f5d4', skill: 0.95 },
-  { id: 'indigo', name: 'Indigo',      craft: 'Deep Mach',     primary: '#4b0082', secondary: '#00d9ff', accent: '#ff2a85', skill: 0.94 },
-  { id: 'dan',    name: 'Dan',         craft: 'Apex Silver',   primary: '#d9e2ec', secondary: '#1f2933', accent: '#38bdf8', skill: 0.93 },
-  { id: 'asa',    name: 'Asa',         craft: 'Emerald Viper', primary: '#10b981', secondary: '#064e3b', accent: '#a7f3d0', skill: 0.92 },
-  { id: 'griff',  name: 'Griff',       craft: 'Crimson Dart',  primary: '#ef4444', secondary: '#1c1917', accent: '#fbbf24', skill: 0.91 },
+  { id: 'tiger',  name: 'Tiger',       craft: 'Sun Striker',   primary: '#ff9500', secondary: '#26180a', accent: '#ffe14d', skill: 0.96 },
+  { id: 'pinky',  name: 'Pinky',       craft: 'Whimsy Nova',   primary: '#ff66b2', secondary: '#ffffff', accent: '#ffe6f2', skill: 0.94 },
+  { id: 'major',  name: 'Major',       craft: 'Ironhound',     primary: '#3a66ff', secondary: '#d8e4ff', accent: '#00ffd5', skill: 0.92 },
+  { id: 'nugget', name: 'Nugget',      craft: 'Gold Rush',     primary: '#ffd000', secondary: '#3b2400', accent: '#ff5500', skill: 0.90 },
+  { id: 'lola',   name: 'Lola',        craft: 'Violet Comet',  primary: '#9d4edd', secondary: '#f8e1ff', accent: '#00f5d4', skill: 0.89 },
+  { id: 'indigo', name: 'Indigo',      craft: 'Deep Mach',     primary: '#4b0082', secondary: '#00d9ff', accent: '#ff2a85', skill: 0.87 },
+  { id: 'dan',    name: 'Dan',         craft: 'Apex Silver',   primary: '#d9e2ec', secondary: '#1f2933', accent: '#38bdf8', skill: 0.85 },
+  { id: 'asa',    name: 'Asa',         craft: 'Emerald Viper', primary: '#10b981', secondary: '#064e3b', accent: '#a7f3d0', skill: 0.84 },
+  { id: 'griff',  name: 'Griff',       craft: 'Crimson Dart',  primary: '#ef4444', secondary: '#1c1917', accent: '#fbbf24', skill: 0.82 },
 ]);
 
 export class RivalDriver {
@@ -102,17 +102,27 @@ export class RivalDriver {
     const sharpCorner = Math.abs(fAhead.curvature) > 0.0052 || Math.abs(fFar.curvature) > 0.006;
     const drift = sharpCorner && Math.abs(yawErr) > 0.14;
 
-    // 7. Gentle rubber-banding pace factor (0.88 .. 1.10)
-    let paceFactor = 0.94 * (this.racerDef.skill || 0.95);
+    // 7. Competitive pack rubber-banding: rivals never rocket away when ahead of player,
+    //    and press hard when chasing from behind for thrilling wheel-to-wheel F-Zero battles.
+    let paceFactor = 0.92 * (this.racerDef.skill || 0.90);
+    let aheadOfPlayer = false;
     if (typeof leadPlayerProgress === 'number' && Number.isFinite(leadPlayerProgress)) {
-      const gapM = leadPlayerProgress - myProgress; // > 0 means player is ahead of this rival
-      paceFactor = clamp(paceFactor + gapM * 0.0014, 0.88, 1.10);
+      const gapM = leadPlayerProgress - myProgress; // > 0 means player is ahead; < 0 means rival is ahead
+      if (gapM < -12) {
+        aheadOfPlayer = true;
+        // Smoothly throttle rivals that pull too far ahead so the pack stays competitive
+        paceFactor = clamp(paceFactor + gapM * 0.0024, 0.66, 0.92);
+      } else if (gapM > 18) {
+        // Let trailing rivals surge back into contention
+        paceFactor = clamp(paceFactor + gapM * 0.0018, 0.84, 1.04);
+      }
     }
 
-    let gas = clamp(0.84 + (paceFactor - 0.88) * 0.72, 0.80, 1.0);
+    // Gas maps paceFactor cleanly (gas=0.66 -> ~75% cruise, gas=1.0 -> 100% cruise)
+    let gas = clamp(0.62 + (paceFactor - 0.66) * 1.0, 0.60, 1.0);
     let brake = 0;
-    if (Math.abs(fFar.curvature) > 0.0082 && car.speed > 125) {
-      gas = 0.72;
+    if (Math.abs(fFar.curvature) > 0.0078 && car.speed > 105) {
+      gas = Math.min(gas, 0.68);
     }
 
     // 8. Jump ramp boost & airborne pitch glide
@@ -122,17 +132,19 @@ export class RivalDriver {
       pitch = 0.78; // glide smoothly over chasms
     }
 
-    // Strategic boosting on straights, ramps, or when chasing player
+    // Only use voluntary straightaway boost when chasing player (never runaway when ahead!)
     if (
       this._boostBurstTimer <= 0 &&
-      car.energy > 58 &&
+      car.energy > 62 &&
       !car.airborne &&
-      (approachingJump || (Math.abs(fAhead.curvature) < 0.003 && paceFactor > 0.97))
+      (approachingJump || (!aheadOfPlayer && Math.abs(fAhead.curvature) < 0.003 && paceFactor > 0.98))
     ) {
-      this._boostBurstTimer = approachingJump ? 1.1 : 0.75;
+      this._boostBurstTimer = approachingJump ? 0.95 : 0.65;
     }
 
-    const boost = (this._boostBurstTimer > 0 && car.energy > 28) || (approachingJump && car.energy > 35 && car.speed < 110);
+    const boost =
+      (this._boostBurstTimer > 0 && car.energy > 30 && (!aheadOfPlayer || approachingJump)) ||
+      (approachingJump && car.energy > 35 && car.speed < 98);
 
     return {
       steer,

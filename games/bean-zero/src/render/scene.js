@@ -8,6 +8,9 @@ import { createHoverCar } from './models.js';
 import { buildEnvironment } from './env.js';
 import { EffectsManager } from './fx.js';
 import { createCyberEnvMap } from './pbr.js';
+import { CyberBloom } from './bloom.js';
+
+const BASE_URL = (typeof import.meta !== 'undefined' && import.meta.env && import.meta.env.BASE_URL) || '/';
 
 const _vPos = new THREE.Vector3();
 const _vT = new THREE.Vector3();
@@ -93,10 +96,17 @@ export class GameScene {
     this.scene.add(this.heroLight, this.heroRimCyan, this.heroRimPink, this.raceCarLight);
 
     this.envRT = null;
+    this.skyLoader = new THREE.TextureLoader();
+    this.bloom = null;
+    try {
+      this.bloom = new CyberBloom(this.renderer);
+    } catch {
+      this.bloom = null;
+    }
 
     this.camStates = [
-      { pos: new THREE.Vector3(), look: new THREE.Vector3(), up: new THREE.Vector3(0, 1, 0), fov: 62, init: false },
-      { pos: new THREE.Vector3(), look: new THREE.Vector3(), up: new THREE.Vector3(0, 1, 0), fov: 62, init: false },
+      { dir: new THREE.Vector3(0, 0, -1), up: new THREE.Vector3(0, 1, 0), backDist: 5.1, fov: 62, init: false },
+      { dir: new THREE.Vector3(0, 0, -1), up: new THREE.Vector3(0, 1, 0), backDist: 5.1, fov: 62, init: false },
     ];
 
     this.env = null;
@@ -125,6 +135,10 @@ export class GameScene {
     const dpr = typeof window !== 'undefined' ? (window.devicePixelRatio || 1) : 1;
     this.renderer.setPixelRatio(this.tuner.effectivePixelRatio(dpr));
     this.renderer.setSize(this.width, this.height, false);
+    if (this.bloom) {
+      const pr = this.renderer.getPixelRatio();
+      this.bloom.resize(Math.round(this.width * pr), Math.round(this.height * pr));
+    }
     this.fx.setViewportHeight(this.height);
   }
 
@@ -205,19 +219,55 @@ export class GameScene {
     if (this.envRT) {
       this.envRT.dispose();
       this.envRT = null;
+    this.skyLoader = new THREE.TextureLoader();
+    this.bloom = null;
+    try {
+      this.bloom = new CyberBloom(this.renderer);
+    } catch {
+      this.bloom = null;
+    }
       this.scene.environment = null;
     }
 
     if (trackData) {
-      // Bake per-track procedural cyberpunk HDR environment reflection map for shiny PBR metal & glass
+      const tid = trackData.id || 'city';
+      // Immediate procedural cyberpunk HDR environment reflection map (upgraded once painted skybox loads)
       try {
-        this.envRT = createCyberEnvMap(this.renderer, trackData.id || 'city');
+        this.envRT = createCyberEnvMap(this.renderer, tid);
         this.scene.environment = this.envRT.texture;
       } catch {
         this.scene.environment = null;
       }
 
-      this.fx.setTrackId(trackData.id || 'city');
+      // Async load painted 360° cyberpunk skybox -> upgrades both sky dome AND PMREM reflection map!
+      this.skyLoader.load(
+        `${BASE_URL}art/sky-${tid}.jpg`,
+        (tex) => {
+          if (this.trackData?.id !== tid) {
+            tex.dispose();
+            return;
+          }
+          tex.mapping = THREE.EquirectangularReflectionMapping;
+          tex.colorSpace = THREE.SRGBColorSpace;
+          this.scene.background = tex;
+          if (this.env?.setSkyTexture) this.env.setSkyTexture(tex);
+          try {
+            const pmrem = new THREE.PMREMGenerator(this.renderer);
+            pmrem.compileEquirectangularShader();
+            const rt = pmrem.fromEquirectangular(tex);
+            pmrem.dispose();
+            if (this.envRT) this.envRT.dispose();
+            this.envRT = rt;
+            this.scene.environment = rt.texture;
+          } catch {
+            // keep procedural env map
+          }
+        },
+        undefined,
+        () => {}
+      );
+
+      this.fx.setTrackId(tid);
       this.env = buildEnvironment(this.scene, trackData, this.tier);
       // Pre-create hero Bone Falcon + Little Bean so title showcase is ready immediately
       const heroSnap = makeDefaultSnap(trackData);
@@ -293,16 +343,32 @@ export class GameScene {
     _vPos.set(carSnap.x || 0, carSnap.y || 0, carSnap.z || 0);
 
     // Subtle yaw alignment toward craft heading
-    const yawLead = (carSnap.relYaw || 0) * 0.45;
+    const yawLead = (carSnap.relYaw || 0) * 0.42;
     _vDir.copy(_vT).multiplyScalar(Math.cos(yawLead)).addScaledVector(_vB, Math.sin(yawLead)).normalize();
 
-    const speedKmh = carSnap.speedKmh ?? (Math.max(0, carSnap.speed || 0) * 10.5);
-    const speedNorm = Math.min(1.4, speedKmh / 1200);
+    const speedKmh = carSnap.speedKmh ?? (Math.max(0, carSnap.speed || 0) * 10.8);
+    const speedNorm = Math.min(1.4, speedKmh / 1100);
     const boosting = !!(carSnap.boosting || carSnap.padBoost);
 
-    // Heroic tighter chase offset so Little Bean & Bone Falcon stay prominent even at 1700+ km/h
-    const backDist = 5.05 + (boosting ? 0.22 : 0) + Math.min(1, speedNorm) * 0.18;
-    const upDist = 2.10;
+    // Locked-distance chase camera: ship NEVER flies away from camera at high speed!
+    // Smoothly damps local heading, up-vector, and gentle boost pullback (5.05m -> 5.85m).
+    const targetBackDist = 5.05 + (boosting ? 0.58 : 0) + Math.min(1, speedNorm) * 0.22;
+    const upDist = 2.02;
+
+    if (!st.init) {
+      st.dir.copy(_vDir);
+      st.up.copy(_vN);
+      st.backDist = targetBackDist;
+      st.fov = 62;
+      st.init = true;
+    } else {
+      const kDir = 1 - Math.exp(-12 * dt);
+      const kUp = 1 - Math.exp(-9 * dt);
+      const kDist = 1 - Math.exp(-7 * dt);
+      st.dir.lerp(_vDir, kDir).normalize();
+      st.up.lerp(_vN, kUp).normalize();
+      st.backDist += (targetBackDist - st.backDist) * kDist;
+    }
 
     if (simState === 'countdown' && !reducedMotion) {
       // Sweep cleanly from front-3/4 grid hero shot around to chase cam as countdown finishes
@@ -310,55 +376,49 @@ export class GameScene {
       const sweepAngle = tNorm * Math.PI * 0.82;
       _vCamPos
         .copy(_vPos)
-        .addScaledVector(_vT, -Math.cos(sweepAngle) * (backDist * 0.92))
+        .addScaledVector(_vT, -Math.cos(sweepAngle) * (st.backDist * 0.92))
         .addScaledVector(_vB, Math.sin(sweepAngle) * 4.0)
-        .addScaledVector(_vN, upDist * (1 - tNorm * 0.20));
-      _vLook.copy(_vPos).addScaledVector(_vT, 3.5 * (1 - tNorm)).addScaledVector(_vN, 0.82);
+        .addScaledVector(st.up, upDist * (1 - tNorm * 0.20));
+      _vLook.copy(_vPos).addScaledVector(_vT, 3.5 * (1 - tNorm)).addScaledVector(st.up, 0.82);
     } else {
+      // Exact relative anchor to interpolated car position => zero longitudinal lag, zero judder!
       _vCamPos
         .copy(_vPos)
-        .addScaledVector(_vDir, -backDist)
-        .addScaledVector(_vN, upDist);
+        .addScaledVector(st.dir, -st.backDist)
+        .addScaledVector(st.up, upDist);
       _vLook
         .copy(_vPos)
-        .addScaledVector(_vDir, 12.5)
-        .addScaledVector(_vN, 0.80);
+        .addScaledVector(st.dir, 14.0)
+        .addScaledVector(st.up, 0.78);
     }
-
-    const posAlpha = st.init ? Math.min(1, dt * 15) : 1;
-    const upAlpha = st.init ? Math.min(1, dt * 10) : 1;
-    st.pos.lerp(_vCamPos, posAlpha);
-    st.look.lerp(_vLook, Math.min(1, dt * 17));
-    st.up.lerp(_vN, upAlpha).normalize();
-    st.init = true;
 
     // Keep chase camera cleanly above the banked track plane on crests/dips
     if (!carSnap.respawning && this.trackData?.sampleAt) {
-      const camFrame = this.trackData.sampleAt((carSnap.s ?? 0) - backDist);
+      const camFrame = this.trackData.sampleAt((carSnap.s ?? 0) - st.backDist);
       if (!camFrame.gap) {
-        const dx = st.pos.x - camFrame.x;
-        const dy = st.pos.y - camFrame.y;
-        const dz = st.pos.z - camFrame.z;
+        const dx = _vCamPos.x - camFrame.x;
+        const dy = _vCamPos.y - camFrame.y;
+        const dz = _vCamPos.z - camFrame.z;
         const clearance = dx * camFrame.nx + dy * camFrame.ny + dz * camFrame.nz;
         if (clearance < 1.35) {
           const lift = 1.35 - clearance;
-          st.pos.x += camFrame.nx * lift;
-          st.pos.y += camFrame.ny * lift;
-          st.pos.z += camFrame.nz * lift;
+          _vCamPos.x += camFrame.nx * lift;
+          _vCamPos.y += camFrame.ny * lift;
+          _vCamPos.z += camFrame.nz * lift;
         }
       }
     }
 
-    // Dynamic FOV: 62 deg -> 80 deg (gentler range when reducedMotion is enabled)
-    const maxExtraFov = reducedMotion ? 5 : 18;
-    const targetFov = 62 + Math.min(1, speedNorm * 0.68 + (boosting ? 0.32 : 0)) * maxExtraFov;
-    st.fov += (targetFov - st.fov) * Math.min(1, dt * 7);
+    // Dynamic FOV: 62 deg -> 76 deg (gentler range when reducedMotion is enabled)
+    const maxExtraFov = reducedMotion ? 4 : 14;
+    const targetFov = 62 + Math.min(1, speedNorm * 0.60 + (boosting ? 0.40 : 0)) * maxExtraFov;
+    st.fov += (targetFov - st.fov) * (1 - Math.exp(-7 * dt));
 
     cam.fov = st.fov;
     cam.aspect = aspect;
-    cam.position.copy(st.pos);
+    cam.position.copy(_vCamPos);
     cam.up.copy(st.up);
-    cam.lookAt(st.look);
+    cam.lookAt(_vLook);
     cam.updateProjectionMatrix();
   }
 
@@ -388,13 +448,23 @@ export class GameScene {
       model.update(snap, this.time, safeDt);
     }
 
+    const useBloom = false; // temporary check to isolate bloom vs GLB/skybox
+    const pr = this.renderer.getPixelRatio();
+
     if (this.mode === 'title') {
       this._updateTitleCamera(heroCar, reducedMotion);
       this.fx.updateTitleAtmosphere(heroCar, this.time, safeDt);
       this.fx.attachWeatherToCamera(this.titleCamera, 120, this.time, reducedMotion);
       this.renderer.setScissorTest(false);
-      this.renderer.setViewport(0, 0, this.width, this.height);
-      this.renderer.render(this.scene, this.titleCamera);
+      if (useBloom) {
+        this.renderer.setRenderTarget(this.bloom.main);
+        this.renderer.render(this.scene, this.titleCamera);
+        this.bloom.finish();
+      } else {
+        this.renderer.setRenderTarget(null);
+        this.renderer.setViewport(0, 0, this.width, this.height);
+        this.renderer.render(this.scene, this.titleCamera);
+      }
       return;
     }
 
@@ -435,13 +505,21 @@ export class GameScene {
         reducedMotion
       );
       this.renderer.setScissorTest(false);
-      this.renderer.setViewport(0, 0, this.width, this.height);
-      this.renderer.render(this.scene, this.cameras[0]);
+      if (useBloom) {
+        this.renderer.setRenderTarget(this.bloom.main);
+        this.renderer.render(this.scene, this.cameras[0]);
+        this.bloom.finish();
+      } else {
+        this.renderer.setRenderTarget(null);
+        this.renderer.setViewport(0, 0, this.width, this.height);
+        this.renderer.render(this.scene, this.cameras[0]);
+      }
     } else {
       // Split-screen: side-by-side when w >= h, stacked top/bottom when w < h
-      const w = this.width;
-      const h = this.height;
+      const w = useBloom ? this.bloom.main.width : this.width;
+      const h = useBloom ? this.bloom.main.height : this.height;
       const sideBySide = w >= h;
+      this.renderer.setRenderTarget(useBloom ? this.bloom.main : null);
       this.renderer.setScissorTest(true);
 
       for (let p = 0; p < 2; p++) {
@@ -479,6 +557,7 @@ export class GameScene {
       }
 
       this.renderer.setScissorTest(false);
+      if (useBloom) this.bloom.finish();
     }
   }
 
@@ -490,7 +569,18 @@ export class GameScene {
     if (this.envRT) {
       this.envRT.dispose();
       this.envRT = null;
+    this.skyLoader = new THREE.TextureLoader();
+    this.bloom = null;
+    try {
+      this.bloom = new CyberBloom(this.renderer);
+    } catch {
+      this.bloom = null;
+    }
       this.scene.environment = null;
+    }
+    if (this.bloom) {
+      this.bloom.dispose();
+      this.bloom = null;
     }
     this.fx.dispose();
     this._clearCars();

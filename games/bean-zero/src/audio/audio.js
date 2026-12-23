@@ -1,6 +1,7 @@
 import { MUSIC_TRACKS, midiToHz } from './music.js';
 
 const MUTE_KEY = 'bz-mute';
+const BASE_URL = (typeof import.meta !== 'undefined' && import.meta.env && import.meta.env.BASE_URL) || '/';
 
 function readMutedPref() {
   try {
@@ -40,6 +41,12 @@ class BeanZeroAudio {
     this._stepIndex = 0;
     this._nextNoteTime = 0;
     this._schedulerTimer = null;
+
+    // Real MP3/OGG music buffer cache & active source node (plays studio/Suno/AI tracks listed in public/music/manifest.json)
+    this._mp3Manifest = null; // Promise<object> | object
+    this._mp3Buffers = new Map(); // trackId -> AudioBuffer | 'missing' | Promise
+    this._mp3Source = null;
+    this._mp3Track = null;
 
     this.lastSfx = null;
     this.engineHz = 70;
@@ -166,8 +173,9 @@ class BeanZeroAudio {
       // Ignore autoplay lock errors before gesture
     }
     this.unlocked = this.ac.state === 'running';
-    if (this.currentTrack && !this._schedulerTimer) {
-      this._startScheduler();
+    if (this.currentTrack) {
+      if (!this._schedulerTimer) this._startScheduler();
+      if (!this._mp3Source) this._tryPlayMp3(this.currentTrack);
     }
     return this.unlocked;
   }
@@ -200,6 +208,85 @@ class BeanZeroAudio {
 
   setHurry(on) {
     this.hurry = Boolean(on);
+    if (this._mp3Source && this.ac) {
+      try {
+        this._mp3Source.playbackRate.setTargetAtTime(this.hurry ? 1.07 : 1.0, this.ac.currentTime, 0.15);
+      } catch {
+        // ignore
+      }
+    }
+  }
+
+  _stopMp3() {
+    if (this._mp3Source) {
+      try {
+        this._mp3Source.stop();
+        this._mp3Source.disconnect();
+      } catch {
+        // ignore
+      }
+      this._mp3Source = null;
+      this._mp3Track = null;
+    }
+  }
+
+  async _getManifest() {
+    if (!this._mp3Manifest) {
+      this._mp3Manifest = fetch(`${BASE_URL}music/manifest.json`)
+        .then((r) => (r.ok ? r.json() : { tracks: {} }))
+        .catch(() => ({ tracks: {} }));
+    }
+    return this._mp3Manifest;
+  }
+
+  async _tryPlayMp3(trackId) {
+    if (!trackId || !this.ac || !this.musicBus) return;
+    let cached = this._mp3Buffers.get(trackId);
+    if (cached === 'missing') return;
+
+    if (!cached) {
+      const loadPromise = (async () => {
+        try {
+          const manifest = await this._getManifest();
+          const relFile = manifest?.tracks?.[trackId];
+          if (!relFile) {
+            this._mp3Buffers.set(trackId, 'missing');
+            return 'missing';
+          }
+          const url = `${BASE_URL}music/${relFile}`;
+          const res = await fetch(url);
+          if (!res.ok) {
+            this._mp3Buffers.set(trackId, 'missing');
+            return 'missing';
+          }
+          const arr = await res.arrayBuffer();
+          const buf = await this.ac.decodeAudioData(arr);
+          this._mp3Buffers.set(trackId, buf);
+          return buf;
+        } catch {
+          this._mp3Buffers.set(trackId, 'missing');
+          return 'missing';
+        }
+      })();
+      this._mp3Buffers.set(trackId, loadPromise);
+      cached = await loadPromise;
+    } else if (typeof cached?.then === 'function') {
+      cached = await cached;
+    }
+
+    if (!cached || cached === 'missing' || this.currentTrack !== trackId) return;
+    if (this.ac.state !== 'running') return;
+    if (this._mp3Source && this._mp3Track === trackId) return;
+
+    this._stopMp3();
+    const src = this.ac.createBufferSource();
+    src.buffer = cached;
+    src.loop = trackId !== 'win';
+    src.playbackRate.value = this.hurry ? 1.07 : 1.0;
+    src.connect(this.musicBus);
+    src.start(0);
+    this._mp3Source = src;
+    this._mp3Track = trackId;
   }
 
   setMusic(trackId) {
@@ -208,6 +295,7 @@ class BeanZeroAudio {
 
     this.currentTrack = next;
     this._stepIndex = 0;
+    this._stopMp3();
 
     if (!next) {
       this._stopScheduler();
@@ -216,6 +304,7 @@ class BeanZeroAudio {
 
     this._ensureGraph();
     this._startScheduler();
+    this._tryPlayMp3(next);
   }
 
   _stopScheduler() {
@@ -250,7 +339,10 @@ class BeanZeroAudio {
       while (this._nextNoteTime < curTime + lookahead) {
         if (this.ac && this.ac.state === 'running') {
           this.unlocked = true;
-          this._scheduleStep(track, this._stepIndex, this._nextNoteTime, stepDur);
+          // Only play fallback procedural synth when a real MP3 track isn't actively playing
+          if (!this._mp3Source) {
+            this._scheduleStep(track, this._stepIndex, this._nextNoteTime, stepDur);
+          }
         }
         this.musicStepCount++;
         this._stepIndex = (this._stepIndex + 1) % track.steps;
