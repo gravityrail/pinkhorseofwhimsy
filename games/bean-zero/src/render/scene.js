@@ -7,6 +7,7 @@ import { TIERS, guessTier, forPlayers, Tuner } from './quality.js';
 import { createHoverCar } from './models.js';
 import { buildEnvironment } from './env.js';
 import { EffectsManager } from './fx.js';
+import { createCyberEnvMap } from './pbr.js';
 
 const _vPos = new THREE.Vector3();
 const _vT = new THREE.Vector3();
@@ -83,9 +84,15 @@ export class GameScene {
     ];
     this.scene.add(this.titleCamera, this.cameras[0], this.cameras[1]);
 
-    // Dedicated warm showcase fill light so Little Bean's face, collar & bone tag shine on all tracks
-    this.heroLight = new THREE.PointLight('#fff6e8', 4.5, 16, 1.4);
-    this.scene.add(this.heroLight);
+    // Dramatic 3-point cyberpunk showcase lighting rig for Little Bean & Bone Falcon + dynamic race car light
+    this.heroLight = new THREE.PointLight('#fff6ea', 5.2, 18, 1.3);
+    this.heroRimCyan = new THREE.PointLight('#00f5ff', 6.5, 16, 1.4);
+    this.heroRimPink = new THREE.PointLight('#ff2fa6', 6.0, 16, 1.4);
+    this.raceCarLight = new THREE.PointLight('#00f0ff', 5.5, 22, 1.5);
+    this.raceCarLight.visible = false;
+    this.scene.add(this.heroLight, this.heroRimCyan, this.heroRimPink, this.raceCarLight);
+
+    this.envRT = null;
 
     this.camStates = [
       { pos: new THREE.Vector3(), look: new THREE.Vector3(), up: new THREE.Vector3(0, 1, 0), fov: 62, init: false },
@@ -107,6 +114,8 @@ export class GameScene {
     if (this.mode === 'race') {
       this.camStates[0].init = false;
       this.camStates[1].init = false;
+    } else {
+      this.fx.reset();
     }
   }
 
@@ -193,7 +202,22 @@ export class GameScene {
     this._clearCars();
     this.trackData = trackData;
 
+    if (this.envRT) {
+      this.envRT.dispose();
+      this.envRT = null;
+      this.scene.environment = null;
+    }
+
     if (trackData) {
+      // Bake per-track procedural cyberpunk HDR environment reflection map for shiny PBR metal & glass
+      try {
+        this.envRT = createCyberEnvMap(this.renderer, trackData.id || 'city');
+        this.scene.environment = this.envRT.texture;
+      } catch {
+        this.scene.environment = null;
+      }
+
+      this.fx.setTrackId(trackData.id || 'city');
       this.env = buildEnvironment(this.scene, trackData, this.tier);
       // Pre-create hero Bone Falcon + Little Bean so title showcase is ready immediately
       const heroSnap = makeDefaultSnap(trackData);
@@ -234,13 +258,29 @@ export class GameScene {
     this.titleCamera.aspect = this.width / Math.max(1, this.height);
     this.titleCamera.updateProjectionMatrix();
 
-    // Keep hero showcase light just in front/above Little Bean
+    // Keep 3-point cyberpunk showcase rig framing Little Bean, her wrap-around visor & pink mohawk
     this.heroLight.visible = true;
     this.heroLight.position
       .copy(_vPos)
-      .addScaledVector(_vT, 2.2)
-      .addScaledVector(_vB, sideDist * 0.5)
-      .addScaledVector(_vN, 2.4);
+      .addScaledVector(_vT, 2.3)
+      .addScaledVector(_vB, sideDist * 0.45)
+      .addScaledVector(_vN, 2.5);
+
+    this.heroRimCyan.visible = true;
+    this.heroRimCyan.position
+      .copy(_vPos)
+      .addScaledVector(_vT, -1.6)
+      .addScaledVector(_vB, -2.4)
+      .addScaledVector(_vN, 1.9);
+
+    this.heroRimPink.visible = true;
+    this.heroRimPink.position
+      .copy(_vPos)
+      .addScaledVector(_vT, -1.2)
+      .addScaledVector(_vB, 2.6)
+      .addScaledVector(_vN, 1.6);
+
+    this.raceCarLight.visible = false;
   }
 
   _updateChaseCamera(camIdx, carSnap, simState, countdownTimer, dt, aspect, reducedMotion) {
@@ -335,11 +375,13 @@ export class GameScene {
       }
     }
 
+    const cars = simSnapshot?.cars?.length ? simSnapshot.cars : [makeDefaultSnap(this.trackData)];
+    const heroCar = cars.find((c) => c.id === 'bean' || c.playerIndex === 0) || cars[0];
+
     if (this.env) {
-      this.env.update(this.time, safeDt);
+      this.env.update(this.time, safeDt, heroCar);
     }
 
-    const cars = simSnapshot?.cars?.length ? simSnapshot.cars : [makeDefaultSnap(this.trackData)];
     for (let i = 0; i < cars.length; i++) {
       const snap = cars[i];
       const model = this._ensureCarModel(snap);
@@ -347,9 +389,9 @@ export class GameScene {
     }
 
     if (this.mode === 'title') {
-      const hero = cars.find((c) => c.id === 'bean' || c.playerIndex === 0) || cars[0];
-      this.fx.reset();
-      this._updateTitleCamera(hero, reducedMotion);
+      this._updateTitleCamera(heroCar, reducedMotion);
+      this.fx.updateTitleAtmosphere(heroCar, this.time, safeDt);
+      this.fx.attachWeatherToCamera(this.titleCamera, 120, this.time, reducedMotion);
       this.renderer.setScissorTest(false);
       this.renderer.setViewport(0, 0, this.width, this.height);
       this.renderer.render(this.scene, this.titleCamera);
@@ -357,6 +399,21 @@ export class GameScene {
     }
 
     this.heroLight.visible = false;
+    this.heroRimCyan.visible = false;
+    this.heroRimPink.visible = false;
+
+    // Dynamic headlight/thruster glow light riding with player 1's Bone Falcon
+    if (heroCar) {
+      this.raceCarLight.visible = true;
+      this.raceCarLight.position.set(
+        (heroCar.x || 0) + (heroCar.nx || 0) * 1.4,
+        (heroCar.y || 0) + (heroCar.ny || 1) * 1.4,
+        (heroCar.z || 0) + (heroCar.nz || 0) * 1.4
+      );
+      this.raceCarLight.color.set(heroCar.padBoost ? '#ffe055' : heroCar.boosting ? '#ff2fa6' : '#00f0ff');
+      this.raceCarLight.intensity = (heroCar.boosting || heroCar.padBoost) ? 9.5 : 5.5;
+    }
+
     this.fx.update(cars, this.carModels, this.time, safeDt);
 
     const players = [];
@@ -369,6 +426,7 @@ export class GameScene {
       const p0 = players[0];
       const aspect = this.width / Math.max(1, this.height);
       this._updateChaseCamera(0, p0, simSnapshot?.state, simSnapshot?.countdownTimer, safeDt, aspect, reducedMotion);
+      this.fx.attachWeatherToCamera(this.cameras[0], p0.speedKmh || 0, this.time, reducedMotion);
       this.fx.attachSpeedLinesToCamera(
         this.cameras[0],
         p0.speedKmh || 0,
@@ -406,6 +464,7 @@ export class GameScene {
 
         const aspect = vw / Math.max(1, vh);
         this._updateChaseCamera(p, snap, simSnapshot?.state, simSnapshot?.countdownTimer, safeDt, aspect, reducedMotion);
+        this.fx.attachWeatherToCamera(this.cameras[p], snap.speedKmh || 0, this.time, reducedMotion);
         this.fx.attachSpeedLinesToCamera(
           this.cameras[p],
           snap.speedKmh || 0,
@@ -427,6 +486,11 @@ export class GameScene {
     if (this.env) {
       this.env.dispose();
       this.env = null;
+    }
+    if (this.envRT) {
+      this.envRT.dispose();
+      this.envRT = null;
+      this.scene.environment = null;
     }
     this.fx.dispose();
     this._clearCars();

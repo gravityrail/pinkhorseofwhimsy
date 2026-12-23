@@ -5,6 +5,7 @@
 
 import * as THREE from 'three';
 import { TIERS } from './quality.js';
+import { getSharedPBR } from './pbr.js';
 
 function seededRng(seed) {
   let a = seed >>> 0;
@@ -339,6 +340,7 @@ function buildTrackMeshes(trackData, trackId, uniforms, disposables) {
   deckGeo.setAttribute('aRamp', new THREE.Float32BufferAttribute(deckRamp, 1));
   deckGeo.setIndex(deckIdx);
 
+  const pbr = getSharedPBR();
   const trackMode = trackId === 'space' ? 2 : trackId === 'planet' ? 1 : 0;
   const roadMat = new THREE.ShaderMaterial({
     uniforms: {
@@ -347,6 +349,8 @@ function buildTrackMeshes(trackData, trackId, uniforms, disposables) {
       uMode: { value: trackMode },
       uFogColor: uniforms.uFogColor,
       uFogDensity: uniforms.uFogDensity,
+      uCarPos: uniforms.uCarPos,
+      uCarColor: uniforms.uCarColor,
     },
     vertexShader: /* glsl */ `
       attribute float aPit;
@@ -357,6 +361,8 @@ function buildTrackMeshes(trackData, trackId, uniforms, disposables) {
       varying float vCurv;
       varying float vRamp;
       varying vec3 vNorm;
+      varying vec3 vWorldPos;
+      varying vec3 vWorldNorm;
       varying float vDepth;
       void main() {
         vUv = uv;
@@ -364,7 +370,10 @@ function buildTrackMeshes(trackData, trackId, uniforms, disposables) {
         vCurv = aCurv;
         vRamp = aRamp;
         vNorm = normalize(normalMatrix * normal);
-        vec4 mvPos = modelViewMatrix * vec4(position, 1.0);
+        vec4 wPos = modelMatrix * vec4(position, 1.0);
+        vWorldPos = wPos.xyz;
+        vWorldNorm = normalize(mat3(modelMatrix) * normal);
+        vec4 mvPos = viewMatrix * wPos;
         vDepth = -mvPos.z;
         gl_Position = projectionMatrix * mvPos;
       }
@@ -375,11 +384,15 @@ function buildTrackMeshes(trackData, trackId, uniforms, disposables) {
       uniform float uMode;
       uniform vec3 uFogColor;
       uniform float uFogDensity;
+      uniform vec3 uCarPos;
+      uniform vec3 uCarColor;
       varying vec2 vUv;
       varying float vPit;
       varying float vCurv;
       varying float vRamp;
       varying vec3 vNorm;
+      varying vec3 vWorldPos;
+      varying vec3 vWorldNorm;
       varying float vDepth;
 
       vec3 hsv2rgb(vec3 c) {
@@ -388,78 +401,139 @@ function buildTrackMeshes(trackData, trackId, uniforms, disposables) {
         return c.z * mix(K.xxx, clamp(p - K.xxx, 0.0, 1.0), c.y);
       }
 
+      float hash21(vec2 p) {
+        p = fract(p * vec2(123.34, 456.21));
+        p += dot(p, p + 45.32);
+        return fract(p.x * p.y);
+      }
+
+      float vnoise(vec2 p) {
+        vec2 i = floor(p);
+        vec2 f = fract(p);
+        f = f * f * (3.0 - 2.0 * f);
+        float a = hash21(i);
+        float b = hash21(i + vec2(1.0, 0.0));
+        float c = hash21(i + vec2(0.0, 1.0));
+        float d = hash21(i + vec2(1.0, 1.0));
+        return mix(mix(a, b, f.x), mix(c, d, f.x), f.y);
+      }
+
       void main() {
         float u = vUv.x; // 0..1 across width
         float s = vUv.y; // meters along track
         float edge = min(u, 1.0 - u);
 
+        vec3 V = normalize(cameraPosition - vWorldPos);
+        vec3 N = normalize(vWorldNorm);
+        float NdotV = max(0.02, dot(N, V));
+        float fresnel = pow(1.0 - NdotV, 3.2);
+
         vec3 baseCol;
         vec3 lineCol;
         vec3 warnCol;
+        float wetness = 0.0;
 
         if (uMode > 1.5) {
-          // Rainbow Orbital: vibrant iridescent prism + dark translucent readability grid
+          // Rainbow Orbital: iridescent holographic prism + metallic hex-glass reflection
           float hue = fract(u * 0.85 + s * 0.0085 - uTime * 0.14);
-          vec3 rainbow = hsv2rgb(vec3(hue, 0.86, 0.96));
+          vec3 rainbow = hsv2rgb(vec3(hue, 0.88, 0.96));
           float shimmer = 0.86 + 0.14 * sin(s * 0.35 - uTime * 4.0 + u * 6.283);
-          baseCol = mix(vec3(0.08, 0.10, 0.24), rainbow * shimmer, 0.72);
-          lineCol = vec3(0.92, 0.98, 1.0);
+          float grid = smoothstep(0.06, 0.0, abs(fract(u * 12.0) - 0.5)) + smoothstep(0.06, 0.0, abs(fract(s * 0.35) - 0.5));
+          baseCol = mix(vec3(0.06, 0.08, 0.22), rainbow * shimmer, 0.72);
+          baseCol += vec3(0.35, 0.65, 1.0) * clamp(grid, 0.0, 1.0) * 0.14;
+          lineCol = vec3(0.95, 0.99, 1.0);
           warnCol = vec3(1.0, 0.92, 0.25);
+          wetness = 0.65;
         } else if (uMode > 0.5) {
-          // Crimson Mesa: armored terracotta-basalt canyon track
-          float panel = step(0.93, fract(s * 0.14)) * 0.12;
-          baseCol = vec3(0.18, 0.11, 0.10) + vec3(0.10, 0.05, 0.03) * panel;
-          lineCol = vec3(1.0, 0.72, 0.24);
+          // Crimson Mesa: armored metallic-basalt canyon highway with fine desert grit & sun glint
+          float panel = step(0.93, fract(s * 0.14)) * 0.14;
+          float grit = vnoise(vec2(u * 42.0, s * 1.8)) * 0.06;
+          baseCol = vec3(0.15, 0.09, 0.09) + vec3(0.11, 0.06, 0.04) * panel + vec3(grit * 0.9, grit * 0.45, grit * 0.3);
+          lineCol = vec3(1.0, 0.74, 0.24);
           warnCol = vec3(1.0, 0.26, 0.20);
+          wetness = 0.25;
         } else {
-          // Neon Metropolis: sleek dark cyber asphalt
+          // Neon Metropolis: rain-slicked wet cyberpunk asphalt with puddles & neon mirror reflections!
           float tile = step(0.94, fract(s * 0.18)) * 0.09;
-          baseCol = vec3(0.065, 0.085, 0.15) + vec3(0.04, 0.08, 0.14) * tile;
-          lineCol = vec3(0.0, 0.92, 1.0);
-          warnCol = vec3(1.0, 0.30, 0.65);
+          float grain = vnoise(vec2(u * 65.0, s * 3.2)) * 0.045;
+          float puddleN = vnoise(vec2(u * 5.5, s * 0.075)) * 0.65 + vnoise(vec2(u * 13.0, s * 0.21)) * 0.35;
+          wetness = smoothstep(0.32, 0.68, puddleN);
+          // Subtle animated raindrop ripple shimmer inside puddles
+          vec2 ripCell = vec2(u * 26.0, s * 1.1);
+          float ripPhase = fract(uTime * 2.6 + hash21(floor(ripCell)));
+          float ripDist = length(fract(ripCell) - 0.5);
+          float ripple = smoothstep(0.06, 0.0, abs(ripDist - ripPhase * 0.45)) * (1.0 - ripPhase) * wetness;
+
+          baseCol = vec3(0.042, 0.056, 0.115) + vec3(0.035, 0.07, 0.13) * tile + vec3(grain * 0.5, grain * 0.65, grain);
+          // Darken wet puddles slightly then add sharp cyberpunk neon reflections
+          baseCol *= mix(1.0, 0.68, wetness);
+          float reflBand1 = pow(max(0.0, sin(s * 0.09 + u * 7.5 + sin(s * 0.03) * 2.0)), 6.0);
+          float reflBand2 = pow(max(0.0, cos(s * 0.12 - u * 9.0 + 1.2)), 6.0);
+          vec3 neonRefl = vec3(0.0, 0.92, 1.0) * reflBand1 * 0.65 + vec3(1.0, 0.22, 0.68) * reflBand2 * 0.62;
+          // Edge-neon mirror bounce onto wet asphalt
+          float edgeRefl = smoothstep(0.28, 0.02, edge) * (0.35 + 0.65 * wetness);
+          vec3 edgeNeon = mix(vec3(0.0, 0.95, 1.0), vec3(1.0, 0.24, 0.68), step(0.5, u));
+          baseCol += (neonRefl * (0.28 + 0.72 * fresnel) * (0.35 + 0.85 * wetness));
+          baseCol += edgeNeon * edgeRefl * (0.24 + 0.45 * fresnel);
+          baseCol += vec3(0.45, 0.88, 1.0) * ripple * 0.24;
+
+          lineCol = vec3(0.0, 0.95, 1.0);
+          warnCol = vec3(1.0, 0.24, 0.68);
         }
 
         // Crisp lane dividers at 0.25, 0.75 & directional centerline chevrons
         float lane = smoothstep(0.014, 0.004, abs(u - 0.25)) + smoothstep(0.014, 0.004, abs(u - 0.75));
-        baseCol = mix(baseCol, lineCol * 0.55, clamp(lane, 0.0, 1.0) * 0.65);
+        baseCol = mix(baseCol, lineCol * 0.68, clamp(lane, 0.0, 1.0) * 0.72);
 
         // Centerline speed dashes (chevron-angled forward)
         float centerDist = abs(u - 0.5);
         float chevS = fract((s + centerDist * 14.0) * 0.12);
         float centerDash = smoothstep(0.028, 0.008, centerDist) * step(0.42, chevS);
-        baseCol = mix(baseCol, lineCol, centerDash * 0.85);
+        baseCol = mix(baseCol, lineCol * 1.15, centerDash * 0.88);
 
         // Crisp bright outer edge strips for high-speed corner visibility
         float outerStripe = smoothstep(0.048, 0.022, edge);
         float curbPat = step(0.5, fract(s * 0.22));
         float sharpTurn = smoothstep(0.012, 0.032, abs(vCurv));
         vec3 edgeCol = mix(lineCol, mix(warnCol, vec3(1.0, 0.95, 0.3), curbPat), sharpTurn * 0.85);
-        baseCol = mix(baseCol, edgeCol, outerStripe * 0.92);
+        baseCol = mix(baseCol, edgeCol * 1.15, outerStripe * 0.94);
 
         // Pit recharge energy zone
         if (vPit > 0.05) {
           float pitPulse = 0.55 + 0.45 * sin(s * 0.6 - uTime * 9.0);
           float pitStrip = smoothstep(0.32, 0.04, abs(u - 0.16)) + smoothstep(0.32, 0.04, abs(u - 0.84));
-          vec3 pitCol = vec3(0.05, 1.0, 0.75);
-          baseCol = mix(baseCol, pitCol * (0.85 + 0.4 * pitPulse), clamp(pitStrip, 0.0, 1.0) * 0.78 * vPit);
+          vec3 pitCol = vec3(0.05, 1.0, 0.78);
+          baseCol = mix(baseCol, pitCol * (0.9 + 0.45 * pitPulse), clamp(pitStrip, 0.0, 1.0) * 0.82 * vPit);
         }
 
         // Jump ramp chevrons (pointing forward)
         if (vRamp > 0.02) {
           float rChev = step(0.45, fract((s + abs(u - 0.5) * 20.0) * 0.28 - uTime * 2.5));
-          baseCol = mix(baseCol, vec3(1.0, 0.65, 0.15), rChev * 0.75 * clamp(vRamp * 3.0, 0.0, 1.0));
+          baseCol = mix(baseCol, vec3(1.0, 0.65, 0.15), rChev * 0.80 * clamp(vRamp * 3.0, 0.0, 1.0));
         }
 
-        // Start / finish checkered threshold line near s = 0
+        // Start / finish checkered threshold line near s = 0 (wet reflective checkered chrome)
         float dStart = min(s, uLength - s);
         if (dStart < 4.5) {
           float check = mod(floor(u * 16.0) + floor(dStart * 1.1), 2.0);
-          vec3 chkCol = mix(vec3(0.08, 0.1, 0.18), vec3(1.0, 0.98, 0.95), check);
-          baseCol = mix(baseCol, chkCol, 0.85);
+          vec3 chkCol = mix(vec3(0.06, 0.08, 0.16), vec3(0.96, 0.98, 1.0), check);
+          baseCol = mix(baseCol, chkCol, 0.82);
         }
 
-        // Subtle directional shading + distance fog
-        float shade = 0.72 + 0.28 * max(0.0, vNorm.y);
+        // Realistic directional + grazing PBR specular sheen + dynamic hover-car plasma/headlight pool
+        vec3 L = normalize(vec3(0.35, 0.85, 0.42));
+        vec3 H = normalize(L + V);
+        float spec = pow(max(0.0, dot(N, H)), mix(24.0, 96.0, wetness));
+        vec3 specCol = uMode > 0.5 && uMode < 1.5 ? vec3(1.0, 0.82, 0.55) : vec3(0.65, 0.92, 1.0);
+        baseCol += specCol * spec * (0.18 + 0.62 * wetness);
+
+        // Dynamic hero hover-car underglow & headlight reflection on track
+        float carDist = length(vWorldPos - uCarPos);
+        float carPool = exp(-carDist * carDist * 0.016);
+        baseCol += uCarColor * carPool * (0.45 + 0.75 * wetness);
+
+        // Subtle directional shading + atmospheric exponential fog
+        float shade = 0.76 + 0.24 * max(0.0, vNorm.y);
         vec3 col = baseCol * shade;
         float fogFactor = 1.0 - exp(-uFogDensity * uFogDensity * vDepth * vDepth);
         col = mix(col, uFogColor, clamp(fogFactor, 0.0, 1.0));
@@ -478,10 +552,12 @@ function buildTrackMeshes(trackData, trackId, uniforms, disposables) {
   hullGeo.setAttribute('position', new THREE.Float32BufferAttribute(hullPos, 3));
   hullGeo.setAttribute('normal', new THREE.Float32BufferAttribute(hullNorm, 3));
   hullGeo.setIndex(hullIdx);
-  const hullMat = new THREE.MeshStandardMaterial({
-    color: trackId === 'planet' ? '#3a221d' : '#14192b',
-    roughness: 0.48,
-    metalness: 0.55,
+  const hullMat = new THREE.MeshPhysicalMaterial({
+    color: trackId === 'planet' ? '#3a221d' : '#182034',
+    roughness: 0.28,
+    metalness: 0.86,
+    clearcoat: 0.8,
+    envMapIntensity: 1.8,
     emissive: trackId === 'space' ? '#1c154a' : '#080c1a',
     emissiveIntensity: 0.45,
   });
@@ -489,19 +565,22 @@ function buildTrackMeshes(trackData, trackId, uniforms, disposables) {
   group.add(hullMesh);
   disposables.push(hullGeo, hullMat);
 
-  // Guardrails mesh
+  // Guardrails mesh — shiny metallic chrome barriers with neon top glow
   if (railPos.length > 0) {
     const railGeo = new THREE.BufferGeometry();
     railGeo.setAttribute('position', new THREE.Float32BufferAttribute(railPos, 3));
     railGeo.setAttribute('normal', new THREE.Float32BufferAttribute(railNorm, 3));
     railGeo.setAttribute('color', new THREE.Float32BufferAttribute(railColor, 3));
     railGeo.setIndex(railIdx);
-    const railMat = new THREE.MeshStandardMaterial({
+    const railMat = new THREE.MeshPhysicalMaterial({
       vertexColors: true,
-      roughness: 0.25,
-      metalness: 0.45,
-      emissive: trackId === 'city' ? '#082038' : trackId === 'planet' ? '#36160c' : '#1e1a44',
-      emissiveIntensity: 0.5,
+      roughness: 0.14,
+      metalness: 0.88,
+      clearcoat: 1.0,
+      clearcoatRoughness: 0.06,
+      envMapIntensity: 2.1,
+      emissive: trackId === 'city' ? '#0e2846' : trackId === 'planet' ? '#421a0e' : '#261e58',
+      emissiveIntensity: 0.65,
     });
     const railMesh = new THREE.Mesh(railGeo, railMat);
     group.add(railMesh);
@@ -602,7 +681,17 @@ function buildTrackMeshes(trackData, trackId, uniforms, disposables) {
     const span = (f0.width || 20) + 2.4;
     const h = 9.5;
     const pCol = trackId === 'planet' ? '#ff9438' : trackId === 'space' ? '#c880ff' : '#00e5ff';
-    const pillarMat = new THREE.MeshStandardMaterial({ color: '#1b2238', metalness: 0.7, roughness: 0.25 });
+    const pillarMat = new THREE.MeshPhysicalMaterial({
+      color: '#202a44',
+      metalness: 0.92,
+      roughness: 0.16,
+      clearcoat: 1.0,
+      clearcoatRoughness: 0.08,
+      bumpMap: pbr.hullBump,
+      bumpScale: 0.02,
+      roughnessMap: pbr.hullRoughness,
+      envMapIntensity: 2.0,
+    });
     const trimMat = new THREE.MeshBasicMaterial({ color: pCol });
     const pillarGeo = new THREE.BoxGeometry(1.1, h, 1.4);
     const beamGeo = new THREE.BoxGeometry(span + 1.8, 1.1, 1.6);
@@ -736,8 +825,8 @@ export function buildEnvironment(scene, trackData, tier = 2) {
   const cz = (minZ + maxZ) * 0.5;
   const spanR = Math.max(220, Math.hypot(maxX - minX, maxZ - minZ) * 0.55);
 
-  const fogColor = id === 'planet' ? '#4a1d26' : id === 'space' ? '#050618' : '#0c0924';
-  const fogDensity = id === 'space' ? 0.00055 : id === 'planet' ? 0.00115 : 0.00125;
+  const fogColor = id === 'planet' ? '#4f1e28' : id === 'space' ? '#06071c' : '#0a0822';
+  const fogDensity = id === 'space' ? 0.00062 : id === 'planet' ? 0.00142 : 0.00168;
   scene.fog = new THREE.FogExp2(fogColor, fogDensity);
   scene.background = new THREE.Color(fogColor);
 
@@ -745,7 +834,10 @@ export function buildEnvironment(scene, trackData, tier = 2) {
     uTime: { value: 0 },
     uFogColor: { value: new THREE.Color(fogColor) },
     uFogDensity: { value: fogDensity },
+    uCarPos: { value: new THREE.Vector3(0, 0, 0) },
+    uCarColor: { value: new THREE.Color('#00f0ff') },
   };
+  const pbr = getSharedPBR();
 
   // --- Lighting ---
   if (id === 'city') {
@@ -827,18 +919,21 @@ export function buildEnvironment(scene, trackData, tier = 2) {
     group.add(floor);
     disposables.push(floorGeo, floorMat);
 
-    // 2. Instanced Neon Skyscrapers with procedural lit-window texture
+    // 2. Instanced Reflective Glass-and-Steel Neon Skyscrapers
     const winTex = createSkyWindowTexture();
     const bCount = tierCfg.buildingCount;
     const bGeo = new THREE.BoxGeometry(1, 1, 1);
-    const bMat = new THREE.MeshStandardMaterial({
-      color: '#1b2645',
+    const bMat = new THREE.MeshPhysicalMaterial({
+      color: '#192646',
       map: winTex,
       emissive: '#ffffff',
       emissiveMap: winTex,
-      emissiveIntensity: 0.95,
-      roughness: 0.35,
-      metalness: 0.55,
+      emissiveIntensity: 1.15,
+      roughness: 0.16,
+      metalness: 0.82,
+      clearcoat: 0.9,
+      clearcoatRoughness: 0.1,
+      envMapIntensity: 1.9,
     });
     const buildings = new THREE.InstancedMesh(bGeo, bMat, bCount);
     const beaconGeo = new THREE.BoxGeometry(1.04, 0.035, 1.04);
@@ -909,7 +1004,38 @@ export function buildEnvironment(scene, trackData, tier = 2) {
     }
     disposables.push(archGeo, archMatC, archMatM);
 
-    // 4. Flying Sky-Traffic Light Streaks
+    // 4. Sweeping Volumetric Cyberpunk Rooftop Searchlights slicing through the neon fog
+    const searchGeo = new THREE.ConeGeometry(16, 260, 14, 1, true);
+    searchGeo.translate(0, 130, 0);
+    const searchMatC = new THREE.MeshBasicMaterial({
+      color: '#00e5ff',
+      transparent: true,
+      opacity: 0.075,
+      blending: THREE.AdditiveBlending,
+      depthWrite: false,
+      side: THREE.DoubleSide,
+    });
+    const searchMatM = new THREE.MeshBasicMaterial({
+      color: '#ff2fa6',
+      transparent: true,
+      opacity: 0.075,
+      blending: THREE.AdditiveBlending,
+      depthWrite: false,
+      side: THREE.DoubleSide,
+    });
+    const searchBeams = [];
+    for (let i = 0; i < 10; i++) {
+      const a = (i / 10) * Math.PI * 2 + 0.3;
+      const rad = spanR * (0.65 + (i % 3) * 0.25);
+      const beam = new THREE.Mesh(searchGeo, i % 2 === 0 ? searchMatC : searchMatM);
+      beam.position.set(cx + Math.cos(a) * rad, minY - 10, cz + Math.sin(a) * rad);
+      beam.rotation.z = (i % 2 === 0 ? 1 : -1) * 0.28;
+      group.add(beam);
+      searchBeams.push({ mesh: beam, baseA: a, phase: i * 1.17 });
+    }
+    disposables.push(searchGeo, searchMatC, searchMatM);
+
+    // 5. Flying Sky-Traffic Light Streaks
     const trafN = 64;
     const trafGeo = new THREE.BoxGeometry(0.65, 0.45, 7.5);
     const trafMat = new THREE.MeshBasicMaterial({ color: '#ffffff' });
@@ -928,6 +1054,11 @@ export function buildEnvironment(scene, trackData, tier = 2) {
     group.add(trafMesh);
     disposables.push(trafGeo, trafMat);
     updaters.push((t) => {
+      for (let i = 0; i < searchBeams.length; i++) {
+        const sb = searchBeams[i];
+        sb.mesh.rotation.x = Math.sin(t * 0.38 + sb.phase) * 0.32;
+        sb.mesh.rotation.z = Math.cos(t * 0.29 + sb.phase) * 0.32;
+      }
       for (let i = 0; i < trafN; i++) {
         const td = trafData[i];
         const a = td.phase + t * td.speed;
@@ -1014,7 +1145,14 @@ export function buildEnvironment(scene, trackData, tier = 2) {
     // 3. Instanced Stratified Terracotta Mesas & Rock Spires
     const rCount = tierCfg.rockCount;
     const mesaGeo = new THREE.CylinderGeometry(0.62, 1.0, 1.0, 7);
-    const mesaMat = new THREE.MeshStandardMaterial({ color: '#b55436', roughness: 0.88, metalness: 0.06, flatShading: true });
+    const mesaMat = new THREE.MeshStandardMaterial({
+      color: '#b55436',
+      roughness: 0.86,
+      metalness: 0.08,
+      bumpMap: pbr.rockBump,
+      bumpScale: 0.65,
+      flatShading: true,
+    });
     const mesas = new THREE.InstancedMesh(mesaGeo, mesaMat, rCount);
     const dummy = new THREE.Object3D();
     const cMesa = new THREE.Color();
@@ -1177,7 +1315,17 @@ export function buildEnvironment(scene, trackData, tier = 2) {
     const station = new THREE.Group();
     station.position.set(cx, cy + 48, cz);
     const stRingGeo = new THREE.TorusGeometry(spanR * 0.46, 12, 16, 64);
-    const stMetalMat = new THREE.MeshStandardMaterial({ color: '#cfd9ec', metalness: 0.75, roughness: 0.25 });
+    const stMetalMat = new THREE.MeshPhysicalMaterial({
+      color: '#dce8ff',
+      metalness: 0.94,
+      roughness: 0.14,
+      clearcoat: 1.0,
+      clearcoatRoughness: 0.06,
+      bumpMap: pbr.hullBump,
+      bumpScale: 0.04,
+      roughnessMap: pbr.hullRoughness,
+      envMapIntensity: 2.2,
+    });
     const stGlowMat = new THREE.MeshBasicMaterial({ color: '#00e5ff' });
     const stPinkMat = new THREE.MeshBasicMaterial({ color: '#ff4fa3' });
     const stSolarMat = new THREE.MeshStandardMaterial({ color: '#183c8c', metalness: 0.65, roughness: 0.22, emissive: '#0a1e4d', emissiveIntensity: 0.6 });
@@ -1250,8 +1398,14 @@ export function buildEnvironment(scene, trackData, tier = 2) {
 
   scene.add(group);
 
-  function update(t, dt) {
+  function update(t, dt, heroSnap) {
     uniforms.uTime.value = t;
+    if (heroSnap) {
+      uniforms.uCarPos.value.set(heroSnap.x || 0, heroSnap.y || 0, heroSnap.z || 0);
+      if (heroSnap.padBoost) uniforms.uCarColor.value.set('#ffe055');
+      else if (heroSnap.boosting) uniforms.uCarColor.value.set('#ff2fa6');
+      else uniforms.uCarColor.value.set('#00f0ff');
+    }
     for (let i = 0; i < updaters.length; i++) {
       updaters[i](t, dt);
     }

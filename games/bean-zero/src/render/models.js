@@ -1,7 +1,9 @@
-// 3D models for Little Bean, her hero hover-car (Bone Falcon), and 9 distinct rival hover-cars.
+// 3D models for Little Bean (cyberpunk visor + pink mohawk), her shiny PBR chrome Bone Falcon,
+// and 9 distinct metallic cyberpunk rival hover-cars.
 // Coordinate convention: -Z forward, +Y up, +X right.
 
 import * as THREE from 'three';
+import { getSharedPBR } from './pbr.js';
 
 const _mTrack = new THREE.Matrix4();
 const _mLocal = new THREE.Matrix4();
@@ -28,10 +30,37 @@ const RACER_STYLES = {
 };
 
 function makeMat(color, opts = {}) {
+  if (opts.physical) {
+    return new THREE.MeshPhysicalMaterial({
+      color,
+      roughness: opts.roughness ?? 0.2,
+      metalness: opts.metalness ?? 0.85,
+      clearcoat: opts.clearcoat ?? 1.0,
+      clearcoatRoughness: opts.clearcoatRoughness ?? 0.06,
+      iridescence: opts.iridescence ?? 0.0,
+      iridescenceIOR: opts.iridescenceIOR ?? 1.35,
+      envMapIntensity: opts.envMapIntensity ?? 1.8,
+      map: opts.map ?? null,
+      roughnessMap: opts.roughnessMap ?? null,
+      bumpMap: opts.bumpMap ?? null,
+      bumpScale: opts.bumpScale ?? 0.015,
+      emissive: opts.emissive ?? 0x000000,
+      emissiveIntensity: opts.emissiveIntensity ?? 1.0,
+      transparent: opts.transparent ?? false,
+      opacity: opts.opacity ?? 1.0,
+      side: opts.side ?? THREE.FrontSide,
+      depthWrite: opts.depthWrite ?? true,
+    });
+  }
   return new THREE.MeshStandardMaterial({
     color,
     roughness: opts.roughness ?? 0.35,
     metalness: opts.metalness ?? 0.25,
+    envMapIntensity: opts.envMapIntensity ?? 1.2,
+    map: opts.map ?? null,
+    roughnessMap: opts.roughnessMap ?? null,
+    bumpMap: opts.bumpMap ?? null,
+    bumpScale: opts.bumpScale ?? 0.012,
     emissive: opts.emissive ?? 0x000000,
     emissiveIntensity: opts.emissiveIntensity ?? 1.0,
     transparent: opts.transparent ?? false,
@@ -75,9 +104,29 @@ export function createLittleBean({ lowDetail = false } = {}) {
   const mouthMat = makeMat('#3b181c', { roughness: 0.7, metalness: 0.0 });
   const toothMat = makeMat('#fffdf8', { roughness: 0.3, metalness: 0.0 });
   const tongueMat = makeMat('#ff6d8d', { roughness: 0.42, metalness: 0.04, emissive: '#4d1020', emissiveIntensity: 0.25 });
-  const collarMat = makeMat('#6f38b8', { roughness: 0.38, metalness: 0.15, emissive: '#2e1257', emissiveIntensity: 0.35 });
-  const silverMat = makeMat('#e3eaf4', { roughness: 0.2, metalness: 0.85 });
-  const boneTagMat = makeMat('#ff5a7a', { roughness: 0.32, metalness: 0.22, emissive: '#75152c', emissiveIntensity: 0.4 });
+  const collarMat = makeMat('#6f38b8', { physical: true, roughness: 0.28, metalness: 0.35, clearcoat: 0.7, emissive: '#351466', emissiveIntensity: 0.45 });
+  const silverMat = makeMat('#eaf2ff', { physical: true, roughness: 0.08, metalness: 0.96, clearcoat: 1.0, envMapIntensity: 2.2 });
+  const boneTagMat = makeMat('#ff4d79', { physical: true, roughness: 0.16, metalness: 0.52, clearcoat: 1.0, emissive: '#8f1636', emissiveIntensity: 0.55 });
+  const mohawkBaseMat = makeMat('#ff148a', { physical: true, roughness: 0.36, metalness: 0.12, clearcoat: 0.5, emissive: '#c90066', emissiveIntensity: 0.62 });
+  const mohawkTipMat = makeMat('#ff75d8', { physical: true, roughness: 0.28, metalness: 0.18, clearcoat: 0.6, emissive: '#ff2ba6', emissiveIntensity: 0.85 });
+  const visorLensMat = makeMat('#0a2442', {
+    physical: true,
+    roughness: 0.04,
+    metalness: 0.92,
+    clearcoat: 1.0,
+    clearcoatRoughness: 0.02,
+    iridescence: 1.0,
+    iridescenceIOR: 1.48,
+    envMapIntensity: 2.6,
+    emissive: '#00d4ff',
+    emissiveIntensity: 0.42,
+    transparent: true,
+    opacity: 0.93,
+    side: THREE.DoubleSide,
+  });
+  const visorFrameMat = makeMat('#161b2a', { physical: true, roughness: 0.18, metalness: 0.9, clearcoat: 0.9 });
+  const visorNeonCyan = new THREE.MeshBasicMaterial({ color: '#00f7ff' });
+  const visorNeonPink = new THREE.MeshBasicMaterial({ color: '#ff2fa6' });
 
   const sphereGeo = new THREE.SphereGeometry(1, seg, Math.max(8, Math.round(seg * 0.75)));
   const coneGeo = new THREE.ConeGeometry(1, 1, lowDetail ? 6 : 9);
@@ -125,8 +174,28 @@ export function createLittleBean({ lowDetail = false } = {}) {
   collarRing.castShadow = true;
   collar.add(collarRing);
 
-  // Silver buckle on side
+  // Silver buckle on side + cyberpunk chrome collar studs
   addPart(collar, new THREE.BoxGeometry(0.035, 0.055, 0.07), silverMat, 0.175, 0, -0.02, 0, 0.2, 0);
+  if (!lowDetail) {
+    for (let i = 0; i < 6; i++) {
+      const a = -0.95 + (i / 5) * 1.9;
+      if (Math.abs(a) < 0.22) continue;
+      addPart(
+        collar,
+        coneGeo,
+        silverMat,
+        Math.sin(a) * 0.198,
+        0,
+        -Math.cos(a) * 0.198,
+        -Math.PI / 2,
+        0,
+        a,
+        0.018,
+        0.034,
+        0.018
+      );
+    }
+  }
 
   // Silver jump ring at front (-Z)
   const jumpRing = new THREE.Mesh(new THREE.TorusGeometry(0.034, 0.009, 6, 14), silverMat);
@@ -166,25 +235,105 @@ export function createLittleBean({ lowDetail = false } = {}) {
   addPart(head, sphereGeo, furCream, 0, -0.042, -0.19, 0, 0, 0, 0.112, 0.086, 0.115);
   addPart(head, sphereGeo, furWhite, 0, -0.115, -0.165, 0, 0, 0, 0.088, 0.062, 0.09);
 
-  // Wispy spiky fur tufts around crown, cheeks, and beard (signature Little Bean scruffiness!)
+  // Wispy spiky fur tufts around cheeks and beard (crown cleared for badass pink punk mohawk!)
   const headTufts = [
-    // Crown tufts (swept up/back)
-    [0, 0.26, -0.02, -0.35, 0, 0, 0.052, 0.135],
-    [-0.075, 0.245, -0.04, -0.25, 0, 0.38, 0.044, 0.12],
-    [0.075, 0.245, -0.04, -0.25, 0, -0.38, 0.044, 0.12],
-    [0, 0.235, 0.08, 0.45, 0, 0, 0.048, 0.115],
-    [-0.09, 0.21, 0.06, 0.35, 0, 0.5, 0.04, 0.10],
-    [0.09, 0.21, 0.06, 0.35, 0, -0.5, 0.04, 0.10],
+    // Side-crown framing tufts flanking the mohawk
+    [-0.105, 0.225, -0.03, -0.25, 0, 0.55, 0.040, 0.095],
+    [0.105, 0.225, -0.03, -0.25, 0, -0.55, 0.040, 0.095],
+    [-0.115, 0.195, 0.07, 0.35, 0, 0.62, 0.036, 0.085],
+    [0.115, 0.195, 0.07, 0.35, 0, -0.62, 0.036, 0.085],
     // Scruffy cheek whiskers & chin beard
-    [-0.22, -0.03, -0.08, 0, 0, 1.35, 0.042, 0.115],
-    [0.22, -0.03, -0.08, 0, 0, -1.35, 0.042, 0.115],
-    [-0.19, -0.09, -0.12, -0.2, 0, 1.65, 0.036, 0.095],
-    [0.19, -0.09, -0.12, -0.2, 0, -1.65, 0.036, 0.095],
+    [-0.22, -0.03, -0.08, 0, 0, 1.35, 0.044, 0.12],
+    [0.22, -0.03, -0.08, 0, 0, -1.35, 0.044, 0.12],
+    [-0.19, -0.09, -0.12, -0.2, 0, 1.65, 0.038, 0.10],
+    [0.19, -0.09, -0.12, -0.2, 0, -1.65, 0.038, 0.10],
     [0, -0.155, -0.19, -2.25, 0, 0, 0.038, 0.085],
   ];
-  for (let i = 0; i < (lowDetail ? 6 : headTufts.length); i++) {
+  for (let i = 0; i < (lowDetail ? 5 : headTufts.length); i++) {
     const [x, y, z, rx, ry, rz, r, h] = headTufts[i];
     addPart(head, coneGeo, i % 3 === 0 ? furCream : furWhite, x, y, z, rx, ry, rz, r, h, r);
+  }
+
+  // === BADASS HOT-PINK CYBERPUNK MOHAWK ===
+  const mohawk = new THREE.Group();
+  mohawk.position.set(0, 0.22, -0.01);
+  head.add(mohawk);
+
+  // Shaved neon-pink root strip along center ridge
+  addPart(mohawk, new THREE.BoxGeometry(0.068, 0.045, 0.32), mohawkBaseMat, 0, -0.01, 0.015, -0.08, 0, 0);
+
+  // Layered spiky mohawk blades (front-to-back crest, taller & swept back for Mach-speed punk attitude)
+  const mohawkSpikes = [
+    // [z, yOff, tiltX, radiusX, radiusZ, height, useTip]
+    [-0.125, 0.055, -0.28, 0.034, 0.048, 0.165, true],
+    [-0.075, 0.095, -0.12, 0.042, 0.056, 0.225, true],
+    [-0.020, 0.115, 0.05,  0.046, 0.060, 0.255, false],
+    [0.035,  0.105, 0.22,  0.044, 0.058, 0.240, true],
+    [0.090,  0.082, 0.42,  0.040, 0.054, 0.205, false],
+    [0.140,  0.045, 0.65,  0.034, 0.046, 0.165, true],
+    [0.180,  0.002, 0.92,  0.028, 0.038, 0.125, false],
+  ];
+  const mohawkParts = [];
+  for (let i = 0; i < (lowDetail ? 5 : mohawkSpikes.length); i++) {
+    const [mz, my, rx, rxS, rzS, h, useTip] = mohawkSpikes[i];
+    const sp = addPart(mohawk, coneGeo, useTip ? mohawkTipMat : mohawkBaseMat, 0, my, mz, rx, 0, 0, rxS, h, rzS);
+    mohawkParts.push({ mesh: sp, baseRx: rx, idx: i });
+    // Flanking micro-tufts for thick punk volume
+    if (!lowDetail && i >= 1 && i <= 4) {
+      addPart(mohawk, coneGeo, mohawkBaseMat, -0.026, my - 0.03, mz, rx + 0.08, 0, 0.26, rxS * 0.68, h * 0.72, rzS * 0.72);
+      addPart(mohawk, coneGeo, mohawkBaseMat, 0.026, my - 0.03, mz, rx + 0.08, 0, -0.26, rxS * 0.68, h * 0.72, rzS * 0.72);
+    }
+  }
+
+  // === WRAP-AROUND CYBERPUNK VISOR GLASSES ===
+  const visorGroup = new THREE.Group();
+  visorGroup.position.set(0, 0.062, -0.035);
+  head.add(visorGroup);
+
+  // Curved iridescent wrap-around shield spanning -Z front and wrapping around temples
+  const shieldArc = Math.PI * 0.94;
+  const shieldGeo = new THREE.CylinderGeometry(
+    0.246,
+    0.236,
+    0.102,
+    lowDetail ? 14 : 24,
+    1,
+    true,
+    Math.PI - shieldArc * 0.5,
+    shieldArc
+  );
+  const shieldMesh = new THREE.Mesh(shieldGeo, visorLensMat);
+  shieldMesh.rotation.x = 0.06;
+  visorGroup.add(shieldMesh);
+
+  // Upper glowing neon-cyan brow rail + dark chrome chassis rim
+  const browRimGeo = new THREE.TorusGeometry(0.248, 0.012, 8, lowDetail ? 16 : 28, shieldArc);
+  const browRim = new THREE.Mesh(browRimGeo, visorFrameMat);
+  browRim.rotation.x = Math.PI / 2 + 0.06;
+  browRim.rotation.z = Math.PI * 0.5 - shieldArc * 0.5 + Math.PI;
+  browRim.position.y = 0.050;
+  visorGroup.add(browRim);
+
+  const cyanStripGeo = new THREE.TorusGeometry(0.252, 0.006, 6, lowDetail ? 16 : 28, shieldArc * 0.94);
+  const cyanStrip = new THREE.Mesh(cyanStripGeo, visorNeonCyan);
+  cyanStrip.rotation.x = Math.PI / 2 + 0.06;
+  cyanStrip.rotation.z = Math.PI * 0.5 - (shieldArc * 0.94) * 0.5 + Math.PI;
+  cyanStrip.position.y = 0.054;
+  visorGroup.add(cyanStrip);
+
+  // Lower hot-pink cyber rim accent
+  const pinkStripGeo = new THREE.TorusGeometry(0.240, 0.005, 6, lowDetail ? 16 : 28, shieldArc * 0.88);
+  const pinkStrip = new THREE.Mesh(pinkStripGeo, visorNeonPink);
+  pinkStrip.rotation.x = Math.PI / 2 + 0.06;
+  pinkStrip.rotation.z = Math.PI * 0.5 - (shieldArc * 0.88) * 0.5 + Math.PI;
+  pinkStrip.position.y = -0.048;
+  visorGroup.add(pinkStrip);
+
+  // Metallic side temple arms + glowing magenta cyber-LED pods
+  for (const s of [-1, 1]) {
+    addPart(visorGroup, new THREE.BoxGeometry(0.022, 0.036, 0.145), visorFrameMat, s * 0.238, 0.010, 0.035, 0, s * 0.06, 0);
+    addPart(visorGroup, new THREE.BoxGeometry(0.026, 0.014, 0.045), visorNeonPink, s * 0.243, 0.012, -0.012, 0, s * 0.06, 0);
+    addPart(visorGroup, new THREE.BoxGeometry(0.026, 0.010, 0.030), visorNeonCyan, s * 0.243, -0.005, 0.032, 0, s * 0.06, 0);
   }
 
   // Shiny Black Button Nose (-Z) + tiny highlight
@@ -286,9 +435,16 @@ export function createLittleBean({ lowDetail = false } = {}) {
 
     // Pink bone tag gently sways with lateral g-force and wind
     boneTag.rotation.z = -steer * 0.28 + Math.sin(p * (8 + speedNorm * 10)) * (0.06 + speedNorm * 0.08);
+
+    // Pink punk mohawk sweeps back & vibrates in Mach-speed wind!
+    for (let i = 0; i < mohawkParts.length; i++) {
+      const mp = mohawkParts[i];
+      mp.mesh.rotation.x = mp.baseRx + speedNorm * 0.18 + (boosting ? 0.10 : 0) + Math.sin(p * (14 + speedNorm * 18) + mp.idx * 0.9) * (0.03 + speedNorm * 0.05);
+      mp.mesh.rotation.z = -steer * 0.14 + Math.cos(p * 11 + mp.idx) * 0.03;
+    }
   }
 
-  return { root, head, earL, earR, tongue, lids, collar, boneTag, paws, animate };
+  return { root, head, earL, earR, tongue, lids, collar, boneTag, paws, mohawk, visorGroup, animate };
 }
 
 /**
@@ -311,20 +467,76 @@ export function createHoverCar(racerDef = {}, { isHero = false, lowDetail = fals
   const body = new THREE.Group();
   root.add(body);
 
-  const hullMat = makeMat(c0, { roughness: 0.24, metalness: 0.42 });
-  const trimMat = makeMat(c1, { roughness: 0.28, metalness: 0.35, emissive: c1, emissiveIntensity: 0.16 });
-  const accentMat = makeMat(c2, { roughness: 0.25, metalness: 0.35, emissive: c2, emissiveIntensity: 0.22 });
-  const darkMat = makeMat('#151924', { roughness: 0.52, metalness: 0.65 });
+  const pbr = getSharedPBR();
+
+  // Shiny brushed-chrome / metallic clearcoat PBR hull + carbon-fiber chassis + HDR neon trim
+  const hullMat = makeMat(c0, {
+    physical: true,
+    roughness: 0.22,
+    metalness: isHero ? 0.86 : 0.82,
+    clearcoat: 1.0,
+    clearcoatRoughness: 0.05,
+    iridescence: isHero ? 0.25 : 0.12,
+    envMapIntensity: 2.1,
+    roughnessMap: pbr.hullRoughness,
+    bumpMap: pbr.hullBump,
+    bumpScale: 0.018,
+  });
+  const trimMat = makeMat(c1, {
+    physical: true,
+    roughness: 0.14,
+    metalness: 0.78,
+    clearcoat: 1.0,
+    clearcoatRoughness: 0.04,
+    envMapIntensity: 2.0,
+    emissive: c1,
+    emissiveIntensity: 0.65,
+  });
+  const accentMat = makeMat(c2, {
+    physical: true,
+    roughness: 0.16,
+    metalness: 0.72,
+    clearcoat: 1.0,
+    clearcoatRoughness: 0.05,
+    envMapIntensity: 2.0,
+    emissive: c2,
+    emissiveIntensity: 0.82,
+  });
+  const darkMat = makeMat('#182030', {
+    physical: true,
+    roughness: 0.36,
+    metalness: 0.74,
+    clearcoat: 0.45,
+    clearcoatRoughness: 0.22,
+    envMapIntensity: 1.6,
+    map: pbr.carbonMap,
+    roughnessMap: pbr.carbonRoughness,
+    bumpMap: pbr.hullBump,
+    bumpScale: 0.01,
+  });
+  const chromeMat = makeMat('#eef6ff', {
+    physical: true,
+    roughness: 0.06,
+    metalness: 0.98,
+    clearcoat: 1.0,
+    clearcoatRoughness: 0.02,
+    envMapIntensity: 2.5,
+  });
   const glowMat = new THREE.MeshBasicMaterial({ color: style.glow });
   const canopyMat = makeMat(style.canopy, {
-    roughness: 0.08,
-    metalness: 0.15,
+    physical: true,
+    roughness: 0.04,
+    metalness: 0.35,
+    clearcoat: 1.0,
+    clearcoatRoughness: 0.02,
+    iridescence: 0.85,
+    envMapIntensity: 2.2,
     transparent: true,
-    opacity: isHero ? 0.26 : 0.72,
+    opacity: isHero ? 0.24 : 0.78,
     depthWrite: !isHero,
     side: THREE.DoubleSide,
     emissive: style.canopy,
-    emissiveIntensity: isHero ? 0.12 : 0.22,
+    emissiveIntensity: isHero ? 0.22 : 0.32,
   });
 
   const boxGeo = new THREE.BoxGeometry(1, 1, 1);
@@ -356,12 +568,29 @@ export function createHoverCar(racerDef = {}, { isHero = false, lowDetail = fals
       }
     }
 
-    // Twin forward needle-nose outriggers (F-Zero X Blue Falcon tribute!)
+    // Twin forward needle-nose outriggers (F-Zero X Blue Falcon tribute!) + Chrome tips & LED headlights
+    const beamMat = new THREE.MeshBasicMaterial({
+      color: '#9bf8ff',
+      transparent: true,
+      opacity: 0.14,
+      blending: THREE.AdditiveBlending,
+      depthWrite: false,
+      side: THREE.DoubleSide,
+    });
+    const beamGeo = new THREE.ConeGeometry(0.42, 4.2, 12, 1, true);
+    beamGeo.rotateX(Math.PI / 2);
+    beamGeo.translate(0, 0, -2.1);
     for (const s of [-1, 1]) {
       addPart(body, boxGeo, hullMat, s * 0.44, 0.27, -1.15, 0, s * 0.05, 0, 0.26, 0.19, 1.65);
-      addPart(body, coneGeo, hullMat, s * 0.47, 0.26, -2.22, -Math.PI / 2, 0, -s * 0.04, 0.15, 0.72, 0.12);
-      // Glowing cyan intake scoop
+      addPart(body, coneGeo, chromeMat, s * 0.47, 0.26, -2.22, -Math.PI / 2, 0, -s * 0.04, 0.15, 0.72, 0.12);
+      // Glowing cyan intake scoop + bright LED headlight lens
       addPart(body, boxGeo, glowMat, s * 0.44, 0.28, -0.58, 0, 0, 0, 0.18, 0.10, 0.06);
+      addPart(body, boxGeo, new THREE.MeshBasicMaterial({ color: '#e8feff' }), s * 0.46, 0.28, -1.96, 0, s * 0.05, 0, 0.16, 0.06, 0.05);
+      // Volumetric cyberpunk headlight cone
+      const hlBeam = new THREE.Mesh(beamGeo, beamMat);
+      hlBeam.position.set(s * 0.46, 0.26, -1.98);
+      hlBeam.rotation.y = s * 0.04;
+      body.add(hlBeam);
       // Hot-pink accent stripe on needle nose
       addPart(body, boxGeo, accentMat, s * 0.46, 0.37, -1.28, 0.04, s * 0.05, 0, 0.12, 0.035, 1.22);
     }
@@ -420,13 +649,13 @@ export function createHoverCar(racerDef = {}, { isHero = false, lowDetail = fals
     // Rear high-speed spoiler bar
     addPart(body, boxGeo, trimMat, 0, 0.76, 1.65, 0.12, 0, 0, 1.04, 0.045, 0.26);
 
-    // Twin Rear Plasma Thruster Nozzles (+Z)
+    // Twin Rear Plasma Thruster Nozzles (+Z) with polished chrome rings
     for (const s of [-1, 1]) {
       const nozzle = new THREE.Group();
       nozzle.position.set(s * 0.34, 0.33, 1.72);
       body.add(nozzle);
       addPart(nozzle, cylGeo, darkMat, 0, 0, 0, Math.PI / 2, 0, 0, 0.22, 0.34, 0.22);
-      addPart(nozzle, new THREE.TorusGeometry(0.18, 0.032, 8, 18), trimMat, 0, 0, 0.15);
+      addPart(nozzle, new THREE.TorusGeometry(0.185, 0.034, 10, 20), chromeMat, 0, 0, 0.15);
 
       const coreMat = new THREE.MeshBasicMaterial({ color: '#00f2ff' });
       const core = new THREE.Mesh(new THREE.CircleGeometry(0.155, 14), coreMat);

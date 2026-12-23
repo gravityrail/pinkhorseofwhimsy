@@ -1,10 +1,13 @@
 // Visual FX for Bean Zero:
 // - Engine plasma light-ribbons trailing behind hover-cars (oriented to banked track basis)
-// - Pooled sparks, drift plasma shimmer, landing bursts, and pit-recharge energy motes
+// - Pooled high-intensity metallic sparks, drift plasma shimmer, landing bursts, and pit-recharge motes
+// - Volumetric alpha-blended smoke / exhaust vapor / cyberpunk street steam plumes
+// - Camera-space 3D streaking cyberpunk rain (city), canyon dust/embers (planet), cosmic motes (space)
 // - High-speed peripheral velocity streaks (> 850 km/h)
 
 import * as THREE from 'three';
 import { TIERS } from './quality.js';
+import { getSharedPBR } from './pbr.js';
 
 const _colA = new THREE.Color();
 const _colB = new THREE.Color();
@@ -175,6 +178,91 @@ export class EffectsManager {
     this.points.frustumCulled = false;
     this.scene.add(this.points);
 
+    // --- Volumetric Smoke / Steam / Hover-Wake Mist Pool (normal alpha-blended soft sprites) ---
+    const pbr = getSharedPBR();
+    this.trackId = 'city';
+    this.maxSmoke = Math.max(48, Math.round(160 * tierCfg.particles));
+    this.smIdx = 0;
+    this.smAlive = 0;
+    this.smPos = new Float32Array(this.maxSmoke * 3).fill(-9999);
+    this.smCol = new Float32Array(this.maxSmoke * 4);
+    this.smSize = new Float32Array(this.maxSmoke);
+    this.smData = Array.from({ length: this.maxSmoke }, () => ({
+      life: 0, max: 1, vx: 0, vy: 0, vz: 0, size: 2, grow: 1.5, a: 0.35,
+    }));
+
+    this.smGeo = new THREE.BufferGeometry();
+    this.smGeo.setAttribute('position', new THREE.BufferAttribute(this.smPos, 3));
+    this.smGeo.setAttribute('aColor', new THREE.BufferAttribute(this.smCol, 4));
+    this.smGeo.setAttribute('aSize', new THREE.BufferAttribute(this.smSize, 1));
+
+    this.smMat = new THREE.ShaderMaterial({
+      transparent: true,
+      depthWrite: false,
+      blending: THREE.NormalBlending,
+      uniforms: {
+        uScale: { value: 650 },
+        uMap: { value: pbr.smokeTex },
+      },
+      vertexShader: /* glsl */ `
+        attribute vec4 aColor;
+        attribute float aSize;
+        varying vec4 vCol;
+        uniform float uScale;
+        void main() {
+          vCol = aColor;
+          vec4 mv = modelViewMatrix * vec4(position, 1.0);
+          gl_Position = projectionMatrix * mv;
+          gl_PointSize = clamp(aSize * uScale / max(1.0, -mv.z), 4.0, 140.0);
+        }
+      `,
+      fragmentShader: /* glsl */ `
+        uniform sampler2D uMap;
+        varying vec4 vCol;
+        void main() {
+          vec4 tex = texture2D(uMap, gl_PointCoord);
+          float alpha = tex.a * vCol.a;
+          if (alpha < 0.01) discard;
+          gl_FragColor = vec4(vCol.rgb * tex.rgb, alpha);
+        }
+      `,
+    });
+    this.smokePoints = new THREE.Points(this.smGeo, this.smMat);
+    this.smokePoints.frustumCulled = false;
+    this.scene.add(this.smokePoints);
+
+    // --- 3D Cyberpunk Rain / Atmospheric Weather Streaks (camera-space) ---
+    const rainCount = Math.max(90, Math.round(260 * tierCfg.particles));
+    const rPos = new Float32Array(rainCount * 6);
+    const rCol = new Float32Array(rainCount * 6);
+    this.rainSeeds = [];
+    for (let i = 0; i < rainCount; i++) {
+      this.rainSeeds.push({
+        x: ((i * 37.13) % 1) * 26 - 13,
+        y: ((i * 73.91) % 1) * 16 - 6,
+        z: -2.2 - ((i * 19.47) % 1) * 24,
+        speed: 0.75 + ((i * 13.37) % 1) * 0.65,
+        len: 0.55 + ((i * 29.11) % 1) * 0.75,
+        huePick: i % 5,
+      });
+    }
+    this.rGeo = new THREE.BufferGeometry();
+    this.rGeo.setAttribute('position', new THREE.BufferAttribute(rPos, 3));
+    this.rGeo.setAttribute('color', new THREE.BufferAttribute(rCol, 3));
+    this.rMat = new THREE.LineBasicMaterial({
+      vertexColors: true,
+      transparent: true,
+      opacity: 0.48,
+      blending: THREE.AdditiveBlending,
+      depthWrite: false,
+      fog: false,
+    });
+    this.rainLines = new THREE.LineSegments(this.rGeo, this.rMat);
+    this.rainLines.frustumCulled = false;
+    this.rainLines.renderOrder = 98;
+    this.rainLines.visible = false;
+    this._applyRainPalette('city');
+
     // Per-car engine ribbons & prev-frame airborne flags
     this.ribbons = new Map();
     this.wasAirborne = new Map();
@@ -213,7 +301,64 @@ export class EffectsManager {
   }
 
   setViewportHeight(h) {
-    this.pMat.uniforms.uScale.value = Math.max(300, h * 0.85);
+    const sc = Math.max(300, h * 0.85);
+    this.pMat.uniforms.uScale.value = sc;
+    this.smMat.uniforms.uScale.value = sc;
+  }
+
+  setTrackId(trackId) {
+    this.trackId = trackId || 'city';
+    this._applyRainPalette(this.trackId);
+  }
+
+  _applyRainPalette(trackId) {
+    const colArr = this.rGeo.attributes.color.array;
+    for (let i = 0; i < this.rainSeeds.length; i++) {
+      const pick = this.rainSeeds[i].huePick;
+      if (trackId === 'planet') {
+        if (pick === 0) _colA.set('#ffb85c');
+        else if (pick === 1) _colA.set('#ff6b4a');
+        else _colA.set('#ffd9a8');
+      } else if (trackId === 'space') {
+        if (pick === 0) _colA.set('#00f2ff');
+        else if (pick === 1) _colA.set('#ff66d4');
+        else _colA.set('#c4d8ff');
+      } else {
+        // Cyberpunk city rain catching neon cyan, hot-pink & cool blue streetlight glare
+        if (pick === 0) _colA.set('#00f2ff');
+        else if (pick === 1) _colA.set('#ff4fb8');
+        else _colA.set('#b8e8ff');
+      }
+      colArr[i * 6 + 0] = _colA.r * 0.18;
+      colArr[i * 6 + 1] = _colA.g * 0.18;
+      colArr[i * 6 + 2] = _colA.b * 0.18;
+      colArr[i * 6 + 3] = _colA.r;
+      colArr[i * 6 + 4] = _colA.g;
+      colArr[i * 6 + 5] = _colA.b;
+    }
+    this.rGeo.attributes.color.needsUpdate = true;
+  }
+
+  spawnSmoke(x, y, z, vx, vy, vz, size, grow, life, r, g, b, a = 0.28) {
+    const k = this.smIdx = (this.smIdx + 1) % this.maxSmoke;
+    const d = this.smData[k];
+    d.life = life;
+    d.max = life;
+    d.vx = vx;
+    d.vy = vy;
+    d.vz = vz;
+    d.size = size;
+    d.grow = grow;
+    d.a = a;
+    this.smPos[k * 3 + 0] = x;
+    this.smPos[k * 3 + 1] = y;
+    this.smPos[k * 3 + 2] = z;
+    this.smCol[k * 4 + 0] = r;
+    this.smCol[k * 4 + 1] = g;
+    this.smCol[k * 4 + 2] = b;
+    this.smCol[k * 4 + 3] = a;
+    this.smSize[k] = size;
+    this.smAlive = 1;
   }
 
   setTier(tier) {
@@ -249,10 +394,72 @@ export class EffectsManager {
     for (let i = 0; i < this.maxParticles; i++) this.data[i].life = 0;
     this.aliveCount = 0;
     this.points.visible = false;
+
+    this.smPos.fill(-9999);
+    for (let i = 0; i < this.maxSmoke; i++) this.smData[i].life = 0;
+    this.smAlive = 0;
+    this.smokePoints.visible = false;
+
     for (const r of this.ribbons.values()) r.dispose(this.scene);
     this.ribbons.clear();
     this.wasAirborne.clear();
     this.speedLines.visible = false;
+  }
+
+  /**
+   * Emits subtle atmospheric steam/smoke & idle thruster wisps for the title showcase.
+   */
+  updateTitleAtmosphere(heroSnap, t, dt) {
+    if (heroSnap && Math.random() < 0.42) {
+      const offX = (Math.random() - 0.5) * 4.2;
+      const offZ = (Math.random() - 0.5) * 4.2;
+      const isCyan = Math.random() < 0.55;
+      this.spawnSmoke(
+        (heroSnap.x || 0) + offX,
+        (heroSnap.y || 0) + 0.15,
+        (heroSnap.z || 0) + offZ,
+        (Math.random() - 0.5) * 0.8,
+        0.55 + Math.random() * 0.65,
+        (Math.random() - 0.5) * 0.8,
+        1.1 + Math.random() * 0.9,
+        1.6,
+        1.6 + Math.random() * 1.1,
+        isCyan ? 0.25 : 0.72,
+        isCyan ? 0.68 : 0.24,
+        isCyan ? 0.88 : 0.62,
+        0.16
+      );
+    }
+    this._stepSmoke(dt);
+  }
+
+  _stepSmoke(dt) {
+    if (!this.smAlive) {
+      this.smokePoints.visible = false;
+      return;
+    }
+    this.smokePoints.visible = true;
+    this.smAlive = 0;
+    for (let k = 0; k < this.maxSmoke; k++) {
+      const d = this.smData[k];
+      if (d.life <= 0) continue;
+      this.smAlive++;
+      d.life -= dt;
+      if (d.life <= 0) {
+        this.smPos[k * 3 + 1] = -9999;
+        continue;
+      }
+      this.smPos[k * 3 + 0] += d.vx * dt;
+      this.smPos[k * 3 + 1] += d.vy * dt;
+      this.smPos[k * 3 + 2] += d.vz * dt;
+      const frac = d.life / d.max;
+      const fadeIn = Math.min(1, (1 - frac) * 5);
+      this.smCol[k * 4 + 3] = d.a * frac * fadeIn;
+      this.smSize[k] = d.size + (1 - frac) * d.grow;
+    }
+    this.smGeo.attributes.position.needsUpdate = true;
+    this.smGeo.attributes.aColor.needsUpdate = true;
+    this.smGeo.attributes.aSize.needsUpdate = true;
   }
 
   /**
@@ -289,35 +496,85 @@ export class EffectsManager {
           }
         }
 
-        // Wall-scrape sparks
+        // Wall-scrape intense metallic spark shower + smoke puff
         if (snap.scraping) {
           const side = Math.sign(snap.d || 1);
-          const sx = snap.x + snap.bx * side * 1.1 + snap.nx * 0.35;
-          const sy = snap.y + snap.by * side * 1.1 + snap.ny * 0.35;
-          const sz = snap.z + snap.bz * side * 1.1 + snap.nz * 0.35;
-          for (let s = 0; s < 3; s++) {
+          const sx = snap.x + snap.bx * side * 1.15 + snap.nx * 0.35;
+          const sy = snap.y + snap.by * side * 1.15 + snap.ny * 0.35;
+          const sz = snap.z + snap.bz * side * 1.15 + snap.nz * 0.35;
+          for (let s = 0; s < 6; s++) {
+            const hot = s % 2 === 0;
             this.spawn(
               sx, sy, sz,
-              -snap.bx * side * (4 + Math.random() * 8) - snap.tx * 8,
-              3 + Math.random() * 6,
-              -snap.bz * side * (4 + Math.random() * 8) - snap.tz * 8,
-              0.55, 0.22 + Math.random() * 0.14,
-              1.0, 0.72 + Math.random() * 0.28, 0.2, 0.95, 14
+              -snap.bx * side * (5 + Math.random() * 11) - snap.tx * (10 + Math.random() * 8),
+              3.5 + Math.random() * 7.5,
+              -snap.bz * side * (5 + Math.random() * 11) - snap.tz * (10 + Math.random() * 8),
+              hot ? 0.62 : 0.45,
+              0.24 + Math.random() * 0.18,
+              1.0, hot ? 0.92 : 0.58 + Math.random() * 0.3, hot ? 0.65 : 0.12,
+              0.98, 16
+            );
+          }
+          if (Math.random() < 0.5) {
+            this.spawnSmoke(sx, sy, sz, -snap.tx * 5, 1.5, -snap.tz * 5, 0.9, 1.8, 0.55, 0.55, 0.58, 0.68, 0.28);
+          }
+        }
+
+        // Drift / air-brake plasma shimmer + metallic sparks + hover-wake smoke
+        if ((snap.driftDir || Math.abs(snap.airBrake || 0) > 0.25) && !snap.airborne && Math.random() < 0.85) {
+          const side = snap.driftDir ? -snap.driftDir : -Math.sign(snap.airBrake || 1);
+          const dx = snap.x + snap.bx * side * 0.95 - snap.tx * 1.2 + snap.nx * 0.2;
+          const dy = snap.y + snap.by * side * 0.95 - snap.ty * 1.2 + snap.ny * 0.2;
+          const dz = snap.z + snap.bz * side * 0.95 - snap.tz * 1.2 + snap.nz * 0.2;
+          this.spawn(
+            dx, dy, dz,
+            (Math.random() - 0.5) * 4 - snap.tx * 7,
+            1.8 + Math.random() * 2.6,
+            (Math.random() - 0.5) * 4 - snap.tz * 7,
+            0.58, 0.22, 0.2, 0.95, 1.0, 0.82, 4
+          );
+          if (Math.random() < 0.45) {
+            this.spawn(
+              dx, dy, dz,
+              snap.bx * side * (3 + Math.random() * 4) - snap.tx * 9,
+              2.5 + Math.random() * 3.5,
+              snap.bz * side * (3 + Math.random() * 4) - snap.tz * 9,
+              0.42, 0.20, 1.0, 0.82, 0.32, 0.95, 14
+            );
+          }
+          if (snap.isPlayer && Math.random() < 0.55) {
+            this.spawnSmoke(
+              dx, dy, dz,
+              -snap.tx * 4 + (Math.random() - 0.5) * 1.5,
+              0.9 + Math.random() * 0.8,
+              -snap.tz * 4 + (Math.random() - 0.5) * 1.5,
+              0.95, 2.2, 0.62,
+              this.trackId === 'planet' ? 0.78 : 0.28,
+              this.trackId === 'planet' ? 0.44 : 0.65,
+              this.trackId === 'planet' ? 0.30 : 0.85,
+              0.24
             );
           }
         }
 
-        // Drift / air-brake plasma shimmer
-        if ((snap.driftDir || Math.abs(snap.airBrake || 0) > 0.25) && !snap.airborne && Math.random() < 0.75) {
-          const side = snap.driftDir ? -snap.driftDir : -Math.sign(snap.airBrake || 1);
-          this.spawn(
-            snap.x + snap.bx * side * 0.95 - snap.tx * 1.2 + snap.nx * 0.2,
-            snap.y + snap.by * side * 0.95 - snap.ty * 1.2 + snap.ny * 0.2,
-            snap.z + snap.bz * side * 0.95 - snap.tz * 1.2 + snap.nz * 0.2,
-            (Math.random() - 0.5) * 3 - snap.tx * 6,
-            1.5 + Math.random() * 2,
-            (Math.random() - 0.5) * 3 - snap.tz * 6,
-            0.55, 0.20, 0.2, 0.95, 1.0, 0.7, 2
+        // High-speed hover-wake mist / exhaust smoke behind player craft
+        if (snap.isPlayer && !snap.airborne && (snap.speed || 0) > 45 && Math.random() < (snap.boosting ? 0.65 : 0.30)) {
+          const sx = snap.x - snap.tx * 2.1 + (Math.random() - 0.5) * 1.1;
+          const sy = snap.y - snap.ty * 2.1 + snap.nx * 0.2;
+          const sz = snap.z - snap.tz * 2.1 + (Math.random() - 0.5) * 1.1;
+          const isBoost = !!(snap.boosting || snap.padBoost);
+          this.spawnSmoke(
+            sx, sy, sz,
+            -snap.tx * 4 + (Math.random() - 0.5) * 1.5,
+            0.7 + Math.random() * 0.9,
+            -snap.tz * 4 + (Math.random() - 0.5) * 1.5,
+            isBoost ? 1.15 : 0.85,
+            isBoost ? 2.6 : 1.7,
+            0.55,
+            this.trackId === 'planet' ? 0.75 : (isBoost ? 0.78 : 0.25),
+            this.trackId === 'planet' ? 0.42 : (isBoost ? 0.28 : 0.52),
+            this.trackId === 'planet' ? 0.28 : (isBoost ? 0.68 : 0.76),
+            isBoost ? 0.22 : 0.15
           );
         }
 
@@ -352,7 +609,9 @@ export class EffectsManager {
       }
     }
 
-    // Step particles
+    this._stepSmoke(dt);
+
+    // Step additive spark/plasma particles
     if (!this.aliveCount) {
       this.points.visible = false;
       return;
@@ -418,11 +677,62 @@ export class EffectsManager {
     this.sGeo.attributes.position.needsUpdate = true;
   }
 
+  /**
+   * Positions & animates 3D cyberpunk rain (city), canyon dust/embers (planet),
+   * or cosmic motes (space) in camera space.
+   */
+  attachWeatherToCamera(camera, speedKmh, t, reducedMotion = false) {
+    if (reducedMotion) {
+      this.rainLines.visible = false;
+      if (this.rainLines.parent) this.rainLines.parent.remove(this.rainLines);
+      return;
+    }
+    if (this.rainLines.parent !== camera) {
+      camera.add(this.rainLines);
+    }
+    this.rainLines.visible = true;
+
+    const isCity = this.trackId === 'city';
+    const isPlanet = this.trackId === 'planet';
+    const speedNorm = Math.min(1.5, Math.max(0, (speedKmh || 0) / 1100));
+    this.rMat.opacity = isCity ? (0.36 + speedNorm * 0.26) : isPlanet ? 0.28 : 0.26;
+
+    const arr = this.rGeo.attributes.position.array;
+    const fallRate = isCity ? 1.85 : isPlanet ? 0.45 : 0.35;
+    const fwdRate = 0.25 + speedNorm * 2.4;
+
+    for (let i = 0; i < this.rainSeeds.length; i++) {
+      const sd = this.rainSeeds[i];
+      const py = 8.5 - (((sd.y + 8.5) + t * fallRate * 10.0 * sd.speed) % 17.0);
+      const pz = -26.0 + (((sd.z + 26.0) + t * fwdRate * 14.0 * sd.speed) % 24.0);
+      const px = sd.x + (isPlanet ? Math.sin(t * 1.4 + i) * 1.8 : 0);
+
+      // Streak vector: falls steeply in city, slants toward camera at high speed
+      const dx = isCity ? -0.14 : isPlanet ? 0.45 : 0.0;
+      const dy = isCity ? (sd.len * (1.05 + speedNorm * 0.45)) : isPlanet ? 0.15 : 0.12;
+      const dz = -(0.22 + speedNorm * 1.85) * sd.len;
+
+      arr[i * 6 + 0] = px;
+      arr[i * 6 + 1] = py;
+      arr[i * 6 + 2] = pz;
+      arr[i * 6 + 3] = px + dx;
+      arr[i * 6 + 4] = py + dy;
+      arr[i * 6 + 5] = pz + dz;
+    }
+    this.rGeo.attributes.position.needsUpdate = true;
+  }
+
   dispose() {
     this.reset();
     this.scene.remove(this.points);
     this.pGeo.dispose();
     this.pMat.dispose();
+    this.scene.remove(this.smokePoints);
+    this.smGeo.dispose();
+    this.smMat.dispose();
+    if (this.rainLines.parent) this.rainLines.parent.remove(this.rainLines);
+    this.rGeo.dispose();
+    this.rMat.dispose();
     if (this.speedLines.parent) this.speedLines.parent.remove(this.speedLines);
     this.sGeo.dispose();
     this.sMat.dispose();
