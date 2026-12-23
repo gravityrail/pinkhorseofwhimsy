@@ -5,6 +5,7 @@ export const SHELVES = [
     { id: 'space-bean', title: 'Space Bean', url: '/space-bean/', blurb: 'A very small dog in a very fast spaceship. Barrel roll!', color: '#ff4fc3', color2: '#4b5dff', tags: ['4 missions', 'Boss fights'] },
     { id: 'bean-kart', title: 'Bean Kart', url: '/bean-kart/', blurb: 'Race Bean and friends through a real Grass Valley.', color: '#ff5a3c', color2: '#ffc83d', tags: ['1–2 players', 'Racing'] },
     { id: 'scibiplane', title: 'Scibiplane', url: '/scibiplane/', blurb: 'Biplanes, lasers and an endless art deco city.', color: '#e9a23b', color2: '#d1495b', tags: ['1–2 players', 'Flying'] },
+    { id: 'ferocious-one', title: 'The Ferocious One', url: '/ferocious-one/', blurb: 'You are Tiger. The back yard is a jungle. Free the fireflies.', color: '#2f8f4a', color2: '#d9ef5a', tags: ['First person', 'Hunt & explore'] },
     { id: 'tiger-simulator', title: 'Tiger Simulator', url: '/tiger-simulator/', blurb: 'Out the cat flap, into the jungle. Pounce on the ant army!', color: '#ff8c2e', color2: '#3f9d52', tags: ['Explore', 'Pounce'] },
     { id: 'indigokart3', title: 'IndigoKart 3', url: '/indigokart3/', blurb: 'Four friends, three open roads and a lot of turbo.', color: '#28b8d5', color2: '#7a5cff', tags: ['Racing', '3 tracks'] },
     { id: 'pinball', title: 'Pinball', url: '/pinball/', blurb: 'Neon lights, multiball and a secret Pink Horse mode.', color: '#36d1e0', color2: '#ff3d7f', tags: ['Multiball', 'High scores'] },

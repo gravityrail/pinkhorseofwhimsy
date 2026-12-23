@@ -49,6 +49,15 @@
    ],
    "scene": "Tiger, a plump, sly orange tabby cat with cream belly and green eyes, as a mighty jungle hunter, pouncing at the viewer through giant blades of backyard grass with paws spread wide, eyes blazing with mischief. Tiny red soldier ants in little acorn helmets tumble away in cartoon panic. Behind, a suburban garden with a great oak tree and wooden fence, looking as vast as a jungle."
   },
+  "ferocious-one": {
+   "title": "The Ferocious One",
+   "color": "#2f8f4a",
+   "refs": [
+    "tigerhost",
+    "ferocious"
+   ],
+   "scene": "Tiger, a ginger tabby cat with a cream muzzle and belly and blazing green eyes, in mid-pounce straight at the viewer out of towering blades of grass, one huge paw stretched out with claws bared, whiskers swept back, fierce and gloriously brave. He is small and the back yard is an enormous jungle: grass as tall as trees, a giant glowing white moonflower, a glass jam jar full of green-gold fireflies tipping over beside him, an astonished grey squirrel leaping out of the way with an acorn. Behind: a colossal old oak against the last pink and violet band of dusk, fireflies streaming everywhere, and high up the dark spread wings of a great horned owl. Magical, mysterious, a little dangerous."
+  },
   "indigokart3": {
    "title": "IndigoKart 3",
    "color": "#28b8d5",
