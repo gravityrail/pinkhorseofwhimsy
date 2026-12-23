@@ -1,0 +1,41 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, user-scalable=no" />
+<meta name="theme-color" content="#0a1220" />
+<title>The Ferocious One — Pink Horse Arcade</title>
+<meta name="description" content="Twilight falls, and the back yard becomes a jungle. You are Tiger the cat. Hunt, climb, pounce, and set the fireflies free." />
+<link rel="icon" href="/img/favicon.ico" />
+<link rel="stylesheet" href="/src/style.css" />
+</head>
+<body>
+<canvas id="c" aria-label="The Ferocious One game"></canvas>
+<div id="hud" hidden>
+  <div class="tl"><div class="lives" aria-label="Lives"><svg viewBox="0 0 24 24"><path d="M4 3l4 4a10 10 0 0 1 8 0l4-4v9a8 8 0 0 1-16 0z"/></svg><b>9</b></div><div class="jars"></div></div>
+  <div class="tr"><span class="moths"></span></div>
+  <div class="aim"><i></i><svg viewBox="0 0 44 44"><circle cx="22" cy="22" r="18"/></svg></div>
+  <div class="eye"><svg viewBox="0 0 64 64"><circle class="bg" cx="32" cy="32" r="28"/><circle class="fg" cx="32" cy="32" r="28"/><path d="M12 32q20-19 40 0q-20 19-40 0z"/><ellipse cx="32" cy="32" rx="3.400" ry="9"/></svg></div>
+  <div class="danger"><i></i></div>
+  <div class="goal"></div><div class="hint"></div>
+</div>
+<div id="touch" hidden>
+  <div class="look"></div><div class="stick"><div class="base"><i></i></div></div>
+  <div class="pads">
+    <button data-k="sight" aria-label="Hunting sight"><svg viewBox="0 0 24 24"><path d="M2 12q10-10 20 0q-10 10-20 0z"/><ellipse cx="12" cy="12" rx="1.600" ry="4.200" class="solid"/></svg><small>SIGHT</small></button>
+    <button data-k="swipe" aria-label="Swipe"><svg viewBox="0 0 24 24"><path d="M5 3q1 10 3 18M10.500 3q1 9 2 18M16 3q0 9 1 18M21 5q-1 7 0 13"/></svg><small>SWIPE</small></button>
+    <button data-k="pounce" aria-label="Pounce"><svg viewBox="0 0 24 24"><path d="M2 19q6-15 17-9M19 4v6.500h-6.500"/></svg><small>POUNCE</small></button>
+    <button data-k="jump" aria-label="Jump, hold for a bigger leap"><svg viewBox="0 0 24 24"><path d="M12 20V5M5 11l7-7 7 7"/></svg><small>JUMP</small></button>
+  </div>
+</div>
+<div id="film"><i class="bar"></i><i class="bar"></i></div>
+<div id="words"></div>
+<button id="skip" hidden>Skip</button>
+<button id="btnPause" aria-label="Pause" hidden>❚❚</button>
+<div id="menu" hidden></div>
+<div id="black"></div>
+<div id="load"><h1>The Ferocious One</h1><p>Waiting for dusk…</p><div class="track"><i></i></div></div>
+<script type="module" src="/src/main.js"></script>
+<script src="/arcade/exit.js" defer></script>
+</body>
+</html>

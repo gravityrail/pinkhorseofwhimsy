@@ -1,0 +1,208 @@
+{
+ "effects": {
+  "tear": {
+   "n": 2,
+   "s": 0.9,
+   "text": "Claws ripping through dry twigs and ivy vines, snapping stems and torn leaves, short"
+  },
+  "claw": {
+   "n": 3,
+   "s": 1.0,
+   "text": "Cat scratching rough tree bark hard, loud sharp claws raking wood, close microphone foley"
+  },
+  "clink": {
+   "n": 2,
+   "s": 1.0,
+   "text": "A claw tapping a glass jam jar with a metal lid, bright glass clink and a small wobble on wood"
+  },
+  "smash": {
+   "n": 1,
+   "s": 2.0,
+   "text": "A glass jam jar smashing on stone, metal lid spinning to a stop, clean and close"
+  },
+  "freed": {
+   "n": 1,
+   "s": 5.0,
+   "text": "Hundreds of tiny magical fireflies streaming out into the night air, warm shimmering glass bells and soft airy sparkles rising, wonder, gentle, no melody"
+  },
+  "bloom": {
+   "n": 1,
+   "s": 4.0,
+   "text": "Gentle magical sparkle swell, soft warm chimes and airy shimmer slowly blossoming upwards, fairy tale"
+  },
+  "chatter": {
+   "n": 2,
+   "s": 1.6,
+   "text": "An alarmed grey squirrel chattering, fast squeaky scolding, close, outdoors, realistic recording"
+  },
+  "moth": {
+   "n": 1,
+   "s": 1.4,
+   "text": "Soft fluttering moth wings with one delicate magical chime"
+  },
+  "hoot": {
+   "n": 2,
+   "s": 3.5,
+   "text": "A great tawny owl hooting once at night, distant and echoing through trees, realistic recording"
+  },
+  "screech": {
+   "n": 1,
+   "s": 2.0,
+   "text": "Red-tailed hawk and barn owl screech, harsh raspy bird of prey cry, wildlife recording, bird only"
+  },
+  "hurt": {
+   "n": 1,
+   "s": 1.0,
+   "text": "Angry cat yowl, a real cat fight cry, very short"
+  },
+  "sight": {
+   "n": 1,
+   "s": 1.6,
+   "text": "Magical power up, deep airy whoosh sucking inward then a soft ghostly glass shimmer that hangs in the air"
+  },
+  "rustle": {
+   "n": 2,
+   "s": 1.0,
+   "text": "Something small rustling inside dry leaves and undergrowth, short, close, no voice"
+  },
+  "laugh": {
+   "n": 1,
+   "s": 1.5,
+   "text": "Red squirrel rattle call, fast descending rolling chatter, wildlife field recording, close"
+  },
+  "vine": {
+   "n": 1,
+   "s": 6.0,
+   "text": "Leafy vines growing fast, continuous rustling leaves and soft stretching creaks, magical sparkle underneath, no crash"
+  },
+  "purr": {
+   "n": 1,
+   "s": 3.0,
+   "text": "A contented cat purring, deep and close, realistic recording"
+  },
+  "meow": {
+   "n": 1,
+   "s": 1.4,
+   "text": "One proud triumphant cat meow, realistic recording, outdoors at night"
+  },
+  "nibble": {
+   "n": 1,
+   "s": 1.2,
+   "text": "A squirrel nibbling and gnawing an acorn shell, tiny crisp bites, close, realistic recording"
+  },
+  "crash": {
+   "n": 1,
+   "s": 1.8,
+   "text": "Breaking a bundle of dry branches, many loud wooden snaps and cracks, then twigs falling on the ground, foley"
+  },
+  "swipe": {
+   "n": 1,
+   "s": 0.6,
+   "text": "Fast claw swipe through the air, sharp short whoosh with a slicing edge, no voice"
+  }
+ },
+ "loops": {
+  "dusk": {
+   "s": 22,
+   "text": "Quiet garden at dusk in late summer, soft breeze in oak leaves, a blackbird singing far away, a few first crickets, peaceful, no people, no traffic, realistic field recording"
+  },
+  "night": {
+   "s": 22,
+   "text": "Deep summer night in a garden, layers of crickets and katydids, very soft wind in tall grass, mysterious and calm, no people, no traffic, realistic field recording"
+  },
+  "brush": {
+   "s": 8,
+   "text": "Continuous walking through tall dry grass and leaves, steady swishing and rustling against a body, close microphone, no footsteps, no voice, no background"
+  }
+ },
+ "music": {
+  "theme": {
+   "s": 38,
+   "n": 2,
+   "text": "Slow cinematic opening for a storybook adventure about a cat in a magical twilight garden. Begins with one warm solo cello and soft felt piano, then gentle strings and a wordless choir slowly rise into a wide wonder-filled swell at about twenty five seconds, and settle to a quiet mysterious ending. Orchestral, warm, friendly, awe. Instrumental. No plucked harpsichord, no synths, no drums."
+  },
+  "wander": {
+   "s": 110,
+   "n": 2,
+   "text": "Quiet, warm exploring music for a magical garden at night seen through the eyes of a curious cat. Soft felt piano, warm sustained strings, clarinet and low flute trading small curious phrases, plenty of space and silence, gentle and friendly with a little mystery. Steady slow 72 bpm, same calm level from start to end so it can loop. Instrumental. No harpsichord, no plucked synths, no drums."
+  },
+  "hunt": {
+   "s": 70,
+   "n": 2,
+   "text": "Thrilling but playful chase music for a brave cat facing a giant owl at night. Driving low strings, warm horns, taiko and hand drums, bassoon, 124 bpm, bold and adventurous like a family adventure film, never horror. Steady energy from start to end so it can loop. Instrumental. No harpsichord, no electronic synths."
+  },
+  "end": {
+   "s": 42,
+   "n": 2,
+   "text": "Joyful, tender finale for a storybook adventure as thousands of fireflies fill a moonlit garden. Full warm orchestra with soaring strings, solo cello, wordless choir, glockenspiel and harp glissandi, a big glowing swell in the first fifteen seconds, then slowly coming home to a quiet, contented felt piano ending. Instrumental. No synths."
+  }
+ },
+ "short": {
+  "theme": {
+   "n": 3,
+   "loop": false,
+   "text": "Slow cinematic orchestral opening music, warm solo cello and soft felt piano, then strings and wordless choir rise into a wide swell of wonder, then settle quietly, storybook night garden, no drums, high quality film score recording"
+  },
+  "wander": {
+   "n": 4,
+   "loop": true,
+   "text": "Calm warm orchestral film score for a curious cat exploring a magical night garden, soft felt piano, sustained strings, gentle clarinet, slow and spacious, friendly and slightly mysterious, no drums, high quality recording"
+  },
+  "hunt": {
+   "n": 3,
+   "loop": true,
+   "text": "Exciting playful orchestral chase music, driving low strings, warm horns, taiko drums, bassoon, 124 bpm, bold family adventure film score, high quality recording"
+  },
+  "end": {
+   "n": 3,
+   "loop": false,
+   "text": "Joyful tender orchestral finale, soaring strings, solo cello, wordless choir and harp, a big glowing swell that slowly settles into a quiet contented felt piano ending, high quality film score recording"
+  }
+ },
+ "voice": {
+  "id": "Xb7hH8MSUJpSbSDYk0k2",
+  "direct": {
+   "all": "[warm, hushed storyteller]",
+   "intro1": "[warm, mysterious storyteller, slow]",
+   "intro2": "[hushed, secretive storyteller]",
+   "intro3": "[low, thrilled whisper, building]",
+   "owl": "[low, wary warning]",
+   "blocked": "[amused storyteller]",
+   "edge": "[dry, amused]",
+   "empty": "[quiet chuckle, amused]",
+   "vine": "[full of wonder]",
+   "limb": "[whispering, playful]",
+   "finale": "[tense, hushed]",
+   "beaten": "[proud, grinning]",
+   "win1": "[warm, full of wonder]",
+   "win2": "[soft, contented, smiling]"
+  }
+ },
+ "mix": {
+  "theme": [
+   0
+  ],
+  "wander": [
+   3,
+   2,
+   1
+  ],
+  "hunt": [
+   2,
+   1
+  ],
+  "end": [
+   2
+  ]
+ },
+ "walks": {
+  "grass": {
+   "s": 10,
+   "text": "Foley of slow footsteps through tall dry grass, every step separate with a pause between, loud crisp swish and crunch, close microphone, no birds, no music"
+  },
+  "soil": {
+   "s": 10,
+   "text": "Foley of slow soft footsteps on dead leaves and damp earth, every step separate with a pause between, close microphone, loud and clear, no birds, no music"
+  }
+ }
+}

@@ -1,0 +1,18 @@
+{
+ "paw": {"rig": "paw", "turn": [-90, 0, 0], "fit": ["z", 1], "tex": 2048, "nor": 1024, "faces": 9000, "bake": 2048},
+ "squirrel": {"rig": "squirrel", "turn": [0, -90, 0], "fit": ["z", 3], "foot": 1, "tex": 1024, "nor": 1024, "faces": 6000, "bake": 2048},
+ "owl": {"rig": "owl", "turn": [0, 180, 0], "fit": ["x", 11], "tex": 2048, "nor": 1024, "faces": 9000, "bake": 2048},
+ "pot": {"tex": 2048, "nor": 1024, "faces": 6000, "bake": 2048},
+ "chair": {"tex": 2048, "nor": 2048, "faces": 6000, "bake": 2048},
+ "table": {"tex": 2048, "nor": 1024, "faces": 1400, "wrap": 1400, "bake": 2048},
+ "log": {"tex": 2048, "nor": 2048, "faces": 8000, "bake": 2048},
+ "robot": {"tex": 2048, "nor": 1024, "faces": 8000, "bake": 2048},
+ "rabbit": {"tex": 1024, "nor": 1024, "faces": 1400, "wrap": 1400, "bake": 2048},
+ "stump": {"tex": 2048, "nor": 1024, "faces": 8000, "bake": 2048},
+ "boot": {"tex": 1024, "nor": 1024, "faces": 1400, "wrap": 1400, "bake": 2048, "turn": [0, 90, 0]},
+ "can": {"tex": 1024, "nor": 1024, "faces": 1400, "wrap": 1400, "bake": 2048, "turn": [0, 90, 0]},
+ "bath": {"tex": 1024, "nor": 1024, "faces": 1400, "wrap": 1400, "bake": 2048},
+ "stone": {"tex": 1024, "nor": 1024, "faces": 2600, "wrap": 160, "bake": 2048},
+ "shrooms": {"tex": 1024, "nor": 1024, "faces": 6000, "wrap": 260, "bake": 2048},
+ "acorn": {"tex": 512, "nor": 512, "faces": 1400, "wrap": 140, "bake": 1024}
+}
