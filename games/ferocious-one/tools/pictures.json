@@ -1,0 +1,162 @@
+{
+ "styles": {
+  "sculpt": "Photorealistic, natural-history museum quality, extremely fine surface detail. A single object, whole and uncropped, centred with a small margin, on a plain flat light grey studio background. Soft even shadowless studio light from all sides, no cast shadow, no text, no extra objects.",
+  "tile": "Photographed straight down from directly above (or straight on for walls), perfectly flat, edge to edge, no perspective, no horizon. Even overcast light with no directional shadows and no vignette. Extremely sharp macro photograph, realistic natural colour. Uniform density so that it can repeat as a seamless game texture, no single object that stands out. No text.",
+  "cut": "Photorealistic botanical scan, extremely sharp, flat even light, no shadows, realistic natural colour with veins, tiny holes and imperfections. On a perfectly flat pure magenta background (#FF00FF). Nothing overlaps and nothing touches the picture edge. No text, no labels."
+ },
+ "pictures": {
+  "concept": {
+   "n": 2,
+   "shape": "16:9",
+   "text": "A still from an extremely realistic, atmospheric first person film seen through the eyes of a small ginger tabby cat, eye level 20 centimetres above the ground, in an overgrown back yard at deep twilight. Towering blades of grass and fern fronds frame the view like a jungle, backlit by the last afterglow. Low mist. Dozens of glowing yellow-green fireflies hang in the air and light the grass around them. A toppled mossy terracotta flowerpot looms like a ruin. Beyond, a colossal ancient oak covered in ivy rises into an indigo sky with the first stars. At the bottom edge the cat's two real furry ginger striped forepaws reach forward. A squirrel with a nut sits on a root. Mysterious, magical, a little dangerous. Rich shadow detail, cinematic photography, no text."
+  },
+  "paw": {
+   "n": 3,
+   "style": "sculpt",
+   "shape": "3:4",
+   "text": "The left front leg and paw of a real ginger tabby cat, by itself like a museum taxidermy study, from just above the elbow to the toes. The leg stretches straight up the picture, vertical, with the paw at the top, seen from its upper (dorsal) side. The paw reaches out with four toes gently spread, claws not visible. Short, dense, soft realistic orange fur with darker rust tabby bands across the foreleg and paler cream toes. The cut end at the bottom is a simple flat fur-covered stump, clean, no blood."
+  },
+  "squirrel": {
+   "n": 3,
+   "style": "sculpt",
+   "shape": "4:3",
+   "text": "A real wild grey squirrel seen exactly from the side, facing left, standing on all four feet in a relaxed walking stance, body long and level, all four legs clearly separated from each other and from the belly, head raised looking forward, big dark eye open, ears up, large bushy tail held out behind and curving upward, well clear of the back. Dense realistic fur in grey, russet and cream."
+  },
+  "owl": {
+   "n": 2,
+   "style": "sculpt",
+   "shape": "16:9",
+   "text": "A real great horned owl in flight seen exactly from the front, body upright, both wings fully spread out wide and symmetrical to left and right, flat, every flight feather clearly visible, two feathered legs with big talons hanging down and reaching forward slightly, tail fanned below, ear tufts up, huge yellow eyes open wide, staring straight ahead."
+  },
+  "boot": {
+   "style": "sculpt",
+   "text": "An old abandoned leather work boot, standing upright, seen from a three-quarter side view, weathered and cracked, laces missing, wide open top with a dark hollow inside, green moss and tiny lichens growing on the toe and the sole."
+  },
+  "log": {
+   "style": "sculpt",
+   "shape": "16:9",
+   "text": "A short thick fallen hollow log lying on its side, seen from a three-quarter view so that the large round open hollow end is visible, completely hollow all the way through like a tunnel with a thin wall, rough furrowed oak bark, patches of vivid moss, bracket fungi along the side."
+  },
+  "pot": {
+   "style": "sculpt",
+   "text": "A large old terracotta flowerpot lying on its side, seen from a three-quarter view so that its big round open mouth and empty hollow inside are visible, chipped rim with a crack, white mineral bloom, green algae and moss on the clay. Empty, no soil, no plant."
+  },
+  "can": {
+   "style": "sculpt",
+   "text": "An old galvanised metal watering can with a long spout with a rose and a big arched handle, standing upright, three-quarter side view, dented, dull zinc patina, streaks of rust, some moss at the base."
+  },
+  "chair": {
+   "style": "sculpt",
+   "shape": "3:4",
+   "text": "An old wooden garden armchair with a thick, soft, faded green canvas cushion covering the seat and the whole back, seen from a three-quarter front view, four sturdy legs, broad flat wooden arms, weathered grey teak, slightly worn cloth with visible weave and stitched seams."
+  },
+  "table": {
+   "style": "sculpt",
+   "text": "A small round weathered wooden garden table with a thick plank top and four sturdy splayed legs with a low cross brace, seen from a three-quarter view slightly above, grey sun-bleached teak with cracks and lichen. Nothing on it."
+  },
+  "robot": {
+   "style": "sculpt",
+   "text": "An antique 1950s style tin toy robot, sitting slumped on the ground with its legs straight out in front, arms hanging limp, head tilted down, seen from a three-quarter front view. Boxy body with a round gauge in the chest, two round glass eyes, faded turquoise and red paint, flaking and rusted, overgrown with moss and small creeping vines like an ancient ruined statue."
+  },
+  "rabbit": {
+   "style": "sculpt",
+   "shape": "3:4",
+   "text": "A weathered carved stone garden statue of a sitting hare with tall ears, solemn like an ancient temple idol, seen from a three-quarter front view, pitted grey limestone, covered with moss and orange lichen, on a small square stone plinth."
+  },
+  "stump": {
+   "style": "sculpt",
+   "text": "An old broad oak tree stump with thick spreading roots, seen from a three-quarter view slightly above, flat cut top with growth rings and cracks, rough furrowed bark, moss and small bracket fungi, a dark hollow opening between two roots at the front."
+  },
+  "bath": {
+   "style": "sculpt",
+   "shape": "3:4",
+   "text": "An old carved stone bird bath: a wide shallow round basin on a sturdy fluted pedestal with a square base, seen from a three-quarter view slightly above, dry empty basin, weathered grey stone with moss and lichen."
+  },
+  "acorn": {
+   "style": "sculpt",
+   "text": "A single ripe acorn with its rough scaly cap and short stem, standing slightly tilted, glossy chestnut brown nut."
+  },
+  "shrooms": {
+   "style": "sculpt",
+   "text": "A cluster of five wild honey fungus mushrooms of different heights growing from one small mound of moss, pale tan caps with delicate gills visible beneath, slender stems."
+  },
+  "stone": {
+   "style": "sculpt",
+   "text": "A rounded weathered fieldstone boulder, half covered in thick green moss, with patches of pale lichen and fine cracks, seen from a three-quarter view."
+  },
+  "bark": {
+   "n": 2,
+   "style": "tile",
+   "text": "Bark of a very old oak tree, deep vertical furrows and thick rugged ridges, grey-brown with hints of green algae."
+  },
+  "litter": {
+   "style": "tile",
+   "text": "Forest floor: dark damp soil almost covered with small decaying brown leaves, twigs, crumbs of bark and bits of moss."
+  },
+  "turf": {
+   "style": "tile",
+   "text": "Close view of a neglected damp lawn at soil level: dark soil, thick green moss, short flattened grass stems, tiny clover leaves and thatch."
+  },
+  "slab": {
+   "style": "tile",
+   "text": "Old weathered grey sandstone paving surface, one continuous stone with no joints, fine grain, pits, stains, hairline cracks, thin lichen and algae."
+  },
+  "wood": {
+   "style": "tile",
+   "text": "Old unpainted cedar fence board surface filling the whole picture, one continuous board, vertical grain, silver grey weathered, knots, long cracks, faint green algae."
+  },
+  "blades": {
+   "style": "cut",
+   "text": "Eight separate single blades of wild lawn grass laid out side by side, each perfectly straight and vertical with the pointed tip at the top, evenly spaced, each filling the full height. They vary: rich green, blue-green, one with a yellowed tip, one with brown spots, one half dry straw coloured, one broad with strong parallel veins."
+  },
+  "frond": {
+   "n": 2,
+   "style": "cut",
+   "shape": "9:16",
+   "text": "One single complete fern frond, perfectly straight and vertical, stem base at the bottom centre and tip at the top, symmetrical feathery leaflets, deep green."
+  },
+  "broad": {
+   "style": "cut",
+   "text": "Four separate large plant leaves in a two by two grid, each perfectly vertical with its stem at the bottom and its tip at the top: a ribbed hosta leaf, a broad plantain weed leaf, a jagged dandelion leaf, and a foxglove leaf."
+  },
+  "ivy": {
+   "style": "cut",
+   "text": "Nine separate English ivy leaves in a three by three grid, each upright with its stem at the bottom, different sizes and shapes, dark glossy green with pale veins, some young and bright, one turning purple-brown."
+  },
+  "oakleaf": {
+   "style": "cut",
+   "text": "Nine separate fallen oak leaves in a three by three grid, each upright with its stem at the bottom, autumn colours: russet, copper, ochre, dark brown, one still half green, with small holes and curled edges."
+  },
+  "spray": {
+   "n": 2,
+   "style": "cut",
+   "text": "One dense leafy twig of a living oak tree in late summer with about twenty five overlapping green lobed leaves spreading outwards to fill a round shape, stem at the bottom centre."
+  },
+  "weeds": {
+   "style": "cut",
+   "text": "Four separate wild lawn plants in a two by two grid, each perfectly vertical and seen from the side, growing from the bottom centre of its square: a tall feathery grass seed head, a dandelion clock with white fluffy seeds on a long stem, a clover stem with three heart-shaped leaves and a pale flower head, and a small white daisy on its stem."
+  },
+  "dusk": {
+   "n": 3,
+   "shape": "21:9",
+   "text": "Wide photograph of the sky at late dusk, seen looking up slightly from an overgrown back yard. The bottom quarter shows only soft dark silhouettes of big garden trees and shrubs. Above them a band of last amber and rose afterglow melts smoothly into turquoise and then deep indigo with the first few stars. A few thin long wisps of cloud catch the last pink light. No sun, no moon, no buildings, no wires, no people. Smooth gradients, no grain, extremely realistic, atmospheric, natural colours, no text."
+  },
+  "window": {
+   "n": 2,
+   "shape": "1:1",
+   "text": "Looking straight on, from outside at night, through a kitchen window into a cosy warm lit farmhouse kitchen: only the view inside, filling the whole picture edge to edge, no window frame. Soft golden lamplight, blurred shelves with jars and plates, a hanging lamp, half drawn linen curtains at left and right edges, a pot plant and a sleeping silhouette of nothing. Slightly out of focus, warm amber glow, photographic, realistic, no people, no text."
+  },
+  "extra": {
+   "style": "cut",
+   "text": "Four separate items in a two by two grid, each perfectly upright and centred in its square: 1 a pale luna moth right forewing and hindwing pair only (no body), 2 a large white moonflower blossom fully open seen from the front, 3 a single closed moonflower bud pointing up with green sepals, 4 a round heart shaped moonflower leaf with its stem at the bottom."
+  },
+  "plain": {
+   "style": "tile",
+   "text": "Old unpainted cedar fence board surface filling the whole picture, one continuous board, straight vertical grain, silver grey and brown weathering, fine long cracks, almost no knots, faint green algae stains and rusty nail streaks."
+  },
+  "wool": {
+   "style": "tile",
+   "text": "Close view of an old hand-knitted wool blanket filling the whole picture, chunky soft cable-free stockinette stitches running straight up and down, broad faded stripes of rust red, cream and moss green, slightly pilled and worn, a few loose fibres."
+  }
+ }
+}
