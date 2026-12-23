@@ -12,7 +12,7 @@ export const U = {
 };
 /** The colours of the evening, from the last of the sunset (0) to moonlight (1). */
 const KEYS = {
-  uSunCol: [[.4, .19, .12], [.15, .14, .22], [.2, .29, .5]], uSkyCol: [[.076, .118, .2], [.06, .1, .186], [.052, .092, .182]], uHorizon: [[.13, .09, .1], [.07, .075, .125], [.05, .08, .145]],
+  uSunCol: [[.4, .19, .12], [.15, .14, .22], [.15, .225, .42]], uSkyCol: [[.076, .118, .2], [.06, .1, .186], [.052, .092, .182]], uHorizon: [[.13, .09, .1], [.07, .075, .125], [.05, .08, .145]],
   uGround: [[.022, .024, .022], [.014, .019, .023], [.011, .016, .024]], uFogCol: [[.05, .062, .088], [.03, .045, .073], [.022, .04, .07]], uGlowCol: [[.6, .27, .16], [.27, .16, .2], [.13, .19, .3]],
 };
 export function evening(t) { U.uDusk.value = t; const k = Math.min(1.999, Math.max(0, t) * 2), i = Math.floor(k), f = k - i; for (const n in KEYS) { const a = KEYS[n][i], b = KEYS[n][i + 1]; U[n].value.set(a[0] + (b[0] - a[0]) * f, a[1] + (b[1] - a[1]) * f, a[2] + (b[2] - a[2]) * f); } }
@@ -32,13 +32,13 @@ vec3 lit(vec3 p,vec3 n,vec3 v,vec3 b,float r,float thin,float fur,float sh,float
   vec3 sun=uSunCol*sh,c=b*(skyLight(n)*open+sun*wrapd)+sun*sp*max(0.,nl)*(1.-fur*.7)*(1.-thin*.6)*.6;
   c+=b*thin*(sun*(pow(max(0.,dot(-v,uSunDir)),3.)*1.5+max(0.,-nl)*.55)+skyLight(-n)*open*.45);
   vec3 rf=reflect(-v,n); c+=skyLight(rf)*open*(.035+fr*.4)*(1.-r*.75)*(1.-thin)*(1.-thin); c+=b*fur*pow(1.-nv,2.5)*(uSkyCol*1.8*open+sun*.8);
-  for(int i=0;i<${LAMPS};i++){ if(i>=uLampN) break; vec4 L=uLamp[i]; vec3 q=L.xyz-p; float s=dot(q,q),w=L.w*.5/(1.+s*.75)*smoothstep(120.,20.,s); q/=sqrt(s+.01); float e=dot(n,q); vec3 lc=vec3(.92,1.,.34); c+=(b*(max(0.,(e+.3)/1.3)+thin*max(0.,-e)*.6)+pow(max(0.,dot(n,normalize(q+v))),24.)*(1.-r)*.35)*w*lc; }
+  for(int i=0;i<${LAMPS};i++){ if(i>=uLampN) break; vec4 L=uLamp[i]; vec3 q=L.xyz-p; float s=dot(q,q),w=L.w*.5/(1.9+s*.7)*smoothstep(120.,20.,s); q/=sqrt(s+.01); float e=dot(n,q); vec3 lc=vec3(.92,1.,.34); c+=(b*(max(0.,(e+.3)/1.3)+thin*max(0.,-e)*.6)+pow(max(0.,dot(n,normalize(q+v))),24.)*(1.-r)*.35)*w*lc; }
   /* the kitchen window and the porch lamp */ vec3 w=vec3(15.,13.,59.)-p; float wd=dot(w,w); w/=sqrt(wd); c+=b*vec3(1.,.55,.22)*max(0.,(dot(n,w)+.2)/1.2+thin*.3)*smoothstep(-.1,.7,w.z)*95./(wd+90.)*open*.75;
   return c; }
 /* evening mist: thicker low down, brighter toward the sunset, drifting */
 vec3 mist(vec3 c,vec3 p,vec3 v){ float d=length(v); vec3 e=-v/max(d,1e-4); float low=exp(-max(0.,mix(p.y,cameraPosition.y,.4)+.2)*.34),drift=.55+.9*vnoise(p.xz*.09+vec2(uTime*.05,uTime*.021)),f=1.-exp(-d*(.0036+.0125*low*drift)); float toward=max(0.,dot(e,normalize(vec3(uSunDir.x,.06,uSunDir.z)))); vec3 m=uFogCol+uGlowCol*(pow(toward,6.)*.3+pow(toward,2.)*.04); return mix(c,m,f*.96); }
 /* filmic curve, a little colour grading, and Tiger's hunting sight */
-vec3 film(vec3 c){ c*=1.55; if(uSight>0.){ float g=dot(c,vec3(.25,.6,.15)); c=mix(c,g*vec3(.2,.62,.5)*.75,uSight*.88); } c=max(vec3(0.),c-.0015); c=(c*(2.51*c+.03))/(c*(2.43*c+.59)+.14); float l=dot(c,vec3(.3,.59,.11)); c=mix(vec3(l),c,1.12); c=pow(max(c,0.),vec3(1./2.12)); return c+vec3(-.004,.0,.012)*(1.-l); }
+vec3 film(vec3 c){ c*=1.55; if(uSight>0.){ float g=dot(c,vec3(.25,.6,.15)); c=mix(c,g*vec3(.2,.62,.5)*.75,uSight*.88); } c=max(vec3(0.),c-.0015); c=(c*(2.51*c+.03))/(c*(2.43*c+.59)+.14); float l=dot(c,vec3(.3,.59,.11)); c=mix(vec3(l)*vec3(.94,1.,1.08),c,1.12-.3*uDusk*uDusk*(1.-uSight)); c=pow(max(c,0.),vec3(1./2.12)); return c+vec3(-.004,.0,.012)*(1.-l); }
 vec4 finish(vec3 c,float a){ return uDirect>.5?vec4(film(c),a):vec4(c,a); }
 `;
 /** Grass, leaves and stems lean away from Tiger and stay trampled for a while. Read once per plant, at its root. */

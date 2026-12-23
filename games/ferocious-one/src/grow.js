@@ -45,13 +45,23 @@ export class Grass {
   look(cam) { let drawn = 0; for (const t of this.tiles) { const d = hypot(cam.x - t.x, cam.y - t.y, cam.z - t.z), e = max(0, d - CELL * .7), k = e < 6 ? 0 : e < 19 ? 1 : 2, on = e < U.uFar.value; t.mesh.forEach((m, i) => { m.visible = on && i === k; }); if (on) { const f = e < 7 ? 1 : 1 - .84 * min(1, (e - 7) / 39) ** 2 * (3 - 2 * min(1, (e - 7) / 39)); t.mesh[k].geometry.instanceCount = Math.ceil(t.n * min(1, f * this.mat.uniforms.uThick.value + .02)); drawn += t.mesh[k].geometry.instanceCount; } } this.drawn = drawn; }
 }
 /* ---------- leaves of every kind ---------- */
-const LV = /* glsl */`in vec4 aPos,aTurn,aLook; in vec2 aTex; in vec3 aNor; out vec3 vP,vN; out vec2 vU; out float vT,vF; ${COMMON} ${BEND}
+const LV = /* glsl */`in vec4 aPos,aTurn,aLook; in vec2 aTex; in vec3 aNor; out vec3 vP,vN; out vec2 vU; out float vT,vF;
+#ifdef FLOWER
+out float vG;
+#endif
+${COMMON} ${BEND}
 vec3 spin(vec4 q,vec3 v){ return v+2.*cross(q.xyz,cross(q.xyz,v)+q.w*v); }
 void main(){ vec3 l=spin(aTurn,position*aPos.w),n=spin(aTurn,aNor),root=aPos.xyz,p; float bendy=aLook.x,hh=max(0.,l.y);
 #ifdef LITTER
 vec4 tr=trail(root.xz); vec3 tc=root-uCat; float cd=length(tc.xz),k=smoothstep(1.5,.3,cd)*smoothstep(1.6,.4,abs(tc.y)); vec2 mv=tr.rg*.55+tc.xz/max(cd,.1)*k*.6; float up=k*(1.-k)*1.1+tr.b*.07; float a=(k+tr.b)*(2.+aLook.y*5.); l.y+=l.x*sin(a)*.6*min(1.,k+tr.b); p=root+l+vec3(mv.x,up,mv.y);
 #else
-vec2 at=root.xz+l.xz*.6; vec4 tr=trail(at); vec3 tc=vec3(root.x+l.x*.7,root.y,root.z+l.z*.7)-uCat; float cd=length(tc.xz),k=smoothstep(1.7,.2,cd)*smoothstep(-.6,.5,root.y+l.y-uCat.y+.5)*smoothstep(4.5,2.,root.y-uCat.y); float lean=smoothstep(0.,1.6,hh)*bendy; vec2 mv=(tr.rg*1.15+tc.xz/max(cd,.1)*k*.95)*lean*min(1.4,.5+hh*.4)+breeze(root.xz+l.xz*.4)*lean*.12*(.5+hh*.25); l.y*=1.-tr.a*.72*step(.5,bendy); p=root+l+vec3(mv.x,-dot(mv,mv)*.28,mv.y);
+vec2 at=root.xz+l.xz*.6; vec4 tr=trail(at); vec3 tc=vec3(root.x+l.x*.7,root.y,root.z+l.z*.7)-uCat; float cd=length(tc.xz),k=smoothstep(1.7,.2,cd)*smoothstep(-.6,.5,root.y+l.y-uCat.y+.5)*smoothstep(4.5,2.,root.y-uCat.y); float lean=smoothstep(0.,1.6,hh)*bendy;
+#ifdef FLOWER
+vec3 fc=root-uCat; float fd=length(fc.xz); float fk=smoothstep(3.1,.9,fd)*smoothstep(5.,2.5,abs(fc.y)); vec2 shove=fc.xz/max(fd,.1)*fk*2.*smoothstep(0.,2.2,hh); vG=smoothstep(.9,1.5,length(cameraPosition-(root+vec3(shove.x,min(hh,cameraPosition.y-root.y),shove.y))))*smoothstep(1.1,1.9,length(root.xz-cameraPosition.xz)+abs(fc.y)*.3);
+#else
+vec2 shove=vec2(0.);
+#endif
+vec2 mv=shove+(tr.rg*1.15+tc.xz/max(cd,.1)*k*.95)*lean*min(1.4,.5+hh*.4)+breeze(root.xz+l.xz*.4)*lean*.12*(.5+hh*.25); l.y*=1.-tr.a*.72*step(.5,bendy); p=root+l+vec3(mv.x,-dot(mv,mv)*.28,mv.y);
 #ifdef FLUTTER
 p+=n*sin(uTime*1.7+root.x*2.1+root.z*1.3+position.x*2.)*.09*uWind*aPos.w*.25;
 #endif
@@ -62,7 +72,14 @@ p=(modelMatrix*vec4(root+l,1.)).xyz; n=normalize(mat3(modelMatrix)*n);
 #endif
 vN=n; vU=aTex; vT=aLook.z; vP=p; vF=shadowAt(p,n*.6); gl_Position=projectionMatrix*viewMatrix*vec4(p,1.); }`;
 const LF = /* glsl */`in vec3 vP,vN; in vec2 vU; in float vT,vF; out vec4 o; uniform sampler2D uMap; uniform vec3 uTone; uniform float uThin,uRough; ${COMMON}
-void main(){ vec4 t=texture(uMap,vU); float w=max(fwidth(t.a),.0001); if(t.a<.42) discard; vec3 v=cameraPosition-vP; float d=length(v); if(d<1.5&&hash(gl_FragCoord.xy)>smoothstep(.45,1.5,d)) discard; vec3 n=normalize(vN); if(!gl_FrontFacing) n=-n; float g=dot(t.rgb,vec3(.33)); n=normalize(n+vec3(dFdx(g),0.,dFdy(g))*-1.2); vec3 b=t.rgb*t.rgb*uTone*vT; vec3 c=lit(vP,n,v,b,uRough,uThin,0.,vF,openSky(vP)); o=finish(mist(c,vP,v),1.); }`;
+#ifdef FLOWER
+in float vG;
+#endif
+void main(){ vec4 t=texture(uMap,vU); float w=max(fwidth(t.a),.0001); if(t.a<.42) discard;
+#ifdef FLOWER
+if(vG<1.&&hash(gl_FragCoord.xy)>vG) discard;
+#endif
+ vec3 v=cameraPosition-vP; float d=length(v); if(d<1.5&&hash(gl_FragCoord.xy)>smoothstep(.45,1.5,d)) discard; vec3 n=normalize(vN); if(!gl_FrontFacing) n=-n; float g=dot(t.rgb,vec3(.33)); n=normalize(n+vec3(dFdx(g),0.,dFdy(g))*-1.2); vec3 b=t.rgb*t.rgb*uTone*vT; vec3 c=lit(vP,n,v,b,uRough,uThin,0.,vF,openSky(vP)); o=finish(mist(c,vP,v),1.); }`;
 const LD = /* glsl */`in vec4 aPos,aTurn; in vec2 aTex; out vec2 vU; vec3 spin(vec4 q,vec3 v){ return v+2.*cross(q.xyz,cross(q.xyz,v)+q.w*v); } void main(){ vU=aTex; gl_Position=projectionMatrix*viewMatrix*vec4(aPos.xyz+spin(aTurn,position*aPos.w),1.); }`;
 let leafDepth; const depthFor = map => leafDepth ||= new THREE.ShaderMaterial({ glslVersion: THREE.GLSL3, side: THREE.DoubleSide, uniforms: { uMap: { value: map } }, vertexShader: LD, fragmentShader: 'in vec2 vU; uniform sampler2D uMap; out vec4 o; void main(){ if(texture(uMap,vU).a<.45) discard; o=vec4(1.); }' });
 /** Collects leaf surfaces into one shape. Each is a strip that follows a curve, folded a little along its rib. */
@@ -75,11 +92,11 @@ export class Leaves {
     return this;
   }
   /** Places many copies: each spot is {x,y,z,s, q:[x,y,z,w] or yaw, bend, tone}. */
-  plant(spots, map, { tone = [1, 1, 1], thin = .8, rough = .55, litter = false, flutter = false, local = false } = {}) {
+  plant(spots, map, { tone = [1, 1, 1], thin = .8, rough = .55, litter = false, flutter = false, local = false, flower = false } = {}) {
     const g = new THREE.InstancedBufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(this.P, 3)); g.setAttribute('aNor', new THREE.Float32BufferAttribute(this.N, 3)); g.setAttribute('aTex', new THREE.Float32BufferAttribute(this.T, 2)); g.setIndex(this.I); const n = spots.length, A = new Float32Array(n * 4), B = new Float32Array(n * 4), C = new Float32Array(n * 4), box = new THREE.Box3(), v = new THREE.Vector3(); let big = 0;
     spots.forEach((s, i) => { A.set([s.x, s.y, s.z, s.s ?? 1], i * 4); B.set(s.q || [0, sin((s.yaw || 0) / 2), 0, cos((s.yaw || 0) / 2)], i * 4); C.set([s.bend ?? 1, i * .618 % 1, s.tone ?? 1, 0], i * 4); box.expandByPoint(v.set(s.x, s.y, s.z)); big = max(big, s.s ?? 1); });
     g.setAttribute('aPos', new THREE.InstancedBufferAttribute(A, 4)); g.setAttribute('aTurn', new THREE.InstancedBufferAttribute(B, 4)); g.setAttribute('aLook', new THREE.InstancedBufferAttribute(C, 4)); g.computeBoundingSphere(); const r = g.boundingSphere.radius + g.boundingSphere.center.length(); g.boundingSphere = box.getBoundingSphere(new THREE.Sphere()); g.boundingSphere.radius += r * big; g.instanceCount = n;
-    const m = new THREE.Mesh(g, shader({ vertexShader: LV, fragmentShader: LF, side: THREE.DoubleSide, defines: { ...(litter && { LITTER: 1 }), ...(flutter && { FLUTTER: 1 }), ...(local && { LOCAL: 1 }) } }, { uMap: { value: map }, uTone: { value: new THREE.Vector3(...tone) }, uThin: { value: thin }, uRough: { value: rough } })); m.userData.depth = depthFor(map); m.matrixAutoUpdate = local; return m;
+    const m = new THREE.Mesh(g, shader({ vertexShader: LV, fragmentShader: LF, side: THREE.DoubleSide, defines: { ...(litter && { LITTER: 1 }), ...(flutter && { FLUTTER: 1 }), ...(local && { LOCAL: 1 }), ...(flower && { FLOWER: 1 }) } }, { uMap: { value: map }, uTone: { value: new THREE.Vector3(...tone) }, uThin: { value: thin }, uRough: { value: rough } })); m.userData.depth = depthFor(map); m.matrixAutoUpdate = local; return m;
   }
 }
 /** Splits a long list of plants into neighbourhoods, so ones out of view are skipped. */
@@ -92,7 +109,7 @@ export function plantYard(L, map, clearOf, Q, { OAK, LIMBS, TRELLIS, onPatio }) 
   const g = L.grassAt, lawn = (x, z) => L.owl.inLawn(x, z) < 1.05, wild = (x, z) => !lawn(x, z) && g(x, z) > .7;
   for (let k = 0; k < 2; k++) { const f = new Leaves(), n = 9 - k * 2; for (let i = 0; i < n; i++) f.add('fern', { yaw: i / n * 6.28 + R(-.3, .3), rise: R(1.05, 1.42), arc: R(1.3, 2.1), len: R(.8, 1.15), rows: 8, fold: .12, roll: R(-.3, .3) }); put(f, scatter(60, (x, z) => (wild(x, z) ? .35 : 0) + (hypot(x, z) > 42 && !lawn(x, z) && z < 30 ? .7 : 0), () => ({ s: R(2.4, 5) })), { tone: [.8, .95, .62], rough: .6 }, true); }
   for (const [kind, n, s0, s1, up, tone] of [['hosta', 40, 1.5, 3, .9, [.75, .92, .7]], ['plantain', 90, .7, 1.5, .5, [.9, 1, .7]], ['dandelion', 100, .8, 1.6, .55, [.9, 1.05, .6]], ['foxglove', 45, 1.6, 2.8, .95, [.85, .95, .7]]]) { const f = new Leaves(); for (let i = 0; i < 9; i++) f.add(kind, { yaw: i * 2.4 + R(-.2, .2), rise: up + R(-.25, .3), arc: R(.7, 1.4), len: R(.65, 1.1), rows: 5, fold: .3, roll: R(-.25, .25) }); put(f, scatter(n, (x, z) => kind === 'dandelion' || kind === 'plantain' ? (g(x, z) > .12 ? .5 : 0) : wild(x, z) ? .5 : 0, () => ({ s: R(s0, s1) })), { tone, rough: .5 }, kind === 'hosta'); }
-  for (const [kind, n, s0, s1] of [['seed', 170, 2.2, 4], ['clock', 40, 1.7, 2.9], ['clover', 130, .9, 1.7], ['daisy', 70, .9, 1.8]]) { const f = new Leaves(); f.add(kind, { yaw: .3, rise: 1.5, arc: .25, len: 1, rows: 4, fold: 0 }).add(kind, { yaw: 1.9, rise: 1.52, arc: .2, len: 1, rows: 4, fold: 0 }); put(f, scatter(n, (x, z) => kind === 'seed' ? (wild(x, z) ? .8 : 0) : g(x, z) > .2 ? .5 : 0, () => ({ s: R(s0, s1) })), { tone: kind === 'seed' ? [.5, .43, .3] : [.55, .58, .5], thin: .8, rough: .8 }); }
+  for (const [kind, n, s0, s1] of [['seed', 170, 2.2, 4], ['clock', 40, 1.7, 2.9], ['clover', 130, .9, 1.7], ['daisy', 70, .9, 1.8]]) { const f = new Leaves(); for (const yaw of [.3, 1.87]) f.add(kind, { yaw, rise: 1.57, arc: kind === 'seed' || kind === 'daisy' ? .22 : .01, len: 1, rows: 4, fold: 0 }); put(f, scatter(n, (x, z) => kind === 'seed' ? (wild(x, z) ? .8 : 0) : g(x, z) > .2 ? .5 : 0, () => ({ s: R(s0, s1) })), { tone: kind === 'seed' ? [.5, .43, .3] : [.55, .58, .5], thin: .8, rough: .8, flower: true }); }
   /* fallen leaves: thick under the oak, thin elsewhere */
   for (let k = 0; k < 4; k++) { const f = new Leaves(); f.add('oak' + k * 2, { at: [0, .03, -.5], rise: R(.1, .5), arc: R(.4, 1.1), len: 1, rows: 4, fold: R(.1, .5), roll: R(-.2, .2) }); const q = [], n = 420 * Q.plants; for (let t = 0; q.length < n && t < 9000; t++) { const near = rnd() < .62, a = R(0, 6.28), r = 6 + Math.sqrt(rnd()) * 24, x = near ? OAK.x + sin(a) * r : R(-56, 56), z = near ? OAK.z + cos(a) * r : R(-56, 49); if (Math.abs(x) > 57 || Math.abs(z) > 57 || clearOf(x, L.ground(x, z) + .3, z, .5) < .2) continue; q.push({ x, y: L.ground(x, z) + (onPatio(x, z) > .5 ? .1 : .04), z, s: R(.6, 1.15), q: quat(R(-.25, .25), 1, R(-.25, .25), R(0, 6.28)), tone: R(.55, 1.05) }); } put(f, q, { tone: [.9, .78, .6], thin: .5, rough: .6, litter: true }); }
   /* ivy: wherever claws can hold */
