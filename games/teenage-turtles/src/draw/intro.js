@@ -153,9 +153,9 @@ sc.chew = (g, u, d, t) => { C = cam(u, [[0, { x: 10, y: -13, z: -60 }], [d, { x:
 sc.home = (g, u, d, t) => { const e = smooth(u / d); C = { x: 0, y: lerp(-16, -120, e), z: lerp(-100, -520, e), roll: 0, f: 200 }; sky(g, SUNSET, V.H / 2 + 2); if (!art.image('ave_dusk')) disc(g, '#fff1c9', V.W / 2, V.H / 2 - 12, 40); ground(g, '#3a1a3a', '#42203f', '#2a102a'); stage(g, LOOKS.map((l, i) => [-60 + i * 40 + u * 1.2, 0, 10 + (i % 2) * 14, tur(l, slow(t + i * 0.5))])); };
 
 // ---- the whole thing ----
-export function opening(g, t, { start = '', touchy = false } = {}) {
+export function opening(g, t, { start = '', skip = 'TAP TO SKIP' } = {}) {
   const at = shotAt(t), { name, u, d } = at; rect(g, '#05030c', 0, 0, V.W, V.H); g.save(); try { if (!film(g, at)) (sc[name] || sc.title)(g, u, d, t); } finally { g.restore(); } g.globalAlpha = 1; lens(g, 1);
   const w = wordsAt(t); if (w) { const col = { narrator: '#b8ff7a', lead: '#fff', gang: ['#fff', '#ffd23f'], whisper: '#cfc8f0' }[w.who], max = Math.floor((V.W - 16) / 8), s = w.who === 'narrator' ? w.text.slice(0, Math.floor(w.age * 18)) : w.text, big = w.who === 'gang' && textW(w.text, 2) < V.W - 8; lines(g, s, V.W / 2, V.H - (w.text.length > max ? 27 : big ? 25 : 20), col, { align: 0.5, max, k: big ? 2 : 1 }); }
-  const card = name === 'title'; if (card && !(w && w.text) && Math.floor(t * 1.6) % 2) text(g, start, V.W / 2, V.H - 25, ['#fff', '#ffd23f'], { k: textW(start, 2) < V.W ? 2 : 1, align: 0.5 }); else if (!card) text(g, touchy ? 'TAP TO SKIP' : 'ANY BUTTON TO SKIP', V.W - 6, 4, '#8a80b8', { align: 1, shadow: null });
+  const card = name === 'title'; if (card && !(w && w.text) && Math.floor(t * 1.6) % 2) text(g, start, V.W / 2, V.H - 25, ['#fff', '#ffd23f'], { k: textW(start, 2) < V.W ? 2 : 1, align: 0.5 }); else if (!card) text(g, skip, V.W - 6, 4, '#8a80b8', { align: 1, shadow: null });
 }
 export const shotNames = Object.keys(sc);

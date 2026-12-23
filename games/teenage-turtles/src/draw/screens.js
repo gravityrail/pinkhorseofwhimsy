@@ -1,4 +1,6 @@
 // Everything that is not a fight: the opening, menus, map, scores and the ending.
+import { device } from '../input.js';
+import { controls, choosing, row } from './help.js';
 import { rect, disc, text, lines } from './pix.js';
 import * as art from './art.js';
 import { STAGES, TURTLES } from '../sim/stages.js';
@@ -21,7 +23,7 @@ function sewer(g, t, { glow = 1, entrance = false } = {}) {
 }
 // Menus: each screen returns the areas that can be tapped.
 export function button(g, label, x, y, w, on, col = '#e8263d') { rect(g, on ? '#fff' : '#120a24', x - 2, y - 2, w + 4, 26); rect(g, col, x, y, w, 22); rect(g, 'rgba(255,255,255,.3)', x, y, w, 3); rect(g, 'rgba(0,0,0,.3)', x, y + 18, w, 4); text(g, label, x + w / 2, y + 7, '#fff', { align: 0.5 }); return { x: x - 2, y: y - 2, w: w + 4, h: 26 }; }
-export function coin(g, t) { sewer(g, t); title(g, V.W / 2, V.H * 0.36, 1, t); if (Math.floor(t * 1.6) % 2) text(g, 'INSERT COIN', V.W / 2, V.H - 74, ['#fff', '#ffd23f'], { k: 2, align: 0.5 }); text(g, '(OR TAP THE SCREEN)', V.W / 2, V.H - 50, '#e0ffc0', { align: 0.5 }); text(g, 'CREDIT 00', V.W - 6, V.H - 13, '#fff', { align: 1 }); }
+export function coin(g, t) { sewer(g, t); title(g, V.W / 2, V.H * 0.36, 1, t); if (Math.floor(t * 1.6) % 2) text(g, 'INSERT COIN', V.W / 2, V.H - 74, ['#fff', '#ffd23f'], { k: 2, align: 0.5 }); text(g, device.kind === 'touch' ? '(OR TAP THE SCREEN)' : device.kind === 'pad' ? '(OR PRESS ANY BUTTON)' : '(OR PRESS ANY KEY)', V.W / 2, V.H - 50, '#e0ffc0', { align: 0.5 }); text(g, 'CREDIT 00', V.W - 6, V.H - 13, '#fff', { align: 1 }); }
 function wall(g, t) { const { W, H } = V; rect(g, '#1a1040', 0, 0, W, H); for (let y = -16; y < H + 16; y += 16) for (let x = -32; x < W + 32; x += 32) { const q = (x + (y / 16 % 2) * 16 + t * 6) % (W + 64) - 32; rect(g, '#22164e', q, y + (t * 6 % 16), 14, 14); } }
 export function menu(g, t, sel) {
   wall(g, t); title(g, V.W / 2, 44, 0.62, t); const w = 190, x = (V.W - w) / 2, y = V.H - 136; const hits = [];
@@ -33,15 +35,16 @@ export function select(g, t, S) {
     T(g, d.id, taken ? 'shell0' : on ? walk(t, 4) : 'walk0', x + w / 2 - 4, 92, false, 1.5); text(g, d.name, x + w / 2 - 2, 102, '#fff', { align: 0.5 });
     [['SPEED', 1], ['SHELL', d.hp], ['BITE', d.bite * 2]].forEach(([l, n], j) => { text(g, l, x + 7, 118 + j * 17, '#d9d4ff'); rect(g, '#120a24', x + 7, 127 + j * 17, w - 20, 4); rect(g, j ? '#46d95b' : '#ff5a5a', x + 7, 127 + j * 17, j ? (w - 20) * n / 7 : 1 + (i === 1), 4); });
     hits.push({ x, y: 26, w: w - 4, h }); });
-  text(g, TURTLES[S.i].line, V.W / 2, V.H - 28, '#fff', { align: 0.5 }); text(g, 'TAP OR PRESS HIDE', V.W / 2, V.H - 14, '#b8b0d8', { align: 0.5 }); return hits;
+  text(g, TURTLES[S.i].line, V.W / 2, V.H - 28, '#fff', { align: 0.5 }); if (!choosing(g, V.H - 16, true)) text(g, 'TAP A TURTLE', V.W / 2, V.H - 14, '#b8b0d8', { align: 0.5 }); return hits;
 }
-export function map(g, t, stage, looks) {
+export function map(g, t, stage, looks) { // looks: who is playing
   const { W, H } = V, s = STAGES[stage]; rect(g, '#1a1236', 0, 0, W, H); const kind = ['street', 'market', 'drain', 'site', 'tower'][stage];
   for (const [k, sp] of [['_far', 3], ['_mid', 7]]) { const p = art.image(kind + k); if (!p) continue; const h = p.height / 2, w = p.width / 2, y = k === '_mid' ? H - 40 - h : Math.min(38, H - 40 - h); g.save(); if (y + h < H - 40) g.translate(0, H - 40 - y - h); for (let x = -((t * sp) % w); x < W; x += w) g.drawImage(p, x, y, w, h); g.restore(); }
   rect(g, 'rgba(12,4,28,.38)', 0, 40, W, H - 84); const P = i => [34 + i * (W - 68) / 5, H * 0.5 + (i % 2 ? -14 : 12)];
   for (let i = 0; i < 5; i++) { const [a, b] = P(i), [c, d] = P(i + 1); for (let k = 0; k <= 1; k += 0.1) rect(g, i < stage ? '#e8263d' : '#d9d4ff', a + (c - a) * k - 1, b + (d - b) * k - 1, 3, 3); }
   for (let i = 0; i < 6; i++) { const [x, y] = P(i); disc(g, '#120a24', x, y, 9); disc(g, i < stage ? '#e8263d' : i === stage ? '#ffd23f' : i === 5 ? '#1f9fe0' : '#8a80b8', x, y, 6); text(g, i === 5 ? 'POND' : i === stage ? 'HERE' : '', x, y + 13, '#fff', { align: 0.5 }); }
   const [x, y] = P(stage); looks.forEach((l, i) => T(g, l, walk(t, 2), Math.max(24, x - 6) - i * 34 + t * 2, y - 11, false)); rect(g, '#5a1424', 0, 0, W, 40); text(g, s.day, W / 2, 6, '#ffd23f', { align: 0.5 }); text(g, 'STAGE ' + (stage + 1) + ': ' + s.name, W / 2, 21, '#fff', { align: 0.5 });
+  if (device.kind !== 'touch') { const n = looks.length > 1 ? 34 : 20; rect(g, 'rgba(10,4,22,.7)', 0, H - 44 - n, W, n); controls(g, looks.length > 1, H - 47); }
   rect(g, '#5a1424', 0, H - 44, W, 44); lines(g, s.sub, W / 2, H - 38, '#fff', { align: 0.5, max: Math.floor(W / 8) - 2 }); text(g, 'DISTANCE TODAY: ' + s.dist, W / 2, H - 14, '#ffd23f', { align: 0.5 });
 }
 export function tally(g, t, w) {
@@ -51,13 +54,14 @@ export function tally(g, t, w) {
 export function over(g, t, sel) {
   rect(g, 'rgba(10,4,22,.8)', 0, 0, V.W, V.H); const n = Math.max(0, 9 - Math.floor(t)); text(g, 'EVERYONE WENT HOME', V.W / 2, 40, '#fff', { align: 0.5 }); text(g, 'CONTINUE?', V.W / 2, 58, ['#fff', '#ffd23f'], { k: 2, align: 0.5 }); text(g, n || 'NO RUSH', V.W / 2, 86, ['#fff', '#ff3a4a'], { k: n ? 5 : 3, align: 0.5 }); const x = V.W / 2 - 80; return [button(g, 'INSERT COIN', x, V.H - 82, 160, sel === 0, '#2f8a3a'), button(g, 'GIVE UP', x, V.H - 50, 160, sel === 1)];
 }
-export function pause(g, sel, muted) { rect(g, 'rgba(10,4,22,.78)', 0, 0, V.W, V.H); text(g, 'HAVING A LITTLE REST', V.W / 2, 34, '#ffd23f', { align: 0.5 }); const x = V.W / 2 - 90; return ['CARRY ON', muted ? 'SOUND: OFF' : 'SOUND: ON', 'TITLE SCREEN', 'LEAVE FOR ARCADE'].map((l, i) => button(g, l, x, 58 + i * 32, 180, sel === i, ['#2f8a3a', '#1f7fc0', '#7a3ab0', '#e8263d'][i])); }
+export function pause(g, sel, muted, two) { rect(g, 'rgba(10,4,22,.78)', 0, 0, V.W, V.H); controls(g, two, V.H - 6); text(g, 'HAVING A LITTLE REST', V.W / 2, 24, '#ffd23f', { align: 0.5 }); const x = V.W / 2 - 90; return ['CARRY ON', muted ? 'SOUND: OFF' : 'SOUND: ON', 'TITLE SCREEN', 'LEAVE FOR ARCADE'].map((l, i) => button(g, l, x, 46 + i * 29, 180, sel === i, ['#2f8a3a', '#1f7fc0', '#7a3ab0', '#e8263d'][i])); }
 export function scores(g, t, list, mine) {
   wall(g, t); text(g, 'SLOWEST AND BEST', V.W / 2, 12, ['#fff', '#ffd23f'], { k: V.W > 330 ? 2 : 1, align: 0.5 }); const x = V.W / 2 - 110; list.slice(0, 8).forEach((s, i) => { if (t < i * 0.12) return; const c = i === mine && Math.floor(t * 4) % 2 ? '#fff' : ['#ffd23f', '#ff9a3f', '#ff7ab8', '#8fe8ff'][i % 4], y = 42 + i * 18; text(g, i + 1 + '.', x, y, c); text(g, s.n, x + 34, y, c); text(g, String(s.s).padStart(6, '0'), x + 140, y, c, { align: 1 }); text(g, s.w || '', x + 154, y, '#b8b0d8'); });
 }
 const ABC = 'ABCDEFGHIJKLMNOPQRSTUVWXYZ!?-';
 export function initials(g, t, S) { // tap a letter, or use the stick
   wall(g, t); text(g, 'A VERY ORDINARY SCORE!', V.W / 2, 10, '#ffd23f', { align: 0.5 }); text(g, S.score, V.W / 2, 24, '#fff', { align: 0.5 }); for (let i = 0; i < 3; i++) text(g, S.name[i] || (Math.floor(t * 3) % 2 ? '_' : ' '), V.W / 2 - 48 + i * 34, 40, ['#fff', '#46d95b'], { k: 3 });
+  if (device.kind === 'keys') row(g, [['A-Z', 'TYPE IT'], ['ENTER', 'OK']], V.W / 2, V.H - 24); else choosing(g, V.H - 24);
   const hits = [], w = Math.floor((V.W - 20) / 10), h = 30; for (let i = 0; i < 30; i++) { const x = 10 + (i % 10) * w, y = 76 + Math.floor(i / 10) * h, l = ABC[i] || 'OK', on = S.i === i; rect(g, on ? '#ffd23f' : '#120a24', x, y, w - 3, h - 4); rect(g, l === 'OK' ? '#2f8a3a' : '#3a2a6a', x + 2, y + 2, w - 7, h - 8); text(g, l, x + w / 2 - 1, y + 9, '#fff', { align: 0.5 }); hits.push({ x, y, w: w - 3, h: h - 4 }); } return hits;
 }
 export const letter = i => ABC[i] || 'OK';

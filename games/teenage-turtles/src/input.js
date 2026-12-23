@@ -1,14 +1,25 @@
 // Keyboard, controllers and the touch control panel, all turned into { x, y, hide, bite } for each player.
+// The game follows whatever was used last: 'touch' shows the panel, 'keys' and 'pad' put it away and name the right buttons.
+const first = () => new URLSearchParams(location.search).has('touch') || matchMedia('(pointer: coarse)').matches || /Tesla|QtCarBrowser/i.test(navigator.userAgent) ? 'touch' : 'keys';
+export const device = { kind: first(), changed: () => {} };
+const use = kind => { if (device.kind !== kind) { device.kind = kind; device.changed(kind); } };
+addEventListener('pointerdown', e => { if (e.pointerType === 'touch' || e.pointerType === 'pen') use('touch'); }, true);
 const keys = new Set(), pressed = new Set();
 const P1 = { left: ['KeyA'], right: ['KeyD'], up: ['KeyW'], down: ['KeyS'], hide: ['Space', 'KeyF'], bite: ['KeyG', 'KeyX'] };
 const P2 = { left: ['ArrowLeft'], right: ['ArrowRight'], up: ['ArrowUp'], down: ['ArrowDown'], hide: ['KeyK', 'Numpad1'], bite: ['KeyL', 'Numpad2'] };
 const GAME = new Set([...Object.values(P1), ...Object.values(P2)].flat().concat('Enter', 'Escape', 'KeyM', 'KeyP', 'KeyZ'));
-addEventListener('keydown', e => { if (GAME.has(e.code)) e.preventDefault(); if (!e.repeat) { keys.add(e.code); pressed.add(e.code); } });
+addEventListener('keydown', e => { if (e.ctrlKey || e.metaKey || e.altKey) return; use('keys'); if (GAME.has(e.code)) e.preventDefault(); if (!e.repeat) { keys.add(e.code); pressed.add(e.code); } });
 addEventListener('keyup', e => keys.delete(e.code));
 addEventListener('blur', () => keys.clear());
 
 export const touch = [{ x: 0, y: 0 }, { x: 0, y: 0 }];
 const pads = () => [...(navigator.getGamepads ? navigator.getGamepads() : [])].filter(Boolean);
+export const padCount = () => pads().length;
+// The same two buttons have different names on different controllers.
+export function padNames() {
+  const id = pads().map(p => p.id).join(' '); if (/054c|playstation|dualshock|dualsense/i.test(id)) return { hide: 'CROSS', bite: 'SQUARE', back: 'CIRCLE' };
+  return /057e|nintendo|pro controller|joy-con/i.test(id) ? { hide: 'B', bite: 'Y', back: 'A' } : { hide: 'A', bite: 'X', back: 'B' };
+}
 const dead = v => Math.abs(v) < 0.3 ? 0 : v;
 function readPad(p) {
   if (!p) return {}; const b = i => !!(p.buttons[i] && p.buttons[i].pressed);
@@ -24,16 +35,17 @@ export function inputs(two) {
 }
 // Menu presses: returns the ones that have just happened.
 let was = {};
-export function menuPress() {
+export function menuPress(typing) { // typing: letters are letters, not directions
+  const typed = typing ? [...pressed].filter(c => /^Key[A-Z]$/.test(c)).map(c => c[3]) : [], rub = pressed.has('Backspace'), any = pressed.size > 0; if (typing) for (const c of [...pressed]) if (/^Key/.test(c)) pressed.delete(c);
   const k = c => pressed.has(c), now = {};
   for (const p of pads().map(readPad)) { for (const a of ['hide', 'bite', 'start', 'select']) now[a] = now[a] || p[a]; now.l = now.l || p.x < -0.5; now.r = now.r || p.x > 0.5; now.u = now.u || p.y < -0.5; now.d = now.d || p.y > 0.5; }
+  if (Object.values(now).some(Boolean)) use('pad');
   const n = a => now[a] && !was[a];
   const out = { left: k('ArrowLeft') || k('KeyA') || n('l'), right: k('ArrowRight') || k('KeyD') || n('r'), up: k('ArrowUp') || k('KeyW') || n('u'), down: k('ArrowDown') || k('KeyS') || n('d'),
-    ok: k('Enter') || k('Space') || n('hide') || n('start'), back: k('Escape') || n('bite'), pause: k('Escape') || k('KeyP') || n('start'), mute: k('KeyM') };
+    ok: k('Enter') || k('Space') || n('hide') || n('start'), back: k('Escape') || n('bite'), pause: k('Escape') || k('KeyP') || n('start'), mute: k('KeyM'), any: (any && !k('KeyM')) || n('hide') || n('bite') || n('start'), typed, rub };
   was = now; pressed.clear(); return out;
 }
 
-export const isTouch = () => new URLSearchParams(location.search).has('touch') || matchMedia('(pointer: coarse)').matches || navigator.maxTouchPoints > 1;
 export function buildPanel(el, two) {
   el.innerHTML = ''; el.classList.toggle('two', !!two);
   for (let i = 0; i < (two ? 2 : 1); i++) {

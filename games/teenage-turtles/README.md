@@ -26,6 +26,7 @@ There are five stages, Monday to Friday, each with its own boss, then an ending.
 | Chomp | G or X | L | CHOMP | X, B or Y |
 | Pause | P or Escape | | II | Start |
 
+The on-screen stick and buttons only show on a touchscreen. Pressing a key or a controller button hides them and gives the picture the whole screen; touching the screen brings them back. Prompts name the keys or buttons of whatever was used last.
 Holding Select and Start leaves for the arcade.
 
 ## Working on it

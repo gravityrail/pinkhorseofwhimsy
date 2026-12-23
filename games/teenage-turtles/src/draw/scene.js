@@ -108,7 +108,7 @@ function drawTurtle(g, w, t) {
   art.turtle(g, t.look, f, x, y, t.state === 'slide' ? (w.t * 13 | 0) % 2 > 0 : t.face < 0, { white: t.state === 'hide' && t.hideT < 0.05 });
   if (w.slimeT > 0) { g.globalAlpha = 0.35 + 0.25 * Math.sin(w.t * 20); disc(g, '#b8ff3a', x, y - 10, 22, 16); g.globalAlpha = 1; }
   if (t.state === 'hide' && t.player !== null && t.cur > 0.8) { const k = 1 - t.cur / RULES.curiosity; rect(g, '#120a24', x - 13, y + 4, 26, 4); rect(g, k > 0.35 ? '#8fe05a' : '#ff5a5a', x - 12, y + 5, 24 * Math.max(0, k), 2); }
-  const label = players(w).length > 1 && t.player !== null ? 'P' + (t.player + 1) : ''; if (label) text(g, label, x, y - 38, t.player ? '#8fe8ff' : '#ff9a9a', { align: 0.5 });
+  const label = players(w).length > 1 && t.player !== null ? 'P' + (t.player + 1) : ''; const crowd = label && players(w).some(o => o !== t && Math.abs(o.x - t.x) < 22 && Math.abs(o.z - t.z) < 14); if (label) text(g, label, crowd ? x + (t.player ? 10 : -10) : x, y - 38, t.player ? '#8fe8ff' : '#ff9a9a', { align: 0.5 });
 }
 const idle = (w, e) => w.water ? 'walk' + ((w.t * 5 + e.id | 0) % 6) : 'idle' + ((w.t * 2.5 + e.id | 0) % 2);
 function enemyFrame(w, e) {
@@ -192,7 +192,7 @@ function tipFor(w, t, touch) { // one small prompt over the player's head
 const GO = [[0, 'GO!'], [6, 'GO!!'], [11, 'GO (ISH)'], [17, 'ANY DAY NOW'], [25, 'NO RUSH'], [36, 'WE CAN WAIT']];
 function heart(g, x, y, on) { disc(g, '#120a24', x, y, 4, 4); disc(g, on ? '#46d95b' : '#3a3060', x, y, 3, 3); if (on) rect(g, '#c8ff9a', x - 2, y - 2, 2, 1); }
 function hud(g, w) {
-  const ps = players(w); rect(g, 'rgba(10,4,22,.62)', 0, 0, V.W, 25);
+  const ps = players(w); for (let y = 0; y < 40; y += 2) rect(g, `rgba(10,4,22,${(0.72 * (1 - y / 40)).toFixed(3)})`, 0, y, V.W, 2); // fades into the scene
   ps.forEach((p, i) => { const right = i === 1, x = right ? V.W - 6 : 6, al = right ? 1 : 0; text(g, p.state === 'home' ? p.name + ' BACK IN ' + Math.ceil(p.back) : p.name, x, 4, i ? '#8fe8ff' : '#ff9a9a', { align: al }); for (let k = 0; k < p.max; k++) heart(g, right ? V.W - 10 - k * 10 : 10 + k * 10, 18, k < p.hp); });
   const mid = V.W / 2; text(g, String(w.score).padStart(6, '0'), ps.length > 1 ? mid : V.W - 6, 4, '#fff', { align: ps.length > 1 ? 0.5 : 1 });
   const time = 99 - Math.floor(w.t / 3); const late = time <= 0; text(g, late ? 'TAKE YOUR TIME' : 'TIME ' + time, ps.length > 1 ? mid : late ? V.W - 6 : V.W - 6, 15, late ? '#8fe05a' : time < 15 && (w.t * 3 | 0) % 2 ? '#ff5a5a' : '#ffd23f', { align: ps.length > 1 ? 0.5 : 1 });
