@@ -4,6 +4,7 @@
 import { buildTrack } from './tracks.js';
 import { HoverCar, collideCars, wrapDelta } from './physics.js';
 import { RACERS, RivalDriver } from './rivals.js';
+import { Surprises } from './surprises.js';
 import { ASSISTS, assistInput } from './assist.js';
 
 export const FIXED_DT = 1 / 60;
@@ -22,6 +23,8 @@ export class RaceSim {
     const levels = Array.isArray(opts.assist) ? opts.assist : [opts.assist, opts.assist];
     this.assists = [0, 1].map((p) => ASSISTS[levels[p]] || ASSISTS.racer);
     this.rivalPace = Math.min(...this.assists.slice(0, Math.max(1, players)).map((a) => a.rivalPace));
+
+    this.surprises = new Surprises(this.track);
 
     this.state = 'countdown'; // 'countdown' | 'racing' | 'finished'
     this.countdownTimer = 3.0;
@@ -165,13 +168,18 @@ export class RaceSim {
           cars: this.cars,
           leadPlayerProgress,
           pace: this.rivalPace,
+          dodge: (c, d) => this.surprises.dodge(c, d, this.raceTime),
           myProgress: meta.routeProgress,
           track: this.track,
         });
       }
 
       meta.prevS = car.s;
+      car.gravity = this.surprises.gravity;
       car.step(dt, input);
+      this.surprises.touch(car, this.raceTime, dt);
+      const bone = meta.isPlayer && !meta.finished ? this.surprises.collect(car, meta.playerIndex) : null;
+      if (bone) this._pushEvent('bone', i, { bone: bone.index });
 
       // Drain per-car physics events tagged with carIndex
       if (car.events.length > 0) {
@@ -228,6 +236,10 @@ export class RaceSim {
     }
 
     this._updatePlaces();
+
+    const people = this._meta.filter((m) => m.isPlayer);
+    const began = this.surprises.setLap(Math.max(...(people.length ? people : this._meta).map((m) => m.lap)));
+    if (began) this._pushEvent('surprise', -1, { id: began.id, title: began.title, line: began.line });
 
     // Emit finish events once places are updated
     for (let i = 0; i < this._meta.length; i++) {
@@ -286,6 +298,7 @@ export class RaceSim {
       countdownTimer: this.countdownTimer,
       raceTime: this.raceTime,
       laps: this.laps,
+      surprises: this.surprises.snapshot(this.raceTime),
       cars: this.cars.map((car, i) => {
         const m = this._meta[i];
         return {

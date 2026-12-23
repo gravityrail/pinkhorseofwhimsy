@@ -28,6 +28,7 @@ export class HoverCar {
     this.track = track;
     this.id = opts.id || 'bean';
     this.slot = opts.slot || 0;
+    this.gravity = 1; // lap events can weaken it
     this.wallHurt = opts.wallHurt ?? 1; // how much of each wall hit's damage lands (gentler on easier levels)
     this.events = [];
     this.reset(0, 0);
@@ -343,7 +344,7 @@ export class HoverCar {
     if (this.airborne) {
       this.airTime += dt;
       // pitch: -1 dive (faster fall + speed gain), +1 glide (reduced gravity)
-      const grav = 29 * (1 - 0.36 * pitchIn);
+      const grav = 29 * this.gravity * (1 - 0.36 * pitchIn);
       if (pitchIn < 0 && this.speed > 10) {
         this.speed = Math.min(PAD_SPEED, this.speed + (-pitchIn) * 11 * dt);
       }
@@ -443,6 +444,24 @@ export class HoverCar {
 
     // Update world vectors & velocity
     this._syncWorld(prevS, dt);
+  }
+
+  /** Deep water or sand: pulls speed down smoothly, never to a stop. */
+  slowed(dt) {
+    if (this.speed > 66) this.speed = Math.max(66, this.speed - 90 * dt);
+    if (this.scrapeTimer <= 0) this.events.push('splash');
+    this.scrapeTimer = 0.2;
+  }
+
+  /** Hit by something big. Costs time and some shield, then leaves the car safe for a moment. */
+  struck(side) {
+    if (this.invulnTimer > 0) return;
+    this.speed *= 0.62;
+    this.latVel += side * 9;
+    this.energy = Math.max(1, this.energy - 18 * this.wallHurt);
+    this.invulnTimer = 1.6;
+    this._sinceHurt = 0;
+    this.events.push('struck');
   }
 
   /** First solid, guarded piece of road after a gap, a little way in so the landing is easy to read. */

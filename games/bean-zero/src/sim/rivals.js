@@ -90,6 +90,8 @@ export class RivalDriver {
       }
     }
 
+    if (ctx.dodge) targetD = ctx.dodge(car, targetD);
+
     const safeMargin = exposed ? halfW * 0.48 : halfW - 2.6;
     targetD = clamp(targetD, -safeMargin, safeMargin);
 
