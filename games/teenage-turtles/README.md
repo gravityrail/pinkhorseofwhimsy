@@ -40,8 +40,9 @@ npm run publish    # build into site/static/teenage-turtles/
 Add these to the address: `?touch`, `?two`, `?stage=1` to `5`, `?bot` (it plays itself), `?fps`.
 
 - `src/sim/` is the game itself, with no drawing: `moves.js` (enemies, attacks and their warning times), `stages.js`, `world.js` (rules) and `bot.js`. It is repeatable from a seed, so the tests can play it.
-- `src/draw/` draws it. Finished sprites come from `public/art/atlas.json`. Anything missing from there is drawn in code by `rough.js`.
+- `src/draw/` draws it. The code thinks in a picture about 300 wide and the canvas is twice that, so the art is stored at double size. `public/art/atlas.json` lists every sprite and picture.
 - `src/draw/intro.js` is the opening: a small 3D stage of flat pictures with a flying camera. `src/theme.js` has the words and shots, timed to the song (150 beats a minute, so a beat is 0.4 seconds).
-- `tools/art.mjs` paints sprite sheets from `tools/art.json` (paid, needs `GOOGLE_GEMINI_API_KEY` in the root `.env`). `tools/slice.py` cuts them into sprites.
+- `src/draw/film.js` plays the cartoon clips in `public/film/` for the opening's action shots, in time with the song. If a clip is late or the browser refuses video, the drawn shot plays instead.
+- `tools/art.mjs` paints sprite sheets from `tools/art.json` (paid, needs `GOOGLE_GEMINI_API_KEY` in the root `.env`). `tools/slice.py` cuts them into sprites, using `tools/sheets.json` for the frame names and sizes. `tools/video.mjs` turns a painted key frame (the `key_` jobs) into a clip (paid, needs `FAL_KEY`).
 
 The theme song is `public/audio/theme.mp3`. All other music and sounds are made in code.

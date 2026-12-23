@@ -8,6 +8,7 @@ import { loadArt } from './draw/art.js';
 import * as scene from './draw/scene.js';
 import * as ui from './draw/screens.js';
 import { opening } from './draw/intro.js';
+import { loadFilm, stopFilm } from './draw/film.js';
 import * as snd from './audio/audio.js';
 import { THEME } from './theme.js';
 
@@ -34,7 +35,7 @@ addEventListener('resize', fit);
 const DEFAULTS = [['TOR', 50000, 'STEADY'], ['LIN', 40000, 'LUNCH'], ['GAR', 30000, 'NAPPED'], ['KEI', 20000, 'LOST'], ['SUE', 15000, 'BIT YOU'], ['COL', 10000, 'ALSO HERE'], ['SNL', 5000, 'A SNAIL'], ['HAR', 10, 'FELL ASLEEP']].map(([n, s, w]) => ({ n, s, w }));
 let table = DEFAULTS; try { table = JSON.parse(localStorage.getItem('tt-scores')) || DEFAULTS; } catch (e) {}
 
-function to(m) { mode = m; t = 0; mi = 0; hits = []; fit(); }
+function to(m) { if (mode === 'opening') stopFilm(); mode = m; t = 0; mi = 0; hits = []; fit(); }
 function attract() { W = null; to('opening'); clock = 0; snd.stop(); snd.play('theme'); }
 function menu() { W = null; snd.stop(); snd.play('map'); to('menu'); }
 function mapScreen() { snd.play('map'); to('map'); W = null; }
@@ -123,7 +124,7 @@ function settle() {
   snd.preload(); fit(); rect(g, '#07040f', 0, 0, V.W, V.H); await loadFont(); await loadArt(k => { rect(g, '#07040f', 0, 0, V.W, V.H); text(g, 'LOADING SLOWLY ' + Math.round(k * 100) + '%', V.W / 2, V.H / 2, '#46d95b', { align: 0.5 }); });
   if (q.has('stage') || q.has('bot')) { S.two = q.has('two'); S.picks = S.two ? ['gary', 'linda'] : [q.get('turtle') || 'gary']; const s = +(q.get('stage') || 1) - 1; if (s) S.carry = { score: 0, best: 0, friends: [{ name: 'COLIN' }] }; start(s); }
   else to(q.get('screen') || 'coin');
-  requestAnimationFrame(frame);
+  requestAnimationFrame(frame); loadFilm();
 })();
 if (import.meta.env.DEV || q.has('debug')) window.TT = { snd, draw: () => scene.draw(g, W, 0.016), panel,  opening: t => opening(g, t, { start: 'INSERT COIN', touchy }), cv, hold: v => { held = v; }, bot: makeBot, start: (st, two) => { S.two = !!two; S.picks = two ? ['gary', 'linda'] : ['gary']; S.carry = st ? { score: 0, best: 0, friends: [{ name: 'COLIN' }] } : null; start(st); }, freeze: v => { frozen = v; paused = false; }, ff: (until, max = 9000) => { const b = players(W).map((_, i) => makeBot({ player: i })); for (let i = 0; i < max && W.state === 'play' && !until(W); i++) { step(W, b.map(f => f(W))); scene.react(W); } return W.t; }, get W() { return W; }, get mode() { return mode; }, to, attract, set clock(v) { clock = v; }, S, step: (n, fn) => { for (let i = 0; i < n; i++) { step(W, fn ? [fn(W)] : [{}]); scene.react(W); } } };
 { const s = document.createElement('script'); s.src = '/arcade/exit.js'; s.defer = true; document.body.appendChild(s); } // hold Select + Start to return to the arcade

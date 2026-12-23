@@ -4,7 +4,7 @@ import { readFileSync, writeFileSync, mkdirSync } from 'node:fs';
 const [out, name, ...rest] = process.argv.slice(2), P = JSON.parse(readFileSync(new URL('./art.json', import.meta.url))), job = P.jobs[name];
 if (!job) { console.log(Object.keys(P.jobs).join(' ')); process.exit(1); }
 let n = 1; const refs = []; for (let i = 0; i < rest.length; i++) { if (rest[i] === '--n') n = +rest[++i]; if (rest[i] === '--ref') refs.push(rest[++i]); }
-const prompt = [P.style, job.kind ? P.kinds[job.kind] : '', job.prompt].join('\n\n'); mkdirSync(out, { recursive: true });
+const prompt = [job.plain ? '' : P.style, job.kind ? P.kinds[job.kind] : '', job.prompt].join('\n\n'); mkdirSync(out, { recursive: true });
 const mime = f => readFileSync(f).subarray(0, 2).toString('hex') === 'ffd8' ? 'image/jpeg' : /webp$/.test(f) ? 'image/webp' : 'image/png';
 await Promise.all(Array.from({ length: n }, async (_, i) => {
   const body = { contents: [{ parts: [...refs.map(f => ({ inlineData: { mimeType: mime(f), data: readFileSync(f).toString('base64') } })), { text: prompt }] }], generationConfig: { responseModalities: ['IMAGE'], imageConfig: { aspectRatio: job.ratio || '1:1', imageSize: job.size || '2K' } } };

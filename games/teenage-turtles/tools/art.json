@@ -183,6 +183,46 @@
   "tower_ground": {
    "ratio": "21:9",
    "prompt": "A seamless ground texture strip for a side-scrolling arcade game: only the floor, seen from slightly above as it recedes gently towards the top, filling the ENTIRE picture edge to edge. It tiles horizontally: left and right edges match. No walls, no horizon, no sky, no objects standing up, no people, no words. Medium-dark, quiet, low contrast so characters stand out on it. Rich late-1990s arcade background painting in fine pixels: highly polished dark violet and black marble tiles in a diamond pattern with thin gold inlay lines, soft reflections of gold columns and cyan neon, gold strip along the very top edge."
+  },
+  "key_swoop": {
+   "ratio": "16:9",
+   "plain": 1,
+   "prompt": "Opening-titles key frame of a lavish, original 1980s-style television action cartoon: a hand-painted airbrushed background with crisp inked cel-animated characters on top, dramatic lighting, film grain. The reference picture shows the exact cast: four ordinary pond turtles on all fours (green with chestnut shell; pale with red spotted shell; blue-green with mossy olive shell; lime-yellow with maroon shell) and four villains (magenta-mohawk swordsman in a red vest; blond flat-top man in yellow jacket with giant red boots; huge bald strongman in a crimson leotard with a giant grey hammer; teal-bobbed woman in a violet jumpsuit with a toy ray gun). Keep their designs and colours. Scene: a neon-lit rain-wet city street at night under an enormous full moon and a violet-to-orange sky, seen from a dramatic very low wide-angle camera near the ground. In the centre foreground the four turtles plod calmly towards the right on all fours, utterly placid, not noticing anything. Behind and above them the four villains leap through the air towards them, weapons raised, silhouettes rim-lit by the moon, coats and hair streaming, wild cartoon faces. The turtles wear nothing: no masks, no clothing, no weapons, never upright. Comic and exciting, suitable for young children, no blood. No words, no letters, no logos."
+  },
+  "key_burst": {
+   "ratio": "16:9",
+   "plain": 1,
+   "prompt": "Opening-titles key frame of a lavish, original 1980s-style television action cartoon: hand-painted airbrushed background, crisp inked cel-animated characters, dramatic lighting, film grain. The reference picture shows the cast; keep their designs and colours exactly. Scene: Four villains smash through a red brick wall straight at the camera: in front the huge bald moustached strongman in a crimson leotard with a giant grey hammer, beside him the blond flat-top man in a yellow jacket and giant red boots, the magenta-mohawk swordsman in a red vest, and the teal-bobbed woman in a violet jumpsuit with a toy ray gun. Bricks and dust fly at the lens, blazing orange light behind them. Low wide angle. No turtles in this picture. Turtles are ordinary pond turtles on all fours: no masks, no clothing, no weapons, never upright. Comic and exciting, suitable for young children, no blood. No words, no letters, no signs, no logos."
+  },
+  "key_stampede": {
+   "ratio": "16:9",
+   "plain": 1,
+   "prompt": "Opening-titles key frame of a lavish, original 1980s-style television action cartoon: hand-painted airbrushed background, crisp inked cel-animated characters, dramatic lighting, film grain. The reference picture shows the cast; keep their designs and colours exactly. Scene: The four villains sprint in a line towards the camera down a city avenue at sunset, very low camera at road level, long shadows, dust clouds, furious shouting faces, weapons raised. In the extreme foreground at the lower right, one small green turtle with a chestnut-orange shell seen from the side, calmly chewing a dandelion, not looking. Turtles are ordinary pond turtles on all fours: no masks, no clothing, no weapons, never upright. Comic and exciting, suitable for young children, no blood. No words, no letters, no signs, no logos."
+  },
+  "key_barrage": {
+   "ratio": "16:9",
+   "plain": 1,
+   "prompt": "Opening-titles key frame of a lavish, original 1980s-style television action cartoon: hand-painted airbrushed background, crisp inked cel-animated characters, dramatic lighting, film grain. The reference picture shows the cast; keep their designs and colours exactly. Scene: The single blue-green turtle with the mossy olive shell with a tiny mushroom on it stands in the centre, calm and sleepy-eyed, at night on a wet street. From the left the teal-bobbed woman in a violet jumpsuit fires green toy laser beams, from the right the strongman in crimson leotard swings his giant hammer. Beams bounce off the turtle's shell in showers of sparks. Low dramatic angle. Turtles are ordinary pond turtles on all fours: no masks, no clothing, no weapons, never upright. Comic and exciting, suitable for young children, no blood. No words, no letters, no signs, no logos."
+  },
+  "key_walkaway": {
+   "ratio": "16:9",
+   "plain": 1,
+   "prompt": "Opening-titles key frame of a lavish, original 1980s-style television action cartoon: hand-painted airbrushed background, crisp inked cel-animated characters, dramatic lighting, film grain. The reference picture shows the cast; keep their designs and colours exactly. Scene: The four turtles plod side by side towards the camera on all fours, calm, blank and content, down the middle of a road at dusk, seen from a low heroic angle. Far behind them an enormous comic fireball explosion billows orange and pink into a violet sky, and tiny villains are flung through the air in silhouette. The turtles have not noticed. Turtles are ordinary pond turtles on all fours: no masks, no clothing, no weapons, never upright. Comic and exciting, suitable for young children, no blood. No words, no letters, no signs, no logos."
+  },
+  "key_storm": {
+   "ratio": "16:9",
+   "plain": 1,
+   "prompt": "Opening-titles background painting for an original 1980s-style television action cartoon, hand-painted with airbrush, film grain, dramatic. An empty city with nobody in it: an aerial view from the storm clouds looking steeply down over a vast night city of towers in the rain, lightning in violet clouds, a full moon, glittering neon-lit streets far below, and in the middle of a crossroads far below one small round open manhole glowing bright green. No people, no animals, no characters, no words, no letters, no signs."
+  },
+  "ave_dusk": {
+   "kind": "picture",
+   "ratio": "16:9",
+   "prompt": "An empty street scene background with nobody in it, exact one-point perspective, camera at eye level: the horizon is a straight line exactly half way up the picture and the vanishing point is exactly in the centre. A wide straight empty road fills the whole lower half, warm orange and violet light on plum-coloured paving with long shadows. Tall city towers with lit windows, water tanks and fire escapes line both sides, receding to a huge low setting sun under blazing orange, pink and violet clouds. No people, no vehicles, no animals, no words, no letters, no signs."
+  },
+  "ave_night": {
+   "kind": "picture",
+   "ratio": "16:9",
+   "prompt": "An empty street scene background with nobody in it, exact one-point perspective, camera at eye level: the horizon is a straight line exactly half way up the picture and the vanishing point is exactly in the centre. A wide straight empty road fills the whole lower half, wet dark-blue paving with soft reflections of cyan and pink light. Brick buildings, lamp posts, awnings and fire escapes line both sides, receding to a misty skyline under a full moon and purple clouds. No people, no vehicles, no animals, no words, no letters, no signs."
   }
  }
 }

@@ -955,6 +955,16 @@
    "height": 300,
    "seam": 40,
    "colours": 96
+  },
+  "ave_dusk": {
+   "src": "ave_dusk-1",
+   "height": 540,
+   "colours": 160
+  },
+  "ave_night": {
+   "src": "ave_night-1",
+   "height": 540,
+   "colours": 160
   }
  }
 }

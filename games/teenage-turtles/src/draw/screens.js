@@ -36,10 +36,12 @@ export function select(g, t, S) {
   text(g, TURTLES[S.i].line, V.W / 2, V.H - 28, '#fff', { align: 0.5 }); text(g, 'TAP OR PRESS HIDE', V.W / 2, V.H - 14, '#b8b0d8', { align: 0.5 }); return hits;
 }
 export function map(g, t, stage, looks) {
-  const { W, H } = V, s = STAGES[stage]; rect(g, '#d8c08a', 0, 0, W, H); for (let i = 0; i < 40; i++) rect(g, '#cbb27a', (i * 83) % W, (i * 47) % H, 14, 2); const P = i => [34 + i * (W - 68) / 5, H * 0.5 + (i % 2 ? -14 : 12)];
-  for (let i = 0; i < 5; i++) { const [a, b] = P(i), [c, d] = P(i + 1); for (let k = 0; k <= 1; k += 0.1) rect(g, i < stage ? '#e8263d' : '#8a6a3a', a + (c - a) * k - 1, b + (d - b) * k - 1, 3, 3); }
-  for (let i = 0; i < 6; i++) { const [x, y] = P(i); disc(g, '#5a3a1a', x, y, 8); disc(g, i < stage ? '#e8263d' : i === stage ? '#ffd23f' : i === 5 ? '#1f9fe0' : '#b8986a', x, y, 6); text(g, i === 5 ? 'POND' : i === stage ? 'HERE' : '', x, y + 12, '#5a3a1a', { align: 0.5, shadow: null }); }
-  const [x, y] = P(stage); looks.forEach((l, i) => T(g, l, walk(t, 2), x - 6 - i * 18 + t * 1.5, y - 8, false)); rect(g, '#5a1424', 0, 0, W, 40); text(g, s.day, W / 2, 6, '#ffd23f', { align: 0.5 }); text(g, 'STAGE ' + (stage + 1) + ': ' + s.name, W / 2, 21, '#fff', { align: 0.5 });
+  const { W, H } = V, s = STAGES[stage]; rect(g, '#1a1236', 0, 0, W, H); const kind = ['street', 'market', 'drain', 'site', 'tower'][stage];
+  for (const [k, sp] of [['_far', 3], ['_mid', 7]]) { const p = art.image(kind + k); if (!p) continue; const h = p.height / 2, w = p.width / 2, y = k === '_mid' ? H - 40 - h : Math.min(38, H - 40 - h); g.save(); if (y + h < H - 40) g.translate(0, H - 40 - y - h); for (let x = -((t * sp) % w); x < W; x += w) g.drawImage(p, x, y, w, h); g.restore(); }
+  rect(g, 'rgba(12,4,28,.38)', 0, 40, W, H - 84); const P = i => [34 + i * (W - 68) / 5, H * 0.5 + (i % 2 ? -14 : 12)];
+  for (let i = 0; i < 5; i++) { const [a, b] = P(i), [c, d] = P(i + 1); for (let k = 0; k <= 1; k += 0.1) rect(g, i < stage ? '#e8263d' : '#d9d4ff', a + (c - a) * k - 1, b + (d - b) * k - 1, 3, 3); }
+  for (let i = 0; i < 6; i++) { const [x, y] = P(i); disc(g, '#120a24', x, y, 9); disc(g, i < stage ? '#e8263d' : i === stage ? '#ffd23f' : i === 5 ? '#1f9fe0' : '#8a80b8', x, y, 6); text(g, i === 5 ? 'POND' : i === stage ? 'HERE' : '', x, y + 13, '#fff', { align: 0.5 }); }
+  const [x, y] = P(stage); looks.forEach((l, i) => T(g, l, walk(t, 2), Math.max(24, x - 6) - i * 34 + t * 2, y - 11, false)); rect(g, '#5a1424', 0, 0, W, 40); text(g, s.day, W / 2, 6, '#ffd23f', { align: 0.5 }); text(g, 'STAGE ' + (stage + 1) + ': ' + s.name, W / 2, 21, '#fff', { align: 0.5 });
   rect(g, '#5a1424', 0, H - 44, W, 44); lines(g, s.sub, W / 2, H - 38, '#fff', { align: 0.5, max: Math.floor(W / 8) - 2 }); text(g, 'DISTANCE TODAY: ' + s.dist, W / 2, H - 14, '#ffd23f', { align: 0.5 });
 }
 export function tally(g, t, w) {

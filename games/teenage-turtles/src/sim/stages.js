@@ -58,7 +58,7 @@ export const STAGES = [
     ],
   },
   {
-    id: 'site', name: 'DEMOLITION SITE', sub: 'HARD HATS MUST BE WORN. WE HAVE OUR OWN.', day: 'THURSDAY', dist: '16 METRES', music: 'street', len: 1800,
+    id: 'site', name: 'DEMOLITION SITE', sub: 'HARD HATS REQUIRED. WE HAVE OUR OWN.', day: 'THURSDAY', dist: '16 METRES', music: 'street', len: 1800,
     waves: [
       { x: 0, tokens: 1, gap: 1.2, list: [[1, 'digger', 'R'], [6, 'boots', 'L'], [8, 'digger', 'R'], [12, 'chainer', 'R']] },
       { x: 430, tokens: 2, gap: 1.1, list: [[0.5, 'chainer', 'R'], [1, 'slasher', 'L'], [5, 'hammerer', 'R'], [9, 'boots', 'L'], [11, 'chainer', 'L']] },
