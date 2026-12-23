@@ -3,7 +3,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { RaceSim } from '../src/sim/race.js';
 import { HoverCar } from '../src/sim/physics.js';
-import { buildTrack } from '../src/sim/tracks.js';
+import { buildTrack, laneCentre } from '../src/sim/tracks.js';
 
 const clamp1 = (v) => Math.max(-1, Math.min(1, v));
 
@@ -19,14 +19,14 @@ function clumsy() {
 const tidy = () => (c) => ({
   gas: 1,
   boost: c.energy > 40,
-  steer: clamp1(-(c.d * 0.05 + c.relYaw * 2.5) + c.track.sampleAt(c.s + 25).curvature * 60),
+  steer: clamp1(-((c.d - laneCentre(c.track.sampleAt(c.s + 25), c.d)) * 0.05 + c.relYaw * 2.5) + c.track.sampleAt(c.s + 25).curvature * 60),
 });
 
 function race(track, assist, driver, players = 1) {
   const sim = new RaceSim(track, { players, assist });
   const drivers = Array.from({ length: players }, driver);
   const counts = {};
-  for (let i = 0; i < 60 * 200 && sim.state !== 'finished'; i++) {
+  for (let i = 0; i < 60 * 330 && sim.state !== 'finished'; i++) {
     sim.step(1 / 60, drivers.map((d, p) => d(sim.cars[p])));
     for (const e of sim.consumeEvents()) if (e.carIndex === 0) counts[e.type] = (counts[e.type] || 0) + 1;
   }
@@ -38,7 +38,7 @@ for (const track of ['city', 'planet', 'space']) {
     for (const level of ['cruise', 'racer', 'ace']) assert.ok(race(track, level, clumsy).done, `${level} finishes`);
     const easy = race(track, 'cruise', clumsy);
     assert.ok(easy.restarts <= 2, `few restarts on Easy, got ${easy.restarts}`);
-    assert.ok(easy.time < 85, `finishes in reasonable time, got ${easy.time}`);
+    assert.ok(easy.time < 200, `finishes in reasonable time, got ${easy.time}`);
   });
 
   test(`${track}: Easy finishes with no steering at all`, () => {

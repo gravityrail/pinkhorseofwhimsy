@@ -41,7 +41,7 @@ test('TRACKS metadata and all 3 track geometries satisfy spline & basis invarian
 
   for (const desc of TRACKS) {
     assert.equal(desc.laps, 3);
-    assert.ok(desc.lengthM >= 2000 && desc.lengthM <= 3600, `${desc.id} lengthM=${desc.lengthM}`);
+    assert.ok(desc.lengthM >= 3500 && desc.lengthM <= 6500, `${desc.id} lengthM=${desc.lengthM}`);
     const track = buildTrack(desc.id);
     assert.equal(track.sampleCount, SAMPLE_COUNT);
     assert.equal(track.samples.length, SAMPLE_COUNT);
@@ -295,7 +295,7 @@ test('RaceSim completes full 3-lap races on all 3 tracks (city, planet, space) a
     const seenEvents = new Set();
     const seenLaps = new Set([1]);
     let steps = 0;
-    const maxSteps = 60 * 140; // up to 140s sim time
+    const maxSteps = 60 * 260; // up to 260s sim time
 
     while (sim.state !== 'finished' && steps < maxSteps) {
       const playerInput = autopilotInput(sim.cars[0], sim.track);
@@ -316,7 +316,7 @@ test('RaceSim completes full 3-lap races on all 3 tracks (city, planet, space) a
     assert.ok(seenEvents.has('finish'), `${trackDesc.id} finish event`);
     assert.deepEqual([...seenLaps].sort((a, b) => a - b), [1, 2, 3], `${trackDesc.id} progressed laps 1->2->3`);
     assert.equal(finalSnap.cars[0].finished, true);
-    assert.ok(finalSnap.cars[0].bestLap > 10 && finalSnap.cars[0].bestLap < 45, `${trackDesc.id} realistic bestLap=${finalSnap.cars[0].bestLap}`);
+    assert.ok(finalSnap.cars[0].bestLap > 10 && finalSnap.cars[0].bestLap < 75, `${trackDesc.id} realistic bestLap=${finalSnap.cars[0].bestLap}`);
 
     // Verify all rivals stayed healthy (finite positions, progressing)
     for (const c of finalSnap.cars) {

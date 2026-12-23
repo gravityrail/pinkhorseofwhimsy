@@ -2,6 +2,7 @@
 // Zero external dependencies (no Three.js imports) — runnable directly in Node.
 
 import { wrapDelta } from './physics.js';
+import { laneCentre } from './tracks.js';
 
 function clamp(v, lo, hi) {
   return v < lo ? lo : v > hi ? hi : v;
@@ -95,6 +96,9 @@ export class RivalDriver {
     const safeMargin = exposed ? halfW * 0.48 : halfW - 2.6;
     targetD = clamp(targetD, -safeMargin, safeMargin);
 
+    const branch = laneCentre(fAhead, car.d) || laneCentre(fNow, car.d);
+    if (branch) targetD = branch + clamp(targetD * 0.2, -3, 3);
+
     // 6. Steering + curvature feedforward
     const desiredRelYaw = clamp(Math.atan2(targetD - car.d, lookDist), -0.62, 0.62);
     const curvFeedforward = clamp(fAhead.curvature * 11, -0.45, 0.45);
@@ -106,7 +110,7 @@ export class RivalDriver {
 
     // 7. Competitive pack rubber-banding: rivals never rocket away when ahead of player,
     //    and press hard when chasing from behind for thrilling wheel-to-wheel F-Zero battles.
-    let paceFactor = 0.92 * (this.racerDef.skill || 0.90);
+    let paceFactor = 1.02 * (this.racerDef.skill || 0.90);
     let aheadOfPlayer = false;
     if (typeof leadPlayerProgress === 'number' && Number.isFinite(leadPlayerProgress)) {
       const gapM = leadPlayerProgress - myProgress; // > 0 means player is ahead; < 0 means rival is ahead
@@ -114,7 +118,7 @@ export class RivalDriver {
         aheadOfPlayer = true;
         // Smoothly throttle rivals that pull too far ahead so the pack stays competitive
         // A long lead eases off much further, so a struggling player always has someone to chase.
-        paceFactor = clamp(paceFactor + gapM * 0.0024, gapM < -220 ? 0.3 : 0.66, 0.92);
+        paceFactor = clamp(paceFactor + gapM * 0.0024, gapM < -220 ? 0.3 : 0.72, 1.02);
       } else if (gapM > 18) {
         // Let trailing rivals surge back into contention
         paceFactor = clamp(paceFactor + gapM * 0.0018, 0.84, 1.04);

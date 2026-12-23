@@ -7,6 +7,8 @@ export const PAD_SPEED = 140;    // ~1510 km/h boost-pad rush
 export const SPEED_TO_KMH = 10.8;
 export const MAX_ENERGY = 100;
 
+import { branchLift } from './tracks.js';
+
 function clamp(v, lo, hi) {
   return v < lo ? lo : v > hi ? hi : v;
 }
@@ -376,6 +378,27 @@ export class HoverCar {
     );
     this.roll += (targetRoll - this.roll) * Math.min(1, 11 * dt);
 
+    // Where the road splits, the inside edge of each branch is a wall too.
+    if (nextFrame.fork > 0.5) {
+      const inner = nextFrame.fork + 1.3;
+      if (Math.abs(this.d) < inner) {
+        const side = Math.sign(this.d) || 1;
+        this.d = side * inner;
+        if ((this.speed * Math.sin(this.relYaw) + this.latVel) * side < 0) {
+          this.latVel = side * 3;
+          this.relYaw *= -0.35;
+          this.speed *= 0.97;
+          if (this._wallCooldown <= 0 && this.invulnTimer <= 0) {
+            this.energy = Math.max(0, this.energy - 4 * this.wallHurt);
+            this._wallCooldown = 0.55;
+            this._sinceHurt = 0;
+            this.scrapeTimer = 0.18;
+            this.events.push('scrape');
+          }
+        }
+      }
+    }
+
     // Rail collisions vs rail-less / chasm fall-off
     if (nextFrame.rails && !nextFrame.gap) {
       const railLimit = halfWidth - 1.3;
@@ -480,9 +503,10 @@ export class HoverCar {
     this.nx = f.nx; this.ny = f.ny; this.nz = f.nz;
     this.bx = f.bx; this.by = f.by; this.bz = f.bz;
 
-    this.x = f.x + f.bx * this.d + f.nx * this.h;
-    this.y = f.y + f.by * this.d + f.ny * this.h;
-    this.z = f.z + f.bz * this.d + f.nz * this.h;
+    const up = this.h + branchLift(f, this.d);
+    this.x = f.x + f.bx * this.d + f.nx * up;
+    this.y = f.y + f.by * this.d + f.ny * up;
+    this.z = f.z + f.bz * this.d + f.nz * up;
 
     const cY = Math.cos(this.relYaw);
     const sY = Math.sin(this.relYaw);

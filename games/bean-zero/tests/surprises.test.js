@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { RaceSim } from '../src/sim/race.js';
-import { buildTrack } from '../src/sim/tracks.js';
+import { buildTrack, laneCentre } from '../src/sim/tracks.js';
 import { LAP_EVENTS, BONES, Surprises, hazardAt, WARN } from '../src/sim/surprises.js';
 
 const IDS = ['city', 'planet', 'space'];
@@ -37,7 +37,7 @@ for (const id of IDS) {
   test(`${id}: golden bones are reachable and off the middle of the road`, () => {
     const track = buildTrack(id);
     for (const b of BONES[id]) {
-      const f = track.sampleAt(b.u * track.length);
+      const f = track.sampleAt(track.place(b.at, b.k));
       assert.ok(Math.abs(b.d) < f.width / 2 - 1.3, 'inside the walls');
       assert.ok(Math.abs(b.d) > 8 || b.h > 0, 'needs a detour or a jump');
     }
@@ -47,9 +47,9 @@ for (const id of IDS) {
     const sim = new RaceSim(id, { players: 1, assist: 'racer' });
     const began = [];
     let hits = 0;
-    for (let i = 0; i < 60 * 150 && sim.state !== 'finished'; i++) {
+    for (let i = 0; i < 60 * 260 && sim.state !== 'finished'; i++) {
       const c = sim.cars[0];
-      const lane = sim.surprises.dodge(c, 0, sim.raceTime);
+      const lane = laneCentre(c.track.sampleAt(c.s + 25), c.d) || sim.surprises.dodge(c, 0, sim.raceTime);
       sim.step(1 / 60, [{ gas: 1, steer: clamp1(-((c.d - lane) * 0.05 + c.relYaw * 2.5) + c.track.sampleAt(c.s + 25).curvature * 60) }]);
       for (const e of sim.consumeEvents()) {
         if (e.type === 'surprise') began.push(e.id);

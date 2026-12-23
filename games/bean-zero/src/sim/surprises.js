@@ -13,56 +13,44 @@ const wrapDelta = (to, from, len) => {
 export const WARN = 1.4; // seconds of warning before a strike lands
 export const STRIKE = 0.45; // seconds it stays dangerous
 
+const flood = (at, k, d) => ({ kind: 'slick', at, k, len: 100, d, half: 4.5 });
+const mover = (at, k, phase, swing = 6.5) => ({ kind: 'mover', at, k, swing, half: 2.2, period: 5, phase });
+const strike = (at, k, d, phase, period = 4.4) => ({ kind: 'strike', at, k, d, half: 4.2, period, phase });
+const gust = (at, k, push, phase) => ({ kind: 'gust', at, k, len: 220, push, period: 5, phase });
+
+// Each hazard sits part of the way (k, 0 to 1) along a named stretch of the circuit.
 export const LAP_EVENTS = Object.freeze({
   city: {
-    2: { id: 'flood', title: 'FLASH FLOOD', line: 'The storm drains are bursting. Stay off the deep water!', hazards: [
-      { kind: 'slick', u: 0.13, len: 90, d: -8.5, half: 4.5 },
-      { kind: 'slick', u: 0.31, len: 100, d: 8.5, half: 4.5 },
-      { kind: 'slick', u: 0.6, len: 100, d: -8, half: 4.5 },
-      { kind: 'slick', u: 0.77, len: 80, d: 8, half: 4.5 },
+    2: { id: 'flood', title: 'FLASH FLOOD', line: 'The harbour is flooding the subway. Stay off the deep water!', hazards: [
+      flood('avenue', 0.7, -8.5), flood('plunge', 0.7, 7), flood('subway1', 0.6, -6), flood('subway2', 0.5, 6), flood('hairpin', 0.6, -8),
     ] },
     3: { id: 'blackout', title: 'BLACKOUT!', line: 'The whole city just went dark. Follow the lights!', hazards: [
-      { kind: 'mover', u: 0.16, swing: 7, half: 2.2, period: 4.6, phase: 0 },
-      { kind: 'mover', u: 0.35, swing: 7, half: 2.2, period: 5.2, phase: 0.3 },
-      { kind: 'mover', u: 0.58, swing: 6.5, half: 2.2, period: 4.8, phase: 0.6 },
-      { kind: 'mover', u: 0.78, swing: 7, half: 2.2, period: 5, phase: 0.15 },
+      mover('avenue', 0.7, 0, 8), mover('bridge', 0.5, 0.3), mover('bend', 0.6, 0.6), mover('plunge', 0.7, 0.15, 5.5), mover('hairpin', 0.5, 0.45, 8),
     ] },
   },
   planet: {
     2: { id: 'sandstorm', title: 'SANDSTORM', line: 'Big wind coming. Lean into it!', hazards: [
-      { kind: 'gust', u: 0.1, len: 220, push: 7, period: 5, phase: 0 },
-      { kind: 'gust', u: 0.29, len: 220, push: -7, period: 5, phase: 0.4 },
-      { kind: 'gust', u: 0.68, len: 200, push: 7, period: 5, phase: 0.7 },
+      gust('flats', 0.6, 7, 0), gust('causeway', 0.5, -6, 0.4), gust('mesa', 0.4, 6, 0.7), gust('horn', 0.4, -7, 0.2),
     ] },
     3: { id: 'sandworm', title: 'SOMETHING IS UNDER THE SAND', line: 'Watch for the shaking ground!', hazards: [
-      { kind: 'strike', u: 0.14, d: -6.5, half: 4.6, period: 4.4, phase: 0 },
-      { kind: 'strike', u: 0.27, d: 6.5, half: 4.6, period: 4.4, phase: 0.35 },
-      { kind: 'strike', u: 0.44, d: -5.5, half: 4.6, period: 4.4, phase: 0.6 },
-      { kind: 'strike', u: 0.72, d: 6, half: 4.6, period: 4.4, phase: 0.2 },
+      strike('flats', 0.7, -7, 0), strike('dune3', 0.6, 6.5, 0.35), strike('sweep', 0.5, -6, 0.6), strike('elbow', 0.4, 6.5, 0.2), strike('horn', 0.6, -6.5, 0.8),
     ] },
   },
   space: {
     2: { id: 'meteors', title: 'METEOR SHOWER', line: 'Incoming! Dodge the glowing circles!', hazards: [
-      { kind: 'strike', u: 0.11, d: 6, half: 4, period: 3.8, phase: 0 },
-      { kind: 'strike', u: 0.25, d: -5.5, half: 4, period: 3.8, phase: 0.3 },
-      { kind: 'strike', u: 0.41, d: 5, half: 4, period: 3.8, phase: 0.55 },
-      { kind: 'strike', u: 0.55, d: -6, half: 4, period: 3.8, phase: 0.8 },
-      { kind: 'strike', u: 0.73, d: 5, half: 4, period: 3.8, phase: 0.15 },
+      strike('span', 0.4, 5, 0, 3.8), strike('outer', 0.5, -6, 0.3, 3.8), strike('helix', 0.25, 5.5, 0.55, 3.8), strike('helix', 0.7, -5.5, 0.8, 3.8), strike('under', 0.5, 6, 0.15, 3.8),
     ] },
-    3: { id: 'breakup', title: 'THE STATION IS BREAKING UP', line: 'Gravity is going. Thread the wreckage!', gravity: 0.6, hazards: [
-      { kind: 'mover', u: 0.14, swing: 6, half: 2.6, period: 5.6, phase: 0 },
-      { kind: 'mover', u: 0.3, swing: 5, half: 2.4, period: 6, phase: 0.5 },
-      { kind: 'mover', u: 0.52, swing: 6, half: 2.6, period: 5.4, phase: 0.25 },
-      { kind: 'mover', u: 0.69, swing: 5, half: 2.4, period: 6, phase: 0.75 },
+    3: { id: 'breakup', title: 'THE STATION IS BREAKING UP', line: 'Gravity is going. Thread the wreckage!', gravity: 0.72, hazards: [
+      mover('span', 0.5, 0, 5.5), mover('ribbon1', 0.5, 0.5, 5.5), mover('helix', 0.4, 0.25), mover('dive', 0.4, 0.75), mover('last', 0.5, 0.1, 7),
     ] },
   },
 });
 
 /** Three to find on each track, all away from the quickest line. */
 export const BONES = Object.freeze({
-  city: [{ u: 0.17, d: 11 }, { u: 0.47, d: -10.5 }, { u: 0.69, d: 11 }],
-  planet: [{ u: 0.18, d: -11 }, { u: 0.57, d: 0, h: 6 }, { u: 0.76, d: 11 }],
-  space: [{ u: 0.15, d: 10.5 }, { u: 0.37, d: -9.5 }, { u: 0.64, d: 9.5 }],
+  city: [{ at: 'leap', k: 0.6, d: 0, h: 6 }, { at: 'subway1', k: 0.5, d: 8.5 }, { at: 'harbour', k: 0.5, d: -26 }],
+  planet: [{ at: 'slot2', k: 0.4, d: -8.3 }, { at: 'leap', k: 0.6, d: 0, h: 6 }, { at: 'cavern2', k: 0.5, d: 10.5 }],
+  space: [{ at: 'loop', k: 0.5, d: 11 }, { at: 'ribbon2', k: 0.5, d: -9.5 }, { at: 'solar', k: 0.5, d: -26 }],
 });
 
 /** Where one hazard is at time t. `active` means it can touch you; `warn` runs 0 to 1 before a strike. */
@@ -87,7 +75,7 @@ export class Surprises {
     this.lap = 1;
     this.event = null;
     this.hazards = [];
-    this.bones = (BONES[track.id] || []).map((b, i) => ({ index: i, s: b.u * track.length, d: b.d, h: b.h || 0, takenBy: -1 }));
+    this.bones = (BONES[track.id] || []).map((b, i) => ({ index: i, s: track.place(b.at, b.k), d: b.d, h: b.h || 0, takenBy: -1 }));
   }
 
   /** The lap of whichever player leads sets the scene for everyone. Returns the new event, if one just began. */
@@ -95,7 +83,7 @@ export class Surprises {
     if (lap === this.lap) return null;
     this.lap = lap;
     this.event = LAP_EVENTS[this.track.id]?.[lap] || null;
-    this.hazards = (this.event?.hazards || []).map((h, i) => ({ ...h, index: i, s: h.u * this.track.length, len: h.len || 7 }));
+    this.hazards = (this.event?.hazards || []).map((h, i) => ({ ...h, index: i, s: this.track.place(h.at, h.k), len: h.len || 7 }));
     return this.event;
   }
 
