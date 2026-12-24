@@ -256,7 +256,7 @@ export class GameScene {
     _vPos.set(heroSnap.x || 0, heroSnap.y || 0, heroSnap.z || 0);
 
     // Dramatic front-3/4 showcase framing Little Bean, her purple collar/bone tag & Bone Falcon
-    const orbit = reducedMotion ? -0.55 : -0.55 + Math.sin(this.time * 0.22) * 0.3;
+    const orbit = reducedMotion ? 0.55 : 0.55 + Math.sin(this.time * 0.22) * 0.25;
     const tall = this.height > this.width;
     const dist = tall ? 8.6 : 6.4;
     const fwdDist = Math.cos(orbit) * dist;
@@ -375,6 +375,17 @@ export class GameScene {
     cam.updateProjectionMatrix();
   }
 
+  /** Where Bean looks, in radians to her left: at the camera in the menus and close-ups, or at a rival alongside. */
+  _gaze(car, cars) {
+    if (this.mode === 'title' || this.film?.shot.type === 'front') {
+      const p = this.titleCamera.position, dx = p.x - car.x, dy = p.y - car.y, dz = p.z - car.z;
+      const right = dx * car.bx + dy * car.by + dz * car.bz, ahead = dx * car.tx + dy * car.ty + dz * car.tz;
+      return -Math.atan2(right, Math.max(1, ahead)) * 0.85;
+    }
+    const near = cars.find((c) => c.id !== car.id && !c.respawning && Math.abs(c.s - car.s) < 7 && Math.abs(c.d - car.d) < 9 && Math.abs(c.d - car.d) > 2.5);
+    return near ? Math.sign(car.d - near.d) * 0.75 : undefined;
+  }
+
   /** Shakes one player's view, 0 to 1. */
   jolt(player, amount) { const st = this.camStates[player]; if (st) st.jolt = Math.min(1, Math.max(st.jolt || 0, amount)); }
 
@@ -418,6 +429,7 @@ export class GameScene {
     for (let i = 0; i < cars.length; i++) {
       const snap = cars[i];
       const model = this._ensureCarModel(snap);
+      if (snap.id === 'bean') snap.gaze = this._gaze(snap, cars);
       model.update(snap, this.time, safeDt);
     }
 

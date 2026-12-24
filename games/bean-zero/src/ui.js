@@ -233,6 +233,8 @@ export class GameUI {
     const duo = playerCount > 1;
     const stacked = duo && width < height;
 
+    // Menus grow with the screen, so they are as easy to read and tap on a big one
+    this.overlay.style.zoom = Math.max(1, Math.min(1.7, width / 1180, height / 860)).toFixed(3);
     this.hudGrid.classList.toggle('duo', duo);
     this.hudGrid.classList.toggle('stacked', stacked);
 

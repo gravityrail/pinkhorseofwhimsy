@@ -75,7 +75,7 @@ export const OPENING = [
   ] },
   { track: 'space', from: 'launch', voice: 'story3', line: '…and out past the edge of the sky…', shots: [
     { type: 'fly', at: 'loop', k: [0, 0.62], d: 0, h: [9, 6], look: 40, secs: 3.6 },
-    { type: 'side', secs: 2.6, d: [-4.6, -3.8], ahead: [4, 2], from: 'helix' },
+    { type: 'front', secs: 2.6, d: [-3.4, -1.2], ahead: [8, 6.5], h: [2.6, 1.7], from: 'helix' },
   ] },
   { track: 'space', from: 'under', voice: 'story4', line: 'Nine of the fastest racers alive. And one… very small… dog.', shots: [
     { type: 'side', secs: 2.6, who: 'tiger', d: [-6.5, -5], ahead: [3, 1], lead: 0 },

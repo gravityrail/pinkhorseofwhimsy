@@ -181,8 +181,8 @@ export function roadMaterial(uniforms) {
           float lamps = exp(-pow((abs(d) - 6.5) / 1.8, 2.0)) * (0.35 + 0.65 * smoothstep(0.3, 0.0, abs(fract(v / 30.0) - 0.5)));
           c = c * 1.3 + lamp * lamps * (0.05 + 0.5 * f + 0.1 * wet) * mix(0.3, 1.0, dim);
         } else {
-          c += skyAt(R) * shine * dim;
-          c += sun * max(dot(N, sunDir), 0.0) * c * 1.4 + sun * pow(max(dot(R, sunDir), 0.0), 420.0) * 0.8;
+          c += min(skyAt(R), vec3(1.2)) * shine * dim;
+          c += sun * max(dot(N, sunDir), 0.0) * c * 1.4 + sun * pow(max(dot(R, sunDir), 0.0), 420.0) * 0.8 * f;
         }
         c += glow * 0.05;
         gl_FragColor = vec4(c, 1.0);

@@ -2,6 +2,16 @@
  "style": "Premium video game cover art for one matching collection, landscape 4:3, full bleed. Look: a lavish still from a top-tier 3D animated feature film finished with painterly brushwork: tactile sculpted characters, big readable shapes, expressive faces, crisp focus on the hero, soft atmospheric depth behind. Signature lighting shared by the whole collection: warm golden key light from the upper left, a vivid hot-pink rim light along the right edge of the hero, deep plum-violet shadows, tiny floating golden bokeh sparks. Composition shared by the whole collection: one instantly readable hero, huge, in dynamic three-quarter view bursting toward the viewer from the lower centre with strong foreshortening, filling two thirds of the picture; the scene sweeps in a gentle curve behind; the title logo sits across the top fifth, overlapped slightly by the action. It must read at thumbnail size. Joyful, funny, family friendly, thrilling. Rich, luminous and colourful, never murky: the hero's face is brightly lit.",
  "logo": "The FIRST reference image is the exact title lettering. Reproduce that title once, with exactly the same letterforms, spelling, slant and line breaks, as a chunky dimensional logo: glossy warm-cream letter faces, a thick deep-plum outline, and a coloured extruded side in the same colour as the reference. Keep it fully inside the picture with a clear margin, large, and fully legible. There is no other text, lettering, watermark, signature, button, border, frame or interface anywhere in the picture. The remaining reference images show how the characters and places look; keep their designs recognisable but render everything in the collection style, never copying screenshots, interface or captions.",
  "covers": {
+  "bean-zero": {
+   "title": "Bean Zero",
+   "color": "#2f9bff",
+   "refs": [
+    "beanzero",
+    "beanzero2",
+    "beanzero3"
+   ],
+   "scene": "Bean, a tiny white puppy with big upright pink-lined ears, sculpted clay-like fur in soft chunky tufts (never fine strands of hair) and glowing cyan racing goggles pushed up so her huge dark eyes shine, laughing in the open cockpit of her white and hot-pink twin-pronged hover racer with bright cyan jets, exactly the ship in the references. She wears a plain pink racing harness: no collar, no tag, no lettering on anything. The ship hovers with no wheels and leans hard into a glowing banked rainbow road that sweeps up into a giant loop. Close behind, a grumpy ginger tabby cat in goggles chases in a rusty orange rocket ship and a chicken in a leather flying cap pilots a round brass one. Setting: a rain-washed neon night city on the left giving way to open space with a planet and a great ring-shaped station on the right."
+  },
   "space-bean": {
    "title": "Space Bean",
    "color": "#2f9bff",

@@ -16,12 +16,12 @@ class CarRibbon {
     this.n = segments;
     this.pts = [];
     this.baseColor = new THREE.Color(baseColor || '#00e5ff');
-    this.p = new Float32Array(segments * 6); // 2 verts per sample (left, right)
-    this.c = new Float32Array(segments * 6);
+    this.p = new Float32Array(segments * 9); // left, middle, right: bright down the middle and nothing at the edges
+    this.c = new Float32Array(segments * 9);
     const idx = [];
     for (let i = 0; i + 1 < segments; i++) {
-      const a = i * 2;
-      idx.push(a, a + 1, a + 2, a + 1, a + 3, a + 2);
+      const a = i * 3;
+      idx.push(a, a + 1, a + 3, a + 1, a + 4, a + 3, a + 1, a + 2, a + 4, a + 2, a + 5, a + 4);
     }
     this.geo = new THREE.BufferGeometry();
     this.geo.setAttribute('position', new THREE.BufferAttribute(this.p, 3));
@@ -84,7 +84,7 @@ class CarRibbon {
     if (carSnap.padBoost) _colA.lerp(_colPad, 0.78);
     else if (carSnap.boosting) _colA.lerp(_colBoost, 0.72);
 
-    const hw = (carSnap.boosting || carSnap.padBoost) ? 0.56 : 0.36;
+    const hw = (carSnap.boosting || carSnap.padBoost) ? 0.8 : 0.5;
     const count = this.pts.length;
     if (count < 2) {
       this.mesh.visible = false;
@@ -95,20 +95,17 @@ class CarRibbon {
       const pt = i === 0 ? { x: ax, y: ay, z: az, bx, by, bz } : this.pts[Math.min(i, count - 1)];
       const fade = i < count ? Math.pow(1 - i / Math.max(1, count - 1), 1.65) : 0;
       const w = hw * (0.35 + 0.65 * fade);
-      this.p[i * 6 + 0] = pt.x - pt.bx * w;
-      this.p[i * 6 + 1] = pt.y - pt.by * w;
-      this.p[i * 6 + 2] = pt.z - pt.bz * w;
-      this.p[i * 6 + 3] = pt.x + pt.bx * w;
-      this.p[i * 6 + 4] = pt.y + pt.by * w;
-      this.p[i * 6 + 5] = pt.z + pt.bz * w;
-
-      const intensity = fade * (carSnap.boosting || carSnap.padBoost ? 1.0 : 0.62);
-      this.c[i * 6 + 0] = _colA.r * intensity;
-      this.c[i * 6 + 1] = _colA.g * intensity;
-      this.c[i * 6 + 2] = _colA.b * intensity;
-      this.c[i * 6 + 3] = _colA.r * intensity;
-      this.c[i * 6 + 4] = _colA.g * intensity;
-      this.c[i * 6 + 5] = _colA.b * intensity;
+      const o = i * 9;
+      for (let k = 0; k < 3; k++) {
+        this.p[o + k * 3] = pt.x + pt.bx * w * (k - 1);
+        this.p[o + k * 3 + 1] = pt.y + pt.by * w * (k - 1);
+        this.p[o + k * 3 + 2] = pt.z + pt.bz * w * (k - 1);
+      }
+      // Grows out of the flame rather than starting with a hard edge
+      const intensity = fade * Math.min(1, i / 3) * (carSnap.boosting || carSnap.padBoost ? 1.0 : 0.62);
+      this.c[o + 3] = _colA.r * intensity;
+      this.c[o + 4] = _colA.g * intensity;
+      this.c[o + 5] = _colA.b * intensity;
     }
 
     this.geo.attributes.position.needsUpdate = true;

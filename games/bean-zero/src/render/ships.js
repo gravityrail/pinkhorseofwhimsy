@@ -29,7 +29,7 @@ export function loadModel(name) {
 
 // Where each ship's engines are: [side, height, radius], all at `back` metres behind the middle.
 const SHIPS = {
-  bean: { model: 'bean', glow: '#25e4ff', back: 2.2, jets: [[-0.64, 0.36, 0.23], [0.64, 0.36, 0.23]] },
+  bean: { model: 'bean', head: { axis: [0, 0.7], front: 1.9 }, glow: '#25e4ff', back: 2.2, jets: [[-0.64, 0.36, 0.23], [0.64, 0.36, 0.23]] },
   pinky: { model: 'horse', glow: '#ffb27a', back: 2.15, jets: [[0, 0.5, 0.24]] },
   tiger: { model: 'cat', glow: '#ff8a2a', back: 2.2, jets: [[-0.8, 0.92, 0.15], [-0.36, 0.98, 0.15], [0.36, 0.98, 0.15], [0.8, 0.92, 0.15]] },
   major: { model: 'major', glow: '#5aa8ff', back: 2, jets: [[-0.45, 1.25, 0.24], [0.45, 1.25, 0.24], [-0.5, 0.55, 0.22], [0.5, 0.55, 0.22]] },
@@ -71,11 +71,34 @@ const haloMaterial = (glow) => new THREE.ShaderMaterial({
   vertexShader: `uniform float size; varying vec2 q; attribute vec2 corner;
     void main() { q = corner; vec4 p = modelViewMatrix * vec4(position, 1.0); p.xy += corner * size; p.z += 0.25; gl_Position = projectionMatrix * p; }`,
   fragmentShader: `uniform vec3 glow; uniform float fade; varying vec2 q;
-    void main() { float r = 1.0 - min(1.0, length(q)); gl_FragColor = vec4(mix(glow, vec3(1.0), r * r * r) * 1.3, r * r * 0.55 * fade);
+    void main() { float r = 1.0 - min(1.0, length(q)); gl_FragColor = vec4(mix(glow, vec3(1.0), r * r * r) * 1.3, r * r * 0.55 * fade * smoothstep(-0.55, 0.15, q.y));
       #include <tonemapping_fragment>
       #include <colorspace_fragment>
     }`,
 });
+
+/**
+ * Lets a pilot turn their head. The model marks how far each point follows it; `front` is the angle that faces forward,
+ * because Bean was sculpted looking over her right shoulder. Returns a function that turns it from there, in radians.
+ */
+function turnHead(skin, matrix, head) {
+  const axis = new THREE.Vector3(head.axis[0], 0, head.axis[1]).applyMatrix4(matrix.clone().invert());
+  const look = { axis: { value: new THREE.Vector2(axis.x, axis.z) }, turn: { value: head.front } };
+  const spin = 'vec3 spin(vec3 p, float a) { float s = sin(a), c = cos(a); return vec3(p.x * c + p.z * s, p.y, p.z * c - p.x * s); }';
+  skin.onBeforeCompile = (shader) => {
+    shader.uniforms.headAxis = look.axis;
+    shader.uniforms.headTurn = look.turn;
+    shader.vertexShader = `attribute vec2 uv1; uniform vec2 headAxis; uniform float headTurn; varying float vSpin;\n${spin}\n${shader.vertexShader}`
+      .replace('#include <begin_vertex>', `#include <begin_vertex>
+        vSpin = uv1.x * headTurn;
+        vec3 neck = vec3(headAxis.x, 0.0, headAxis.y);
+        transformed = spin(transformed - neck, vSpin) + neck;`);
+    shader.fragmentShader = `varying float vSpin;\n${spin}\n${shader.fragmentShader}`
+      .replace('#include <normal_fragment_maps>', THREE.ShaderChunk.normal_fragment_maps.replace('normal = normalize( normalMatrix * normal );', 'normal = normalize( normalMatrix * spin(normal, vSpin) );'));
+  };
+  skin.customProgramCacheKey = () => 'head';
+  return (angle) => { look.turn.value = head.front + angle; };
+}
 
 let shadowGeo = null, shadowMat = null;
 function makeShadow() {
@@ -97,11 +120,18 @@ export function createShip(racer = {}) {
   root.name = `ship ${id}`;
   root.add(body);
 
-  let skin = null;
+  let skin = null, face = null, neck = null, gaze = 0;
   loadModel(spec.model).then((m) => {
     if (!m || root.userData.gone) return;
     skin = m.material.clone();
     if (spec.tint) skin.color.set(spec.tint);
+    if (spec.head && m.geometry.attributes.uv1) {
+      face = turnHead(skin, m.matrix, spec.head);
+      // Fills out the neck, which would look wrung thin where it twists
+      neck = new THREE.Mesh(new THREE.CylinderGeometry(0.15, 0.17, 0.26, 14, 1).translate(0, 0.83, 0), new THREE.MeshStandardMaterial({ color: '#d2ccc8', roughness: 0.85 }));
+      neck.position.set(spec.head.axis[0], 0, spec.head.axis[1]);
+      body.add(neck);
+    }
     const mesh = new THREE.Mesh(m.geometry, skin);
     mesh.matrixAutoUpdate = false;
     mesh.matrix.copy(m.matrix);
@@ -136,6 +166,13 @@ export function createShip(racer = {}) {
     _basis.multiply(_tilt.makeRotationFromEuler(_euler.set(nose, -(car.relYaw || 0), -lean, 'YXZ')));
     root.quaternion.setFromRotationMatrix(_basis);
 
+    // Looks into corners, or at whatever `gaze` names: a rival alongside, or whoever is watching the title screen
+    if (face) {
+      const want = THREE.MathUtils.clamp(car.gaze ?? (-(car.steer || 0) * 0.5 + Math.sin(t * 0.7) * 0.06), -1.5, 1.5);
+      gaze += (want - gaze) * (1 - Math.exp(-5 * dt));
+      face(gaze);
+    }
+
     const high = Math.max(0, car.h || 0), idle = Math.max(0, 1 - (car.speed || 0) / 30);
     const float = 0.3 + Math.sin(t * 2.2 + phase) * 0.06 * idle + Math.sin(t * 9 + phase) * 0.012;
     root.position.set((car.x || 0) + nx * float, (car.y || 0) + ny * float, (car.z || 0) + nz * float);
@@ -152,6 +189,7 @@ export function createShip(racer = {}) {
       const clear = shown < 1;
       if (skin.transparent !== clear) { skin.transparent = clear; skin.needsUpdate = true; }
       skin.opacity = shown;
+      if (neck) neck.visible = !clear;
     }
 
     const pace = Math.min(1.5, (car.speed || 0) / 110), flicker = 0.92 + 0.1 * Math.sin(t * 61 + phase) + 0.06 * Math.sin(t * 97);
@@ -171,7 +209,7 @@ export function createShip(racer = {}) {
   function dispose() {
     root.userData.gone = true;
     root.removeFromParent();
-    for (const thing of [flameGeo, haloGeo, flameMat, haloMat, shadow.material, skin]) thing?.dispose();
+    for (const thing of [neck?.geometry, neck?.material, flameGeo, haloGeo, flameMat, haloMat, shadow.material, skin]) thing?.dispose();
   }
   return { id, root, body, thrusterWorld, glowColor: spec.glow, accentColor: racer.accent, update, dispose };
 }
