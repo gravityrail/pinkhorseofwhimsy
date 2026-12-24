@@ -4,6 +4,8 @@
 import { buildTrack } from './tracks.js';
 import { HoverCar, collideCars, wrapDelta } from './physics.js';
 import { RACERS, RivalDriver } from './rivals.js';
+import { Surprises } from './surprises.js';
+import { ASSISTS, assistInput } from './assist.js';
 
 export const FIXED_DT = 1 / 60;
 
@@ -17,6 +19,15 @@ export class RaceSim {
     this.track = buildTrack(trackId);
     this.laps = Math.max(1, opts.laps ?? this.track.laps ?? 3);
     this.players = players;
+    // Each player has their own help level, so a grown-up and a child can share one race.
+    const levels = Array.isArray(opts.assist) ? opts.assist : [opts.assist, opts.assist];
+    this.assists = [0, 1].map((p) => ASSISTS[levels[p]] || ASSISTS.racer);
+    this.rivalPace = Math.min(...this.assists.slice(0, Math.max(1, players)).map((a) => a.rivalPace));
+
+    this.spread = Math.max(...this.assists.slice(0, Math.max(1, players)).map((a) => a.spread));
+    this.rivalsJump = this.assists.slice(0, Math.max(1, players)).every((a) => a.rivalsJump);
+    this.surprises = new Surprises(this.track, { easy: !this.rivalsJump });
+    this.demo = Boolean(opts.demo); // everyone drives themselves, for the opening film
 
     this.state = 'countdown'; // 'countdown' | 'racing' | 'finished'
     this.countdownTimer = 3.0;
@@ -44,9 +55,9 @@ export class RaceSim {
           : { ...RACERS[2], id: 'pinky-p2', name: 'Pinky (P2)' };
       } else {
         const rivalIdx = i - players;
-        // Pick from non-Bean racers (indices 1..9)
-        const poolIdx = 1 + (rivalIdx % (RACERS.length - 1));
-        racerDef = RACERS[poolIdx];
+        // Everyone nobody is playing as
+        const pool = RACERS.filter((r) => r.id !== 'bean' && !(players > 1 && r.id === 'pinky'));
+        racerDef = pool[rivalIdx % pool.length];
       }
 
       // Grid slot: rivals ahead, players at back of grid
@@ -60,7 +71,11 @@ export class RaceSim {
       const startS = this.track.length - backDist;
       const startD = col === 0 ? -4.2 : 4.2;
 
-      const car = new HoverCar(this.track, { id: racerDef.id, slot: gridSlot });
+      const car = new HoverCar(this.track, {
+        id: racerDef.id,
+        slot: gridSlot,
+        wallHurt: isPlayer ? this.assists[playerIndex].wall : 1,
+      });
       car.reset(startS, startD);
 
       this.cars.push(car);
@@ -86,6 +101,20 @@ export class RaceSim {
     }
 
     this._updatePlaces();
+  }
+
+  /** Starts a demo with the whole pack already flying along one stretch, `hero` out in front. */
+  stage(section, hero = 'bean') {
+    this.state = 'racing';
+    this.countdownTimer = 0;
+    const at = this.track.place(section, 0.05), order = this._meta.map((m) => m.index).sort((a, b) => (this._meta[b].id === hero) - (this._meta[a].id === hero));
+    order.forEach((index, i) => {
+      const car = this.cars[index], meta = this._meta[index];
+      car.reset(at - i * 11, [0, -5, 5][i % 3]);
+      car.speed = 92;
+      meta.prevS = car.s;
+      meta.routeProgress = car.s;
+    });
   }
 
   _pushEvent(type, carIndex = -1, extra = undefined) {
@@ -144,8 +173,8 @@ export class RaceSim {
       const meta = this._meta[i];
       let input;
 
-      if (meta.isPlayer && this.state === 'racing' && !meta.finished) {
-        input = playerInputs[meta.playerIndex] || {};
+      if (meta.isPlayer && this.state === 'racing' && !meta.finished && !this.demo) {
+        input = assistInput(car, playerInputs[meta.playerIndex] || {}, this.assists[meta.playerIndex]);
       } else if (meta.isPlayer) {
         // After player finishes, gentle autopilot keeps craft gliding smoothly
         const driver = this._drivers[i] || (this._drivers[i] = new RivalDriver(car, RACERS[0], { index: i }));
@@ -155,13 +184,23 @@ export class RaceSim {
         input = this._drivers[i].update(dt, {
           cars: this.cars,
           leadPlayerProgress,
+          pace: this.rivalPace,
+          spread: this.spread,
+          power: this.rivalsJump ? (c) => this.surprises.nextPower(c, this.raceTime) : null,
+          dodge: (c, d) => this.surprises.dodge(c, d, this.raceTime),
           myProgress: meta.routeProgress,
           track: this.track,
         });
       }
 
       meta.prevS = car.s;
+      car.gravity = this.surprises.gravity;
       car.step(dt, input);
+      this.surprises.touch(car, this.raceTime, dt);
+      const bone = meta.isPlayer && !meta.finished ? this.surprises.collect(car, meta.playerIndex) : null;
+      if (bone) this._pushEvent('bone', i, { bone: bone.index });
+      const power = !meta.finished && this.surprises.power(car, this.raceTime);
+      if (power) this._pushEvent('power', i, { kind: power.kind });
 
       // Drain per-car physics events tagged with carIndex
       if (car.events.length > 0) {
@@ -218,6 +257,10 @@ export class RaceSim {
     }
 
     this._updatePlaces();
+
+    const people = this._meta.filter((m) => m.isPlayer);
+    const began = this.surprises.setLap(Math.max(...(people.length ? people : this._meta).map((m) => m.lap)));
+    if (began) this._pushEvent('surprise', -1, { id: began.id, title: began.title, line: began.line });
 
     // Emit finish events once places are updated
     for (let i = 0; i < this._meta.length; i++) {
@@ -276,6 +319,7 @@ export class RaceSim {
       countdownTimer: this.countdownTimer,
       raceTime: this.raceTime,
       laps: this.laps,
+      surprises: this.surprises.snapshot(this.raceTime),
       cars: this.cars.map((car, i) => {
         const m = this._meta[i];
         return {
@@ -315,6 +359,9 @@ export class RaceSim {
           scraping: car.scrapeTimer > 0,
           respawning: car.respawnTimer > 0,
           invuln: car.invulnTimer > 0,
+          shield: car.shieldTimer,
+          aqua: car.aqua > 0 && !car.airborne,
+          hopping: car.hopping,
           lap: m.lap,
           place: m.place,
           finished: m.finished,

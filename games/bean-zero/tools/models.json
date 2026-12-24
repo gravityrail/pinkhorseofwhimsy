@@ -1,0 +1,14 @@
+{
+ "bean": {"tex": 2048, "head": {"axis": [0, 0.7], "back": 1.0, "neck": [0.81, 0.9], "fur": [214, 209, 205]}},
+ "horse": {},
+ "cat": {"turn": [0, -90, 0]},
+ "major": {"turn": [0, 180, 0], "long": 4.1},
+ "nugget": {"turn": [0, 90, 0], "long": 3.9},
+ "lola": {"turn": [0, -90, 0]},
+ "indigo": {"turn": [0, 90, 0]},
+ "dart": {"turn": [0, 180, 0]},
+ "worm": {"long": 5},
+ "turbo": {"long": 2},
+ "shield": {"long": 2},
+ "charge": {"long": 2}
+}

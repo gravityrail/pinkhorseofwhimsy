@@ -17,7 +17,8 @@ const SOLO_KEYS = {
   ArrowDown: '0:d',
   KeyS: '0:d',
   Space: '0:boost',
-  KeyX: '0:boost',
+  KeyX: '0:jump',
+  KeyJ: '0:jump',
   KeyQ: '0:abl',
   KeyZ: '0:abl',
   KeyE: '0:abr',
@@ -35,12 +36,14 @@ const DUO_KEYS = {
   KeyQ: '0:abl',
   KeyE: '0:abr',
   ShiftLeft: '0:drift',
+  KeyF: '0:jump',
+  KeyX: '0:jump',
 
   ArrowLeft: '1:l',
   ArrowRight: '1:r',
   ArrowUp: '1:u',
   ArrowDown: '1:d',
-  Period: '1:boost',
+  Period: '1:jump',
   Enter: '1:boost',
   Slash: '1:drift',
   ShiftRight: '1:drift',
@@ -64,6 +67,7 @@ const touchButtons = [new Set(), new Set()];
 const touchSteer = [0, 0];
 const touchCleanups = [];
 const prevPad = [{}, {}];
+const ownDriver = [false, false]; // this player has used a keyboard or controller, so they work their own throttle
 
 let callbacks = {};
 let isDuoMode = false;
@@ -142,6 +146,7 @@ export function initInput(cbs = {}) {
     }
     if (mapped) {
       keysHeld.add(mapped);
+      ownDriver[Number(mapped[0])] = true;
     }
 
     if (e.repeat) return;
@@ -220,9 +225,15 @@ export function bindTouchControls(containerEl, playerIndex = 0) {
       } catch {
         // Synthetic test pointer events may not have active pointer capture
       }
+      ownDriver[playerIndex] = false;
+      // The stick appears under the thumb, wherever it lands, so nobody has to look down to find it.
       const rect = steerPad.getBoundingClientRect();
-      reach = Math.max(28, rect.width * 0.34);
-      originX = rect.left + rect.width / 2;
+      const half = (knob?.parentElement?.offsetWidth || 150) / 2;
+      reach = half * 0.62;
+      originX = clamp(e.clientX, rect.left + half, Math.max(rect.left + half, rect.right - half));
+      const y = clamp(e.clientY, rect.top + half * 0.6, rect.bottom - half * 0.6);
+      steerPad.style.setProperty('--px', `${originX - rect.left}px`);
+      steerPad.style.setProperty('--py', `${y - rect.top}px`);
       applySteer((e.clientX - originX) / reach);
       callbacks.gesture?.();
     });
@@ -322,7 +333,10 @@ export function pollInputs(playerCount = 1, airStates = []) {
     let airBrakeL = hasKey('abl');
     let airBrakeR = hasKey('abr');
     let drift = hasKey('drift') || tBtns.has('drift') || airBrakeL || airBrakeR;
+    let jump = hasKey('jump') || tBtns.has('jump');
     let pitch = airStates[i] ? (hasKey('d') ? 1 : 0) - (hasKey('u') ? 1 : 0) : 0;
+
+    if (touchVisible && !ownDriver[i] && !pads[i] && !brake) gas = 1;
 
     // Gamepad API polling (indices locked in SPEC.md 4.3)
     const pad = pads[i];
@@ -356,6 +370,7 @@ export function pollInputs(playerCount = 1, airStates = []) {
       gas = Math.max(gas, btnVal(7), btnPressed(0) ? 1 : 0); // RT(7) or A(0)
       brake = Math.max(brake, btnVal(6), btnPressed(1) ? 1 : 0); // LT(6) or B(1)
       boost = boost || btnPressed(2); // X(2)
+      jump = jump || btnPressed(3); // Y(3)
 
       const lb = btnPressed(4); // LB(4)
       const rb = btnPressed(5); // RB(5)
@@ -386,6 +401,7 @@ export function pollInputs(playerCount = 1, airStates = []) {
       brake: clamp(brake, 0, 1),
       boost: Boolean(boost),
       drift: Boolean(drift),
+      jump: Boolean(jump),
       airBrakeL: Boolean(airBrakeL),
       airBrakeR: Boolean(airBrakeR),
       pitch: clamp(pitch, -1, 1),
@@ -399,6 +415,7 @@ export function pollInputs(playerCount = 1, airStates = []) {
         brake: ov.brake !== undefined ? clamp(ov.brake, 0, 1) : state.brake,
         boost: ov.boost !== undefined ? Boolean(ov.boost) : state.boost,
         drift: ov.drift !== undefined ? Boolean(ov.drift) : state.drift,
+        jump: ov.jump !== undefined ? Boolean(ov.jump) : state.jump,
         airBrakeL: ov.airBrakeL !== undefined ? Boolean(ov.airBrakeL) : state.airBrakeL,
         airBrakeR: ov.airBrakeR !== undefined ? Boolean(ov.airBrakeR) : state.airBrakeR,
         pitch: ov.pitch !== undefined ? clamp(ov.pitch, -1, 1) : state.pitch,

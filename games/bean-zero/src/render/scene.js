@@ -2,17 +2,21 @@
 // Manages renderer, split-screen scissor/viewports, banked chase cameras,
 // title showcase orbit around Little Bean, quality scaling, environment & FX.
 
+import { Spray, lampPulse } from './water.js';
 import * as THREE from 'three';
 import { TIERS, guessTier, forPlayers, Tuner } from './quality.js';
-import { createHoverCar } from './models.js';
-import { buildEnvironment } from './env.js';
+import { createShip, preloadShips } from './ships.js';
+import { Weather } from './weather.js';
+import { Props } from './props.js';
+import { frameShot } from './cinema.js';
+import { buildEnvironment } from './world.js';
 import { EffectsManager } from './fx.js';
-import { createCyberEnvMap } from './pbr.js';
 import { CyberBloom } from './bloom.js';
 
 const BASE_URL = (typeof import.meta !== 'undefined' && import.meta.env && import.meta.env.BASE_URL) || '/';
 
 const _vPos = new THREE.Vector3();
+const _tone = new THREE.Color();
 const _vT = new THREE.Vector3();
 const _vN = new THREE.Vector3();
 const _vB = new THREE.Vector3();
@@ -61,7 +65,8 @@ export class GameScene {
       gpu = '';
     }
 
-    this.baseTier = guessTier(ua, gpu);
+    const forced = typeof location !== 'undefined' ? new URLSearchParams(location.search).get('gfx') : null;
+    this.baseTier = forced === null ? guessTier(ua, gpu) : Math.max(0, Math.min(3, Number(forced) || 0));
     this.tier = this.baseTier;
     this.tuner = new Tuner(this.tier, 1.0);
     this.playerCount = 1;
@@ -87,16 +92,14 @@ export class GameScene {
     ];
     this.scene.add(this.titleCamera, this.cameras[0], this.cameras[1]);
 
-    // Dramatic 3-point cyberpunk showcase lighting rig for Little Bean & Bone Falcon + dynamic race car light
-    this.heroLight = new THREE.PointLight('#fff6ea', 5.2, 18, 1.3);
-    this.heroRimCyan = new THREE.PointLight('#00f5ff', 6.5, 16, 1.4);
-    this.heroRimPink = new THREE.PointLight('#ff2fa6', 6.0, 16, 1.4);
-    this.raceCarLight = new THREE.PointLight('#00f0ff', 5.5, 22, 1.5);
-    this.raceCarLight.visible = false;
-    this.scene.add(this.heroLight, this.heroRimCyan, this.heroRimPink, this.raceCarLight);
+    // Light for the ships: the sun, the sky, and a coloured rim from the glow of the road
+    this.sunLight = new THREE.DirectionalLight('#ffffff', 2.4);
+    this.rimLight = new THREE.DirectionalLight('#ffffff', 1.3);
+    this.skyLight = new THREE.HemisphereLight('#ffffff', '#404060', 1.6);
+    this.scene.add(this.sunLight, this.rimLight, this.skyLight);
+    preloadShips();
 
     this.envRT = null;
-    this.skyLoader = new THREE.TextureLoader();
     this.bloom = null;
     try {
       this.bloom = new CyberBloom(this.renderer);
@@ -116,6 +119,13 @@ export class GameScene {
     this.carModels = new Map(); // key: car.id (or index) -> hoverCar instance
 
     this.fx = new EffectsManager(this.scene, this.tier);
+    this.spray = new Spray(this.scene, this.tier);
+    this.weather = new Weather(this.scene, TIERS[this.tier].particles);
+    this.props = null;
+    this.soaked = new Set(); // ships in the water right now
+    this.under = [0, 0]; // how far each view is into a tunnel
+    this.skyTone = new THREE.Color('#ffffff');
+    this.film = null; // { shot, k, who } while a film camera is in charge
     this.resize(this.width, this.height);
   }
 
@@ -172,25 +182,7 @@ export class GameScene {
   }
 
   _clearCars() {
-    const geos = new Set();
-    const mats = new Set();
-    for (const m of this.carModels.values()) {
-      if (m.root) {
-        m.root.traverse((obj) => {
-          if (obj.geometry) geos.add(obj.geometry);
-          if (obj.material) {
-            if (Array.isArray(obj.material)) {
-              for (const mat of obj.material) mats.add(mat);
-            } else {
-              mats.add(obj.material);
-            }
-          }
-        });
-        this.carsGroup.remove(m.root);
-      }
-    }
-    for (const g of geos) g.dispose();
-    for (const mat of mats) mat.dispose();
+    for (const m of this.carModels.values()) m.dispose();
     this.carModels.clear();
   }
 
@@ -198,9 +190,7 @@ export class GameScene {
     const key = carSnap.id || `car_${carSnap.index}`;
     let model = this.carModels.get(key);
     if (!model) {
-      const lowDetail = !!TIERS[this.tier]?.lowDetail;
-      const isHero = carSnap.id === 'bean' || carSnap.playerIndex === 0;
-      model = createHoverCar(carSnap, { isHero, lowDetail });
+      model = createShip(carSnap);
       this.carModels.set(key, model);
       this.carsGroup.add(model.root);
     }
@@ -212,6 +202,8 @@ export class GameScene {
       this.env.dispose();
       this.env = null;
     }
+    this.props?.dispose();
+    this.props = null;
     this.fx.reset();
     this._clearCars();
     this.trackData = trackData;
@@ -219,56 +211,43 @@ export class GameScene {
     if (this.envRT) {
       this.envRT.dispose();
       this.envRT = null;
-    this.skyLoader = new THREE.TextureLoader();
-    this.bloom = null;
-    try {
-      this.bloom = new CyberBloom(this.renderer);
-    } catch {
-      this.bloom = null;
-    }
       this.scene.environment = null;
     }
 
     if (trackData) {
       const tid = trackData.id || 'city';
-      // Immediate procedural cyberpunk HDR environment reflection map (upgraded once painted skybox loads)
-      try {
-        this.envRT = createCyberEnvMap(this.renderer, tid);
-        this.scene.environment = this.envRT.texture;
-      } catch {
-        this.scene.environment = null;
-      }
-
-      // Async load painted 360° cyberpunk skybox -> upgrades both sky dome AND PMREM reflection map!
-      this.skyLoader.load(
-        `${BASE_URL}art/sky-${tid}.jpg`,
-        (tex) => {
-          if (this.trackData?.id !== tid) {
-            tex.dispose();
-            return;
-          }
-          tex.mapping = THREE.EquirectangularReflectionMapping;
-          tex.colorSpace = THREE.SRGBColorSpace;
-          this.scene.background = tex;
-          if (this.env?.setSkyTexture) this.env.setSkyTexture(tex);
-          try {
-            const pmrem = new THREE.PMREMGenerator(this.renderer);
-            pmrem.compileEquirectangularShader();
-            const rt = pmrem.fromEquirectangular(tex);
-            pmrem.dispose();
-            if (this.envRT) this.envRT.dispose();
-            this.envRT = rt;
-            this.scene.environment = rt.texture;
-          } catch {
-            // keep procedural env map
-          }
-        },
-        undefined,
-        () => {}
-      );
+      // Metal on the ships reflects the real sky once its picture has arrived
+      const reflect = () => {
+        const sky = this.scene.background;
+        if (this.trackData?.id !== tid || !sky?.image) return false;
+        try {
+          const pmrem = new THREE.PMREMGenerator(this.renderer);
+          const rt = pmrem.fromEquirectangular(sky);
+          pmrem.dispose();
+          this.envRT?.dispose();
+          this.envRT = rt;
+          this.scene.environment = rt.texture;
+        } catch {
+          // keep the simple reflections
+        }
+        return true;
+      };
+      this._reflect = reflect;
 
       this.fx.setTrackId(tid);
       this.env = buildEnvironment(this.scene, trackData, this.tier);
+      const { look, shared } = this.env;
+      this.renderer.toneMappingExposure = look.exposure;
+      this.sunLight.position.copy(shared.sunDir.value);
+      this.sunLight.color.set(look.sun).lerp(new THREE.Color('#ffffff'), 0.35);
+      this.rimLight.color.set(look.accent2);
+      this.skyLight.color.set(look.sun).lerp(new THREE.Color('#ffffff'), 0.5);
+      this.skyLight.groundColor.set(look.ambient);
+      this.skyTone = this.skyLight.color.clone();
+      this.under = [0, 0];
+      this.spray.reset();
+      this.weather.setPlace(tid);
+      this.props = new Props(this.scene, trackData, this.fx, this.env);
       // Pre-create hero Bone Falcon + Little Bean so title showcase is ready immediately
       const heroSnap = makeDefaultSnap(trackData);
       const heroModel = this._ensureCarModel(heroSnap);
@@ -286,8 +265,9 @@ export class GameScene {
     _vPos.set(heroSnap.x || 0, heroSnap.y || 0, heroSnap.z || 0);
 
     // Dramatic front-3/4 showcase framing Little Bean, her purple collar/bone tag & Bone Falcon
-    const orbit = reducedMotion ? 0.42 : (0.45 + Math.sin(this.time * 0.42) * 0.32);
-    const dist = 3.55;
+    const orbit = reducedMotion ? 0.55 : 0.55 + Math.sin(this.time * 0.22) * 0.25;
+    const tall = this.height > this.width;
+    const dist = tall ? 8.6 : 6.4;
     const fwdDist = Math.cos(orbit) * dist;
     const sideDist = Math.sin(orbit) * dist;
 
@@ -295,42 +275,20 @@ export class GameScene {
       .copy(_vPos)
       .addScaledVector(_vT, fwdDist)
       .addScaledVector(_vB, sideDist)
-      .addScaledVector(_vN, 1.32);
+      .addScaledVector(_vN, 1.75 + (reducedMotion ? 0 : Math.sin(this.time * 0.31) * 0.35));
 
     _vLook
       .copy(_vPos)
-      .addScaledVector(_vT, 0.15)
-      .addScaledVector(_vN, 0.72);
+      .addScaledVector(_vT, 0.2)
+      .addScaledVector(_vN, 0.85);
 
     this.titleCamera.position.copy(_vCamPos);
     this.titleCamera.up.copy(_vN);
     this.titleCamera.lookAt(_vLook);
+    this.titleCamera.fov = 42;
     this.titleCamera.aspect = this.width / Math.max(1, this.height);
-    this.titleCamera.updateProjectionMatrix();
-
-    // Keep 3-point cyberpunk showcase rig framing Little Bean, her wrap-around visor & pink mohawk
-    this.heroLight.visible = true;
-    this.heroLight.position
-      .copy(_vPos)
-      .addScaledVector(_vT, 2.3)
-      .addScaledVector(_vB, sideDist * 0.45)
-      .addScaledVector(_vN, 2.5);
-
-    this.heroRimCyan.visible = true;
-    this.heroRimCyan.position
-      .copy(_vPos)
-      .addScaledVector(_vT, -1.6)
-      .addScaledVector(_vB, -2.4)
-      .addScaledVector(_vN, 1.9);
-
-    this.heroRimPink.visible = true;
-    this.heroRimPink.position
-      .copy(_vPos)
-      .addScaledVector(_vT, -1.2)
-      .addScaledVector(_vB, 2.6)
-      .addScaledVector(_vN, 1.6);
-
-    this.raceCarLight.visible = false;
+    // Leaves room for the menu: Bean sits to the right of it, or above it on a tall screen
+    this.titleCamera.setViewOffset(this.width, this.height, tall ? 0 : -this.width * 0.19, tall ? this.height * 0.2 : 0, this.width, this.height);
   }
 
   _updateChaseCamera(camIdx, carSnap, simState, countdownTimer, dt, aspect, reducedMotion) {
@@ -409,6 +367,12 @@ export class GameScene {
       }
     }
 
+    // Trails a jump rather than riding it, so that the ship visibly leaps up the picture
+    const lift = carSnap.hopping ? carSnap.h * 0.42 : 0;
+    st.lag = (st.lag || 0) + (lift - (st.lag || 0)) * (1 - Math.exp(-14 * dt));
+    _vCamPos.addScaledVector(_vN, -st.lag);
+    _vLook.addScaledVector(_vN, -st.lag * 1.25);
+
     // Dynamic FOV: 62 deg -> 76 deg (gentler range when reducedMotion is enabled)
     const maxExtraFov = reducedMotion ? 4 : 14;
     const targetFov = 62 + Math.min(1, speedNorm * 0.60 + (boosting ? 0.40 : 0)) * maxExtraFov;
@@ -416,10 +380,66 @@ export class GameScene {
 
     cam.fov = st.fov;
     cam.aspect = aspect;
+    st.jolt = (st.jolt || 0) * Math.exp(-6 * dt);
+    if (st.jolt > 0.01 && !reducedMotion) {
+      _vCamPos.addScaledVector(_vB, Math.sin(this.time * 71) * st.jolt * 0.32).addScaledVector(_vN, Math.sin(this.time * 83 + 1) * st.jolt * 0.24);
+    }
     cam.position.copy(_vCamPos);
     cam.up.copy(st.up);
     cam.lookAt(_vLook);
     cam.updateProjectionMatrix();
+  }
+
+  /** Where Bean looks, in radians to her left: at the camera in the menus and close-ups, or at a rival alongside. */
+  _gaze(car, cars) {
+    if (this.mode === 'title' || this.film?.shot.type === 'front') {
+      const p = this.titleCamera.position, dx = p.x - car.x, dy = p.y - car.y, dz = p.z - car.z;
+      const right = dx * car.bx + dy * car.by + dz * car.bz, ahead = dx * car.tx + dy * car.ty + dz * car.tz;
+      return -Math.atan2(right, Math.max(1, ahead)) * 0.85;
+    }
+    const near = cars.find((c) => c.id !== car.id && !c.respawning && Math.abs(c.s - car.s) < 7 && Math.abs(c.d - car.d) < 9 && Math.abs(c.d - car.d) > 2.5);
+    return near ? Math.sign(car.d - near.d) * 0.75 : undefined;
+  }
+
+  /** Shakes one player's view, 0 to 1. */
+  jolt(player, amount) { const st = this.camStates[player]; if (st) st.jolt = Math.min(1, Math.max(st.jolt || 0, amount)); }
+
+  /** Notes how much was drawn, before the glow pass resets the counter. */
+  _count() { const { calls, triangles } = this.renderer.info.render; this.cost = { calls, triangles }; }
+
+  _covered(car) { return this.trackData.sampleAt(car.s || 0).tunnel; }
+
+  /** In a tunnel the ships are lit by its lamps, one after another, instead of by the sky. */
+  _lightFor(p, car, dt) {
+    const { lamp, dim } = this.env.shared, inside = this._covered(car) ? 1 : 0;
+    const k = (this.under[p] += (inside - this.under[p]) * (1 - Math.exp(-9 * dt))), beat = lampPulse(this.trackData, car.s || 0) * (0.3 + 0.7 * dim.value);
+    this.sunLight.intensity = 2.4 * (1 - 0.86 * k);
+    this.rimLight.intensity = 1.3 * (1 - 0.45 * k);
+    this.skyLight.intensity = 1.6 + (0.45 + 2.5 * beat - 1.6) * k;
+    this.skyLight.color.copy(this.skyTone).lerp(lamp.value, k * 0.75);
+    this.scene.environmentIntensity = 1 - 0.7 * k;
+  }
+
+  /** Ships ploughing through flood water throw it up; hitting it hard, or landing in it, makes a big splash. */
+  _stepSpray(cars, dt) {
+    for (const car of cars) {
+      const wet = Boolean(car.aqua), was = this.soaked.has(car.id);
+      if (wet) {
+        const inside = this._covered(car), { lamp, dim } = this.env.shared, glow = inside ? 0.12 + 0.75 * lampPulse(this.trackData, car.s) : 0.3;
+        _tone.set('#9fb8d8').multiplyScalar(0.5 + 0.5 * dim.value).lerp(lamp.value, inside ? 0.4 : 0.08).multiplyScalar(0.7 + glow);
+        this.spray.plough(car, dt, _tone);
+        if (!was) this.spray.plough(car, dt, _tone, car.isPlayer ? 44 : 14);
+      }
+      if (wet) this.soaked.add(car.id); else this.soaked.delete(car.id);
+    }
+    this.spray.step(dt);
+  }
+
+  /** Weather follows the lap event: heavier rain in a flood, a gale across the road in a sandstorm. */
+  _stepWeather(snap, car, dt) {
+    const event = snap?.surprises?.event?.id, storm = { flood: 0.8, sandstorm: 1, sandworm: 0.35 }[event] || 0;
+    const blowing = snap?.surprises?.hazards?.find((h) => h.kind === 'gust' && Math.abs(h.s - (car.s || 0)) < h.len);
+    this.weather.step(dt, storm, blowing ? _vDir.set(car.bx, car.by, car.bz).multiplyScalar((blowing.push || 0) * 7) : null);
   }
 
   render(simSnapshot, dt = 0.016, reducedMotion = false) {
@@ -438,27 +458,56 @@ export class GameScene {
     const cars = simSnapshot?.cars?.length ? simSnapshot.cars : [makeDefaultSnap(this.trackData)];
     const heroCar = cars.find((c) => c.id === 'bean' || c.playerIndex === 0) || cars[0];
 
+    if (this._reflect?.()) this._reflect = null;
     if (this.env) {
+      const now = simSnapshot?.surprises?.event?.id || null;
+      if (now !== this.mood) { this.moodFrom = this.mood; this.mood = now; this.moodAt = 0; }
+      this.moodAt = Math.min(1, (this.moodAt ?? 1) + safeDt / 2.5);
+      this.env.setMood(this.mood, this.mood ? this.moodAt : 0);
       this.env.update(this.time, safeDt, heroCar);
     }
 
     for (let i = 0; i < cars.length; i++) {
       const snap = cars[i];
       const model = this._ensureCarModel(snap);
+      if (snap.id === 'bean') snap.gaze = this._gaze(snap, cars);
       model.update(snap, this.time, safeDt);
     }
 
-    const useBloom = false; // temporary check to isolate bloom vs GLB/skybox
+    this._stepWeather(simSnapshot, heroCar, safeDt);
+    this.props?.update(simSnapshot, this.time, safeDt);
+    this._stepSpray(cars, safeDt);
+
+    const useBloom = Boolean(this.bloom) && this.tier > 0;
     const pr = this.renderer.getPixelRatio();
 
-    if (this.mode === 'title') {
-      this._updateTitleCamera(heroCar, reducedMotion);
-      this.fx.updateTitleAtmosphere(heroCar, this.time, safeDt);
-      this.fx.attachWeatherToCamera(this.titleCamera, 120, this.time, reducedMotion);
+    if (this.mode === 'title' || this.film) {
+      let covered = false;
+      if (this.film) {
+        const { shot, k, who } = this.film, cam = this.titleCamera, subject = cars.find((c) => c.id === who) || heroCar;
+        this.fx.update(cars, this.carModels, this.time, safeDt);
+        frameShot(cam, this.trackData, shot, k, subject, this.time);
+        // Leaves room for the results panel: to its left, or above it on a tall screen
+        if (this.film.aside) {
+          const tall = this.height > this.width;
+          cam.setViewOffset(this.width, this.height, tall ? 0 : this.width * 0.19, tall ? this.height * 0.24 : 0, this.width, this.height);
+        } else cam.clearViewOffset();
+        cam.aspect = this.width / Math.max(1, this.height);
+        if (cam.aspect < 1) cam.fov = Math.min(95, cam.fov * 1.35);
+        cam.updateProjectionMatrix();
+        covered = shot.at ? this.trackData.sampleAt(this.trackData.place(shot.at, Array.isArray(shot.k) ? shot.k[0] + (shot.k[1] - shot.k[0]) * k : shot.k ?? 0.5)).tunnel : this._covered(subject);
+        if (this.film.cut) { this.weather.views[0].fresh = true; this.film.cut = false; }
+      } else {
+        this._updateTitleCamera(heroCar, reducedMotion);
+        this.fx.updateTitleAtmosphere(heroCar, this.time, safeDt);
+      }
+      this.weather.look(0, this.titleCamera, covered, safeDt);
+      this._lightFor(0, (this.film && cars.find((c) => c.id === this.film.who)) || heroCar, safeDt);
       this.renderer.setScissorTest(false);
       if (useBloom) {
         this.renderer.setRenderTarget(this.bloom.main);
         this.renderer.render(this.scene, this.titleCamera);
+        this._count();
         this.bloom.finish();
       } else {
         this.renderer.setRenderTarget(null);
@@ -466,22 +515,6 @@ export class GameScene {
         this.renderer.render(this.scene, this.titleCamera);
       }
       return;
-    }
-
-    this.heroLight.visible = false;
-    this.heroRimCyan.visible = false;
-    this.heroRimPink.visible = false;
-
-    // Dynamic headlight/thruster glow light riding with player 1's Bone Falcon
-    if (heroCar) {
-      this.raceCarLight.visible = true;
-      this.raceCarLight.position.set(
-        (heroCar.x || 0) + (heroCar.nx || 0) * 1.4,
-        (heroCar.y || 0) + (heroCar.ny || 1) * 1.4,
-        (heroCar.z || 0) + (heroCar.nz || 0) * 1.4
-      );
-      this.raceCarLight.color.set(heroCar.padBoost ? '#ffe055' : heroCar.boosting ? '#ff2fa6' : '#00f0ff');
-      this.raceCarLight.intensity = (heroCar.boosting || heroCar.padBoost) ? 9.5 : 5.5;
     }
 
     this.fx.update(cars, this.carModels, this.time, safeDt);
@@ -496,18 +529,13 @@ export class GameScene {
       const p0 = players[0];
       const aspect = this.width / Math.max(1, this.height);
       this._updateChaseCamera(0, p0, simSnapshot?.state, simSnapshot?.countdownTimer, safeDt, aspect, reducedMotion);
-      this.fx.attachWeatherToCamera(this.cameras[0], p0.speedKmh || 0, this.time, reducedMotion);
-      this.fx.attachSpeedLinesToCamera(
-        this.cameras[0],
-        p0.speedKmh || 0,
-        !!(p0.boosting || p0.padBoost),
-        this.time,
-        reducedMotion
-      );
+      this.weather.look(0, this.cameras[0], this._covered(p0), safeDt);
+      this._lightFor(0, p0, safeDt);
       this.renderer.setScissorTest(false);
       if (useBloom) {
         this.renderer.setRenderTarget(this.bloom.main);
         this.renderer.render(this.scene, this.cameras[0]);
+        this._count();
         this.bloom.finish();
       } else {
         this.renderer.setRenderTarget(null);
@@ -516,8 +544,7 @@ export class GameScene {
       }
     } else {
       // Split-screen: side-by-side when w >= h, stacked top/bottom when w < h
-      const w = useBloom ? this.bloom.main.width : this.width;
-      const h = useBloom ? this.bloom.main.height : this.height;
+      const w = this.width, h = this.height; // the renderer itself allows for reduced resolution
       const sideBySide = w >= h;
       this.renderer.setRenderTarget(useBloom ? this.bloom.main : null);
       this.renderer.setScissorTest(true);
@@ -542,14 +569,8 @@ export class GameScene {
 
         const aspect = vw / Math.max(1, vh);
         this._updateChaseCamera(p, snap, simSnapshot?.state, simSnapshot?.countdownTimer, safeDt, aspect, reducedMotion);
-        this.fx.attachWeatherToCamera(this.cameras[p], snap.speedKmh || 0, this.time, reducedMotion);
-        this.fx.attachSpeedLinesToCamera(
-          this.cameras[p],
-          snap.speedKmh || 0,
-          !!(snap.boosting || snap.padBoost),
-          this.time,
-          reducedMotion
-        );
+        this.weather.look(p, this.cameras[p], this._covered(snap), safeDt);
+        this._lightFor(p, snap, safeDt);
 
         this.renderer.setViewport(vx, vy, vw, vh);
         this.renderer.setScissor(vx, vy, vw, vh);
@@ -557,6 +578,7 @@ export class GameScene {
       }
 
       this.renderer.setScissorTest(false);
+      this._count();
       if (useBloom) this.bloom.finish();
     }
   }
@@ -569,19 +591,14 @@ export class GameScene {
     if (this.envRT) {
       this.envRT.dispose();
       this.envRT = null;
-    this.skyLoader = new THREE.TextureLoader();
-    this.bloom = null;
-    try {
-      this.bloom = new CyberBloom(this.renderer);
-    } catch {
-      this.bloom = null;
-    }
       this.scene.environment = null;
     }
     if (this.bloom) {
       this.bloom.dispose();
       this.bloom = null;
     }
+    this.props?.dispose();
+    this.weather.dispose();
     this.fx.dispose();
     this._clearCars();
     this.renderer.dispose();
