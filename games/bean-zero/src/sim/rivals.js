@@ -123,7 +123,10 @@ export class RivalDriver {
     let paceFactor = 1.02 * (this.racerDef.skill || 0.90);
     let aheadOfPlayer = false;
     if (typeof leadPlayerProgress === 'number' && Number.isFinite(leadPlayerProgress)) {
-      const gapM = leadPlayerProgress - myProgress; // > 0 means player is ahead; < 0 means rival is ahead
+      // Slower rivals aim to run further back, up to about 2.5 seconds, so the pack is strung out along the road and a
+      // player a moment behind the leader is a place or two down, not last.
+      const berth = Math.max(0, 0.96 - (this.racerDef.skill || 0.9)) * 1800 * (ctx.spread ?? 1);
+      const gapM = leadPlayerProgress - myProgress - berth; // > 0 means player is ahead; < 0 means rival is ahead
       if (gapM < -12) {
         aheadOfPlayer = true;
         // Smoothly throttle rivals that pull too far ahead so the pack stays competitive

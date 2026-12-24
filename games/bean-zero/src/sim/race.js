@@ -24,6 +24,7 @@ export class RaceSim {
     this.assists = [0, 1].map((p) => ASSISTS[levels[p]] || ASSISTS.racer);
     this.rivalPace = Math.min(...this.assists.slice(0, Math.max(1, players)).map((a) => a.rivalPace));
 
+    this.spread = Math.max(...this.assists.slice(0, Math.max(1, players)).map((a) => a.spread));
     this.rivalsJump = this.assists.slice(0, Math.max(1, players)).every((a) => a.rivalsJump);
     this.surprises = new Surprises(this.track, { easy: !this.rivalsJump });
     this.demo = Boolean(opts.demo); // everyone drives themselves, for the opening film
@@ -184,6 +185,7 @@ export class RaceSim {
           cars: this.cars,
           leadPlayerProgress,
           pace: this.rivalPace,
+          spread: this.spread,
           power: this.rivalsJump ? (c) => this.surprises.nextPower(c, this.raceTime) : null,
           dodge: (c, d) => this.surprises.dodge(c, d, this.raceTime),
           myProgress: meta.routeProgress,

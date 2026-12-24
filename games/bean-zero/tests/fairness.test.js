@@ -73,3 +73,17 @@ test('sliding along a wall never empties the shield in one slide', () => {
   for (let i = 0; i < 60; i++) car.step(1 / 60, { gas: 1, steer: 1 });
   assert.ok(car.energy > 50, `energy ${car.energy}`);
 });
+
+test('with two players, being a second behind the other costs a few places, not all of them', () => {
+  for (const track of ['city', 'planet', 'space']) {
+    const sim = new RaceSim(track, { players: 2, assist: 'racer' }), a = tidy(), b = tidy();
+    const places = [];
+    for (let i = 0; i < 60 * 330 && sim.state !== 'finished'; i++) {
+      sim.step(1 / 60, [a(sim.cars[0]), { ...b(sim.cars[1]), boost: false }]);
+      sim.consumeEvents();
+      const [lead, back] = sim._meta, gap = lead.routeProgress - back.routeProgress;
+      if (sim.raceTime > 40 && gap > 60 && gap < 130) places.push(back.place);
+    }
+    if (places.length > 60) assert.ok(places.reduce((x, y) => x + y) / places.length < 7.5, `${track}: average place ${places.reduce((x, y) => x + y) / places.length}`);
+  }
+});

@@ -6,9 +6,9 @@ import { laneCentre } from './tracks.js';
 const clamp = (v, lo, hi) => (v < lo ? lo : v > hi ? hi : v);
 
 export const ASSISTS = Object.freeze({
-  cruise: Object.freeze({ id: 'cruise', name: 'Easy', base: 0.5, edge: 0.95, autoGas: true, wall: 0.3, rivalPace: 0.9, rivalsJump: false }),
-  racer: Object.freeze({ id: 'racer', name: 'Racer', base: 0.12, edge: 0.6, autoGas: false, wall: 0.6, rivalPace: 1.04, rivalsJump: true }),
-  ace: Object.freeze({ id: 'ace', name: 'Ace', base: 0, edge: 0, autoGas: false, wall: 1, rivalPace: 1.12, rivalsJump: true }),
+  cruise: Object.freeze({ id: 'cruise', name: 'Easy', base: 0.5, edge: 0.95, autoGas: true, wall: 0.3, rivalPace: 0.9, spread: 1, rivalsJump: false }),
+  racer: Object.freeze({ id: 'racer', name: 'Racer', base: 0.12, edge: 0.6, autoGas: false, wall: 0.6, rivalPace: 1.04, spread: 1, rivalsJump: true }),
+  ace: Object.freeze({ id: 'ace', name: 'Ace', base: 0, edge: 0, autoGas: false, wall: 1, rivalPace: 1.12, spread: 0.3, rivalsJump: true }),
 });
 
 /** The steering that would follow the middle of the road from here. */
