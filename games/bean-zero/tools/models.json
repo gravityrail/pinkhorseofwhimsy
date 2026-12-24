@@ -3,9 +3,9 @@
  "horse": {},
  "cat": {"turn": [0, -90, 0]},
  "major": {"turn": [0, 180, 0], "long": 4.1},
- "nugget": {"long": 3.9},
- "lola": {},
- "indigo": {},
- "dart": {},
+ "nugget": {"turn": [0, 90, 0], "long": 3.9},
+ "lola": {"turn": [0, -90, 0]},
+ "indigo": {"turn": [0, 90, 0]},
+ "dart": {"turn": [0, 180, 0]},
  "worm": {"long": 5}
 }

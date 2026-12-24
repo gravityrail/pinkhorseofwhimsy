@@ -25,6 +25,7 @@ export class RaceSim {
     this.rivalPace = Math.min(...this.assists.slice(0, Math.max(1, players)).map((a) => a.rivalPace));
 
     this.surprises = new Surprises(this.track);
+    this.demo = Boolean(opts.demo); // everyone drives themselves, for the opening film
 
     this.state = 'countdown'; // 'countdown' | 'racing' | 'finished'
     this.countdownTimer = 3.0;
@@ -100,6 +101,20 @@ export class RaceSim {
     this._updatePlaces();
   }
 
+  /** Starts a demo with the whole pack already flying along one stretch, `hero` out in front. */
+  stage(section, hero = 'bean') {
+    this.state = 'racing';
+    this.countdownTimer = 0;
+    const at = this.track.place(section, 0.05), order = this._meta.map((m) => m.index).sort((a, b) => (this._meta[b].id === hero) - (this._meta[a].id === hero));
+    order.forEach((index, i) => {
+      const car = this.cars[index], meta = this._meta[index];
+      car.reset(at - i * 11, [0, -5, 5][i % 3]);
+      car.speed = 92;
+      meta.prevS = car.s;
+      meta.routeProgress = car.s;
+    });
+  }
+
   _pushEvent(type, carIndex = -1, extra = undefined) {
     this._events.push(extra ? { type, carIndex, ...extra } : { type, carIndex });
   }
@@ -156,7 +171,7 @@ export class RaceSim {
       const meta = this._meta[i];
       let input;
 
-      if (meta.isPlayer && this.state === 'racing' && !meta.finished) {
+      if (meta.isPlayer && this.state === 'racing' && !meta.finished && !this.demo) {
         input = assistInput(car, playerInputs[meta.playerIndex] || {}, this.assists[meta.playerIndex]);
       } else if (meta.isPlayer) {
         // After player finishes, gentle autopilot keeps craft gliding smoothly

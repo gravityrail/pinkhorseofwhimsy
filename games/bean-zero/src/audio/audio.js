@@ -1,6 +1,14 @@
 import { MUSIC_TRACKS, midiToHz } from './music.js';
 
 const MUTE_KEY = 'bz-mute';
+// Recorded sounds used in place of the simple built-in ones: [file, loudness]
+const RECORDED = {
+  boost: ['boost', 0.6], pad: ['pad', 0.55], crash: ['crash', 0.9], bump: ['hit', 0.45], land: ['land', 0.55], bone: ['bonechime', 0.7], win: ['crowd', 0.6],
+  thunder: ['thunder', 0.8], splash: ['splash', 0.6], roar: ['roar', 0.95], rumble: ['rumble', 0.6], impact: ['impact', 0.8], alarm: ['alarm', 0.4], powerdown: ['powerdown', 0.8], pass: ['pass', 0.4],
+};
+const LOOPS = { city: 'rain', planet: 'wind', space: 'hum' };
+const VOICES = ['c3', 'c2', 'c1', 'go', 'final', 'title', 'story1', 'story2', 'story3', 'story4', 'city', 'planet', 'space', 'flood', 'blackout', 'sandstorm', 'sandworm', 'meteors', 'breakup', 'lead', 'low', 'bone', 'bones', 'win', 'podium', 'done', 'record', 'champion', 'bean1', 'bean2', 'bean3', 'bean4', 'bean5', 'bean6', 'tiger1', 'tiger2', 'tiger3', 'tiger4', 'major1', 'major2'];
+
 const BASE_URL = (typeof import.meta !== 'undefined' && import.meta.env && import.meta.env.BASE_URL) || '/';
 
 function readMutedPref() {
@@ -47,6 +55,11 @@ class BeanZeroAudio {
     this._mp3Buffers = new Map(); // trackId -> AudioBuffer | 'missing' | Promise
     this._mp3Source = null;
     this._mp3Track = null;
+
+    this.samples = new Map(); // recorded sounds, ready to play
+    this.voice = null; // who is speaking now: { source, rank }
+    this.saidAt = new Map();
+    this.place = null;
 
     this.lastSfx = null;
     this.engineHz = 70;
@@ -163,6 +176,90 @@ class BeanZeroAudio {
     return true;
   }
 
+  /** Fetches every recorded sound in the background. Anything that has not arrived yet simply stays silent. */
+  loadSamples() {
+    if (this._fetching || !this.ac) return;
+    this._fetching = true;
+    const files = [...new Set([...VOICES.map((v) => `voice:${v}`), ...Object.values(RECORDED).map(([f]) => f), ...Object.values(LOOPS), 'engine'])];
+    const next = async () => {
+      while (files.length) {
+        const name = files.shift(), file = name === 'voice:bone' ? 'bone' : name.replace('voice:', '');
+        try {
+          const r = await fetch(`${BASE_URL}sounds/${file}.mp3`);
+          if (r.ok) this.samples.set(name, await this.ac.decodeAudioData(await r.arrayBuffer()));
+        } catch {
+          // The game plays on without it
+        }
+      }
+    };
+    Promise.all([next(), next(), next(), next()]).then(() => this._startLoops());
+  }
+
+  _startLoops() {
+    const loop = (name) => {
+      const buffer = this.samples.get(name);
+      if (!buffer) return null;
+      const source = this.ac.createBufferSource(), gain = this.ac.createGain();
+      source.buffer = buffer;
+      source.loop = true;
+      source.loopStart = 0.05;
+      source.loopEnd = buffer.duration - 0.05;
+      gain.gain.value = 0;
+      source.connect(gain).connect(this.sfxBus);
+      source.start();
+      return { source, gain };
+    };
+    this.engineLoop = loop('engine');
+    this.air = Object.fromEntries(Object.entries(LOOPS).map(([id, name]) => [id, loop(name)]));
+    this.setPlace(this.place);
+  }
+
+  /** Background sound of a world: rain, wind or the hum of the station. */
+  setPlace(id, loud = 1) {
+    this.place = id;
+    if (!this.air) return;
+    for (const [key, node] of Object.entries(this.air)) node?.gain.gain.setTargetAtTime(key === id ? 0.22 * loud : 0, this.ac.currentTime, 0.5);
+  }
+
+  _sample(name, volume = 1, rate = 1) {
+    const buffer = this.samples.get(name);
+    if (!buffer || !this.ac) return null;
+    const source = this.ac.createBufferSource(), gain = this.ac.createGain();
+    source.buffer = buffer;
+    source.playbackRate.value = rate;
+    gain.gain.value = volume;
+    source.connect(gain).connect(this.sfxBus);
+    source.start();
+    return source;
+  }
+
+  /**
+   * Speaks a line and turns the music down under it. A higher rank cuts in; an equal or lower one gives way.
+   * `wait` is how many seconds must pass before the same line may be heard again.
+   */
+  say(name, rank = 1, wait = 12) {
+    if (!this.ac || this.ac.state !== 'running') return false;
+    const now = this.ac.currentTime;
+    if (now - (this.saidAt.get(name) ?? -1e9) < wait) return false;
+    if (this.voice && this.voice.rank >= rank) return false;
+    const old = this.voice, source = this._sample(`voice:${name}`, 1.25);
+    if (!source) return false;
+    this.voice = { source, rank };
+    try { old?.source.stop(); } catch { /* already over */ }
+    this.saidAt.set(name, now);
+    this.musicBus.gain.setTargetAtTime(0.3, now, 0.06);
+    source.onended = () => {
+      if (this.voice?.source !== source) return;
+      this.voice = null;
+      this.musicBus.gain.setTargetAtTime(0.62, this.ac.currentTime, 0.35);
+    };
+    return true;
+  }
+
+  hush() {
+    try { this.voice?.source.stop(); } catch { /* already over */ }
+  }
+
   async unlock() {
     if (!this._ensureGraph()) return false;
     try {
@@ -173,6 +270,7 @@ class BeanZeroAudio {
       // Ignore autoplay lock errors before gesture
     }
     this.unlocked = this.ac.state === 'running';
+    if (this.unlocked) this.loadSamples();
     if (this.currentTrack) {
       if (!this._schedulerTimer) this._startScheduler();
       if (!this._mp3Source) this._tryPlayMp3(this.currentTrack);
@@ -566,6 +664,7 @@ class BeanZeroAudio {
       this.engineHz = 68;
       this.engineNodes.engGain.gain.setTargetAtTime(0, t, 0.06);
       this.engineNodes.windGain.gain.setTargetAtTime(0, t, 0.06);
+      this.engineLoop?.gain.gain.setTargetAtTime(0, t, 0.08);
       return;
     }
 
@@ -588,7 +687,9 @@ class BeanZeroAudio {
     this.engineNodes.osc1.frequency.setTargetAtTime(hz, t, 0.045);
     this.engineNodes.osc2.frequency.setTargetAtTime(hz * 0.503, t, 0.045);
     this.engineNodes.engFilter.frequency.setTargetAtTime(cutoff, t, 0.06);
-    this.engineNodes.engGain.gain.setTargetAtTime(gain, t, 0.06);
+    this.engineNodes.engGain.gain.setTargetAtTime(this.engineLoop ? gain * 0.3 : gain, t, 0.06);
+    this.engineLoop?.gain.gain.setTargetAtTime(0.14 + speedRatio * 0.16 + (boostAdd ? 0.1 : 0), t, 0.08);
+    this.engineLoop?.source.playbackRate.setTargetAtTime(0.62 + speedRatio * 0.62 + boostAdd / 200 + (activeCar.airborne ? 0.12 : 0), t, 0.08);
 
     this.engineNodes.windFilter.frequency.setTargetAtTime(windFreq, t, 0.05);
     this.engineNodes.windGain.gain.setTargetAtTime(windGain, t, 0.05);
@@ -637,6 +738,12 @@ class BeanZeroAudio {
       this.ac.resume().catch(() => {});
     }
     const nowMs = performance.now();
+    if (sfxName === 'bump' && nowMs - this._lastBumpAt < 110) return;
+    const recorded = RECORDED[sfxName];
+    if (recorded && this._sample(recorded[0], recorded[1], 0.94 + Math.random() * 0.12)) {
+      if (sfxName === 'bump') this._lastBumpAt = nowMs;
+      return;
+    }
 
     switch (sfxName) {
       case 'count':

@@ -33,12 +33,12 @@ const SHIPS = {
   pinky: { model: 'horse', glow: '#ffb27a', back: 2.15, jets: [[0, 0.5, 0.24]] },
   tiger: { model: 'cat', glow: '#ff8a2a', back: 2.2, jets: [[-0.8, 0.92, 0.15], [-0.36, 0.98, 0.15], [0.36, 0.98, 0.15], [0.8, 0.92, 0.15]] },
   major: { model: 'major', glow: '#5aa8ff', back: 2, jets: [[-0.45, 1.25, 0.24], [0.45, 1.25, 0.24], [-0.5, 0.55, 0.22], [0.5, 0.55, 0.22]] },
-  nugget: { model: 'nugget', glow: '#ffc23a', back: 1.9, jets: [[0, 0.9, 0.32]] },
-  lola: { model: 'lola', glow: '#7dffd4', back: 2.2, jets: [[-0.5, 0.55, 0.16], [0.5, 0.55, 0.16]] },
-  indigo: { model: 'indigo', glow: '#35d8ff', back: 2.2, jets: [[0, 0.6, 0.3]] },
-  dan: { model: 'dart', glow: '#7cc8ff', back: 2.2, jets: [[-0.3, 0.5, 0.2], [0.3, 0.5, 0.2]] },
-  asa: { model: 'dart', tint: '#4fe39b', glow: '#6dffb0', back: 2.2, jets: [[-0.3, 0.5, 0.2], [0.3, 0.5, 0.2]] },
-  griff: { model: 'dart', tint: '#ff6a58', glow: '#ff7a4a', back: 2.2, jets: [[-0.3, 0.5, 0.2], [0.3, 0.5, 0.2]] },
+  nugget: { model: 'nugget', glow: '#ffc23a', back: 1.85, jets: [[0, 1.06, 0.34]] },
+  lola: { model: 'lola', glow: '#7dffd4', back: 2.2, jets: [[-0.33, 0.48, 0.14], [0.33, 0.48, 0.14]] },
+  indigo: { model: 'indigo', glow: '#35d8ff', back: 2.2, jets: [[0, 0.58, 0.3]] },
+  dan: { model: 'dart', glow: '#7cc8ff', back: 2.2, jets: [[-0.24, 0.79, 0.18], [0.24, 0.79, 0.18]] },
+  asa: { model: 'dart', tint: '#4fe39b', glow: '#6dffb0', back: 2.2, jets: [[-0.24, 0.79, 0.18], [0.24, 0.79, 0.18]] },
+  griff: { model: 'dart', tint: '#ff6a58', glow: '#ff7a4a', back: 2.2, jets: [[-0.24, 0.79, 0.18], [0.24, 0.79, 0.18]] },
 };
 const specFor = (id = 'bean') => SHIPS[id.replace(/-p\d+$/, '')] || SHIPS.tiger;
 

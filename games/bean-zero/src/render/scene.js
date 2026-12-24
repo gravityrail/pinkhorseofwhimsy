@@ -7,6 +7,7 @@ import { TIERS, guessTier, forPlayers, Tuner } from './quality.js';
 import { createShip, preloadShips } from './ships.js';
 import { Weather } from './weather.js';
 import { Props } from './props.js';
+import { frameShot } from './cinema.js';
 import { buildEnvironment } from './world.js';
 import { EffectsManager } from './fx.js';
 import { CyberBloom } from './bloom.js';
@@ -118,6 +119,7 @@ export class GameScene {
     this.fx = new EffectsManager(this.scene, this.tier);
     this.weather = new Weather(this.scene, TIERS[this.tier].particles);
     this.props = null;
+    this.film = null; // { shot, k, who } while a film camera is in charge
     this.resize(this.width, this.height);
   }
 
@@ -254,8 +256,9 @@ export class GameScene {
     _vPos.set(heroSnap.x || 0, heroSnap.y || 0, heroSnap.z || 0);
 
     // Dramatic front-3/4 showcase framing Little Bean, her purple collar/bone tag & Bone Falcon
-    const orbit = reducedMotion ? 0.42 : (0.45 + Math.sin(this.time * 0.42) * 0.32);
-    const dist = 3.55;
+    const orbit = reducedMotion ? -0.55 : -0.55 + Math.sin(this.time * 0.22) * 0.3;
+    const tall = this.height > this.width;
+    const dist = tall ? 8.6 : 6.4;
     const fwdDist = Math.cos(orbit) * dist;
     const sideDist = Math.sin(orbit) * dist;
 
@@ -263,18 +266,20 @@ export class GameScene {
       .copy(_vPos)
       .addScaledVector(_vT, fwdDist)
       .addScaledVector(_vB, sideDist)
-      .addScaledVector(_vN, 1.32);
+      .addScaledVector(_vN, 1.75 + (reducedMotion ? 0 : Math.sin(this.time * 0.31) * 0.35));
 
     _vLook
       .copy(_vPos)
-      .addScaledVector(_vT, 0.15)
-      .addScaledVector(_vN, 0.72);
+      .addScaledVector(_vT, 0.2)
+      .addScaledVector(_vN, 0.85);
 
     this.titleCamera.position.copy(_vCamPos);
     this.titleCamera.up.copy(_vN);
     this.titleCamera.lookAt(_vLook);
+    this.titleCamera.fov = 42;
     this.titleCamera.aspect = this.width / Math.max(1, this.height);
-    this.titleCamera.updateProjectionMatrix();
+    // Leaves room for the menu: Bean sits to the right of it, or above it on a tall screen
+    this.titleCamera.setViewOffset(this.width, this.height, tall ? 0 : -this.width * 0.19, tall ? this.height * 0.2 : 0, this.width, this.height);
   }
 
   _updateChaseCamera(camIdx, carSnap, simState, countdownTimer, dt, aspect, reducedMotion) {
@@ -360,11 +365,21 @@ export class GameScene {
 
     cam.fov = st.fov;
     cam.aspect = aspect;
+    st.jolt = (st.jolt || 0) * Math.exp(-6 * dt);
+    if (st.jolt > 0.01 && !reducedMotion) {
+      _vCamPos.addScaledVector(_vB, Math.sin(this.time * 71) * st.jolt * 0.32).addScaledVector(_vN, Math.sin(this.time * 83 + 1) * st.jolt * 0.24);
+    }
     cam.position.copy(_vCamPos);
     cam.up.copy(st.up);
     cam.lookAt(_vLook);
     cam.updateProjectionMatrix();
   }
+
+  /** Shakes one player's view, 0 to 1. */
+  jolt(player, amount) { const st = this.camStates[player]; if (st) st.jolt = Math.min(1, Math.max(st.jolt || 0, amount)); }
+
+  /** Notes how much was drawn, before the glow pass resets the counter. */
+  _count() { const { calls, triangles } = this.renderer.info.render; this.cost = { calls, triangles }; }
 
   _covered(car) { return this.trackData.sampleAt(car.s || 0).tunnel; }
 
@@ -412,14 +427,28 @@ export class GameScene {
     const useBloom = Boolean(this.bloom) && this.tier > 0;
     const pr = this.renderer.getPixelRatio();
 
-    if (this.mode === 'title') {
-      this._updateTitleCamera(heroCar, reducedMotion);
-      this.fx.updateTitleAtmosphere(heroCar, this.time, safeDt);
-      this.weather.look(0, this.titleCamera, false, safeDt);
+    if (this.mode === 'title' || this.film) {
+      let covered = false;
+      if (this.film) {
+        const { shot, k, who } = this.film, cam = this.titleCamera, subject = cars.find((c) => c.id === who) || heroCar;
+        this.fx.update(cars, this.carModels, this.time, safeDt);
+        frameShot(cam, this.trackData, shot, k, subject, this.time);
+        cam.clearViewOffset();
+        cam.aspect = this.width / Math.max(1, this.height);
+        if (cam.aspect < 1) cam.fov = Math.min(95, cam.fov * 1.35);
+        cam.updateProjectionMatrix();
+        covered = shot.at ? this.trackData.sampleAt(this.trackData.place(shot.at, Array.isArray(shot.k) ? shot.k[0] + (shot.k[1] - shot.k[0]) * k : shot.k ?? 0.5)).tunnel : this._covered(subject);
+        if (this.film.cut) { this.weather.views[0].fresh = true; this.film.cut = false; }
+      } else {
+        this._updateTitleCamera(heroCar, reducedMotion);
+        this.fx.updateTitleAtmosphere(heroCar, this.time, safeDt);
+      }
+      this.weather.look(0, this.titleCamera, covered, safeDt);
       this.renderer.setScissorTest(false);
       if (useBloom) {
         this.renderer.setRenderTarget(this.bloom.main);
         this.renderer.render(this.scene, this.titleCamera);
+        this._count();
         this.bloom.finish();
       } else {
         this.renderer.setRenderTarget(null);
@@ -446,6 +475,7 @@ export class GameScene {
       if (useBloom) {
         this.renderer.setRenderTarget(this.bloom.main);
         this.renderer.render(this.scene, this.cameras[0]);
+        this._count();
         this.bloom.finish();
       } else {
         this.renderer.setRenderTarget(null);
@@ -488,6 +518,7 @@ export class GameScene {
       }
 
       this.renderer.setScissorTest(false);
+      this._count();
       if (useBloom) this.bloom.finish();
     }
   }
