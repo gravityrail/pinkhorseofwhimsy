@@ -4,15 +4,19 @@
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { TIERS } from './quality.js';
-import { sweep, roadPoint, roadMaterial, deckProfile, underProfile, wallProfile, stripProfile, tunnelProfile } from './road.js';
+import { sweep, roadPoint, roadMaterial, deckProfile, underProfile, wallProfile, stripProfile, tunnelProfile, pipeProfile } from './road.js';
 
 const BASE = import.meta.env?.BASE_URL || '/';
+import { LAMP, LAMP_GLSL } from './lamps.js';
+
 const clamp = (v, lo, hi) => Math.max(lo, Math.min(hi, v));
 const lerp = (a, b, k) => a + (b - a) * k;
 const ease = (k) => { const t = clamp(k, 0, 1); return t * t * (3 - 2 * t); };
 const random = (seed) => () => { seed = (seed + 0x6d2b79f5) | 0; let t = Math.imul(seed ^ (seed >>> 15), 1 | seed); t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t; return ((t ^ (t >>> 14)) >>> 0) / 4294967296; };
 /** Smooth, repeatable bumps for rock and sand. */
 const lump = (x, y = 0) => Math.sin(x * 1.3 + y * 0.7) * 0.5 + Math.sin(x * 0.61 - y * 1.9 + 1.7) * 0.3 + Math.sin(x * 2.9 + y * 2.3 + 0.4) * 0.2;
+
+const LAMP_COLOUR = { city: '#ffc98a', planet: '#46f5cf', space: '#a9dcff' };
 
 export const LOOKS = {
   city: { fog: '#33286a', density: 0.0026, sky: 'skycity', road: 'asphalt', base: '#20242f', line: '#dfe9ff', accent: '#00c8ff', accent2: '#ff2a85', sun: '#7a66c8', sunDir: [-0.4, 0.7, 0.3], ambient: '#5a5796', under: '#12142a', wet: 1, exposure: 1.2, bright: 1.35 },
@@ -35,16 +39,22 @@ export function picture(name, repeat = true) {
 }
 
 /** Painted surface wrapped onto any shape by world position, so windows and rock keep their true size everywhere. */
-function surfaceMaterial(shared, { map, size, glow = 0, tint = '#ffffff', instanced = false, side = THREE.FrontSide, natural = ['cliff', 'sand'].includes(map), wrap = null }) {
+function surfaceMaterial(shared, { map, size, glow = 0, tint = '#ffffff', instanced = false, side = THREE.FrontSide, natural = ['cliff', 'sand'].includes(map), wrap = null, tunnel = false, bright = 1 }) {
   return new THREE.ShaderMaterial({
     fog: true,
     side,
-    defines: { ...(instanced && { INSTANCED: 1 }), ...(natural && { NATURAL: 1 }), ...(wrap && !natural && { WRAP: `vec2(${wrap.map((x) => x.toFixed(3))})` }) },
-    uniforms: { ...THREE.UniformsUtils.clone(THREE.UniformsLib.fog), ...shared, map: { value: picture(map) }, size: { value: size }, glowing: { value: glow }, tint: { value: new THREE.Color(tint) } },
+    defines: { ...(instanced && { INSTANCED: 1 }), ...(natural && { NATURAL: 1 }), ...(tunnel && { TUNNEL: 1 }), ...(wrap && !natural && { WRAP: `vec2(${wrap.map((x) => x.toFixed(3))})` }) },
+    uniforms: { ...THREE.UniformsUtils.clone(THREE.UniformsLib.fog), ...shared, map: { value: picture(map) }, size: { value: size }, glowing: { value: glow }, tint: { value: new THREE.Color(tint).multiplyScalar(bright) } },
     vertexShader: /* glsl */ `
       varying vec3 vWorld, vN; varying float vSeed; varying vec3 vRound;
+      #ifdef TUNNEL
+        attribute vec4 info; varying vec4 vIn;
+      #endif
       #include <fog_pars_vertex>
       void main() {
+        #ifdef TUNNEL
+          vIn = vec4(info.x, info.w, uv.y, info.z);
+        #endif
         vRound = vec3(uv, 1.0);
         vec4 w = vec4(position, 1.0); vec3 n = normal; vSeed = 0.0;
         #ifdef INSTANCED
@@ -58,8 +68,17 @@ function surfaceMaterial(shared, { map, size, glow = 0, tint = '#ffffff', instan
         #include <fog_vertex>
       }`,
     fragmentShader: /* glsl */ `
-      uniform sampler2D map; uniform vec3 tint, sun, sunDir, ambient, accent2, flash; uniform float size, glowing, dim, haze, calm;
+      #ifdef TUNNEL
+        #define OPEN 0.0
+      #else
+        #define OPEN 1.0
+      #endif
+      uniform sampler2D map; uniform vec3 tint, sun, sunDir, ambient, accent, accent2, flash; uniform float size, glowing, dim, haze, calm, time;
       varying vec3 vWorld, vN; varying float vSeed; varying vec3 vRound;
+      #ifdef TUNNEL
+        varying vec4 vIn;
+        ${LAMP_GLSL}
+      #endif
       #include <fog_pars_fragment>
       void main() {
         vec3 n = normalize(gl_FrontFacing ? vN : -vN), a = abs(n);
@@ -81,12 +100,73 @@ function surfaceMaterial(shared, { map, size, glow = 0, tint = '#ffffff', instan
           t = mix(t, vec3(dot(t, vec3(0.4, 0.45, 0.15))) * vec3(1.12, 1.0, 0.9), calm);   // sun-bleached, not painted red
         #endif
         float bright = max(t.r, max(t.g, t.b));
-        vec3 c = t * tint * (ambient * (0.75 + 0.45 * n.y) + sun * max(dot(n, sunDir), 0.0) * 1.5 + flash);
+        vec3 c = t * tint * (ambient * (0.75 + 0.45 * n.y) + sun * max(dot(n, sunDir), 0.0) * 1.5 + flash * OPEN);
         // Lit windows give out their own light; plain roofs do not
         c += t * smoothstep(0.32, 0.72, bright) * glowing * dim * step(a.y, 0.72);
         c += accent2 * glowing * 0.05 * smoothstep(60.0, -80.0, vWorld.y) * dim;   // street glow from below
+        #ifdef TUNNEL
+          // Lit only by its lamps, and by the strips along the foot of each wall
+          c += t * lamp * lampLight(vIn.x, vIn.y, vIn.z, vIn.w) * 2.6;
+          c += t * mix(accent2, accent, step(0.0, vIn.x)) * exp(-max(vIn.y - 1.0, 0.0) * 0.75) * 0.9 * mix(0.4, 1.0, dim);
+        #endif
         gl_FragColor = vec4(c, 1.0);
         #include <fog_fragment>
+        #include <tonemapping_fragment>
+        #include <colorspace_fragment>
+      }`,
+  });
+}
+
+/** Glowing crystal: bright at the heart and the edges, with facets that catch the light. */
+function crystalMaterial(shared) {
+  return new THREE.ShaderMaterial({
+    fog: true, uniforms: { ...THREE.UniformsUtils.clone(THREE.UniformsLib.fog), ...shared },
+    vertexShader: `varying vec3 vN, vW; varying float vY, vSeed;
+      #include <fog_pars_vertex>
+      void main() { vec4 w = instanceMatrix * vec4(position, 1.0); vW = w.xyz; vY = position.y + 0.5; vN = mat3(instanceMatrix) * normal; vSeed = instanceMatrix[3].x + instanceMatrix[3].z;
+        vec4 mvPosition = viewMatrix * w; gl_Position = projectionMatrix * mvPosition;
+        #include <fog_vertex>
+      }`,
+    fragmentShader: `uniform vec3 lamp; uniform float time; varying vec3 vN, vW; varying float vY, vSeed;
+      #include <fog_pars_fragment>
+      void main() {
+        vec3 n = normalize(cross(dFdx(vW), dFdy(vW))), v = normalize(cameraPosition - vW);
+        float facing = abs(dot(n, v)), beat = 0.85 + 0.15 * sin(time * 1.3 + vSeed);
+        vec3 c = lamp * (0.18 + 0.9 * pow(facing, 3.0) + 0.7 * pow(1.0 - facing, 3.0)) * mix(1.7, 0.55, vY) * beat + vec3(0.5, 1.0, 0.95) * pow(facing, 14.0) * 0.8;
+        gl_FragColor = vec4(c, 1.0);
+        #include <fog_fragment>
+        #include <tonemapping_fragment>
+        #include <colorspace_fragment>
+      }`,
+  });
+}
+
+/** Light caught in damp, dusty air: a shaft below a lamp, or a round glow that always faces you. */
+function beamMaterial(shared, round) {
+  return new THREE.ShaderMaterial({
+    transparent: true, depthWrite: false, side: THREE.DoubleSide, blending: THREE.AdditiveBlending, defines: round ? { ROUND: 1 } : {}, uniforms: { ...shared },
+    vertexShader: `varying vec2 q; varying float vCell, vFar;
+      void main() { q = uv; vCell = 0.0;
+        #ifdef USE_INSTANCING_COLOR
+          vCell = instanceColor.r;
+        #endif
+        #ifdef ROUND
+          vec4 p = viewMatrix * instanceMatrix * vec4(0.0, -0.1, 0.0, 1.0); p.xy += position.xy * vec2(3.4, 2.6);
+        #else
+          vec4 p = viewMatrix * instanceMatrix * vec4(position, 1.0);
+        #endif
+        vFar = -p.z; gl_Position = projectionMatrix * p; }`,
+    fragmentShader: `uniform float dim, time; uniform vec3 accent, accent2; varying vec2 q; varying float vCell, vFar;
+      ${LAMP_GLSL}
+      void main() {
+        float near = smoothstep(3.0, 16.0, vFar) * exp(-vFar * 0.011), a;
+        #ifdef ROUND
+          float r = max(0.0, 1.0 - length(q * 2.0 - 1.0)); a = r * r * r * 0.5 + pow(r, 1.5) * 0.08;
+        #else
+          float drift = 0.75 + 0.25 * sin(q.x * 9.0 + q.y * 4.0 + time * 0.7 + vCell);
+          a = smoothstep(0.0, 0.32, q.x) * smoothstep(1.0, 0.68, q.x) * pow(max(1.0 - q.y, 0.0), 1.4) * 0.17 * drift;
+        #endif
+        gl_FragColor = vec4(lamp * lampOn(floor(vCell + 0.5)) * mix(0.3, 1.0, dim), a * near);
         #include <tonemapping_fragment>
         #include <colorspace_fragment>
       }`,
@@ -98,18 +178,23 @@ function lightMaterial(shared, colour, strength = 1.6) {
   return new THREE.ShaderMaterial({
     fog: true, side: THREE.DoubleSide,
     uniforms: { ...THREE.UniformsUtils.clone(THREE.UniformsLib.fog), ...shared, colour: { value: new THREE.Color(colour).multiplyScalar(strength) } },
-    vertexShader: `varying float vV;
+    vertexShader: `varying float vV, vCell;
       #include <fog_pars_vertex>
-      void main() { vV = uv.y; vec4 w = vec4(position, 1.0);
+      void main() { vV = uv.y; vCell = -1.0;
+        #ifdef USE_INSTANCING_COLOR
+          vCell = instanceColor.r;
+        #endif
+        vec4 w = vec4(position, 1.0);
         #ifdef USE_INSTANCING
           w = instanceMatrix * w;
         #endif
         vec4 mvPosition = viewMatrix * w; gl_Position = projectionMatrix * mvPosition;
         #include <fog_vertex>
       }`,
-    fragmentShader: `uniform vec3 colour; uniform float dim, time; varying float vV;
+    fragmentShader: `uniform vec3 colour, accent, accent2; uniform float dim, time; varying float vV, vCell;
       #include <fog_pars_fragment>
-      void main() { gl_FragColor = vec4(colour * (0.8 + 0.35 * smoothstep(0.9, 1.0, sin(vV * 0.035 - time * 3.0))) * mix(0.35, 1.0, dim), 1.0);
+      ${LAMP_GLSL}
+      void main() { float on = vCell < 0.0 ? 1.0 : lampOn(floor(vCell + 0.5)); gl_FragColor = vec4(colour * on * (0.8 + 0.35 * smoothstep(0.9, 1.0, sin(vV * 0.035 - time * 3.0))) * mix(0.35, 1.0, dim), 1.0);
         #include <fog_fragment>
         #include <tonemapping_fragment>
         #include <colorspace_fragment>
@@ -181,7 +266,8 @@ export function buildEnvironment(scene, track, tier = 2) {
   const shared = {
     time: { value: 0 }, dim: { value: 1 }, flash: { value: new THREE.Color(0, 0, 0) },
     sun: { value: colour(look.sun) }, sunDir: { value: new THREE.Vector3(...look.sunDir).normalize() }, ambient: { value: colour(look.ambient) },
-    accent: { value: colour(look.accent) }, accent2: { value: colour(look.accent2) }, haze: { value: 0 }, calm: { value: look.calm || 0 },
+    accent: { value: colour(look.accent) }, accent2: { value: colour(look.accent2) },
+    lamp: { value: colour(LAMP_COLOUR[id]) }, lampGap: { value: LAMP.every * track.ds }, lampLong: { value: id === 'planet' ? 1.1 : LAMP.long }, haze: { value: 0 }, calm: { value: look.calm || 0 },
   };
   scene.fog = new THREE.FogExp2(look.fog, look.density);
   const sky = picture(look.sky, false);
@@ -215,6 +301,7 @@ export function buildEnvironment(scene, track, tier = 2) {
     for (const s of spots) { const key = `${Math.floor(s.x / 420)},${Math.floor(s.z / 420)}`; cells.has(key) ? cells.get(key).push(s) : cells.set(key, [s]); }
     for (const list of cells.values()) {
       const mesh = new THREE.InstancedMesh(geometry, material, list.length);
+      if (list[0].cell !== undefined) list.forEach((s, i) => mesh.setColorAt(i, new THREE.Color(s.cell, 0, 0)));
       list.forEach((s, i) => mesh.setMatrixAt(i, s.matrix || m4.compose(v.set(s.x, s.y, s.z), s.q || q.setFromAxisAngle(UP, s.turn || 0), sc.set(s.w, s.h, s.deep || s.w))));
       mesh.computeBoundingSphere();
       group.add(mesh);
@@ -234,11 +321,10 @@ export function buildEnvironment(scene, track, tier = 2) {
 
   // Road, walls and light strips
   const uniforms = {
-    lamp: { value: colour({ city: '#ffd9a0', planet: '#58ffd8', space: '#9fd8ff' }[id]) },
     map: { value: picture(look.road) }, sky: { value: sky }, base: { value: colour(look.base) }, line: { value: colour(look.line) }, glow: { value: colour(look.accent) },
     wet: { value: look.wet }, rainbow: { value: id === 'space' ? 1 : 0 }, ...shared,
   };
-  swept(deckProfile, roadMaterial(uniforms), { name: 'road' });
+  swept(deckProfile, roadMaterial(uniforms), { name: 'road', along: true });
   const hull = id === 'planet' ? { map: 'cliff', size: 14 } : id === 'space' ? { map: 'hull', size: 16 } : { map: 'works', size: 18, glow: 0.8 };
   const under = skin({ ...hull, side: THREE.DoubleSide });
   swept(underProfile, under, { step: 2, name: 'under' });
@@ -249,16 +335,45 @@ export function buildEnvironment(scene, track, tier = 2) {
     swept(stripProfile(side, inner), strips[k], { step: 2, name: 'strip' });
   });
 
-  // Tunnels: lining, ribs of light, and a deep portal at each mouth
-  const lining = skin({ map: { city: 'tiles', planet: 'cliff', space: 'hull' }[id], size: { city: 9, planet: 24, space: 15 }[id], side: THREE.BackSide, tint: id === 'planet' ? '#ffd9c0' : '#ffffff' });
-  lining.uniforms.ambient = { value: colour({ city: '#6b705c', planet: '#b7a9d0', space: '#9aa2cc' }[id]) };
+  // Tunnels: a lining lit by its own lamps, with pipes and cables along it
+  const lining = skin({ map: { city: 'tiles', planet: 'cliff', space: 'hull' }[id], size: { city: 9, planet: 24, space: 15 }[id], side: THREE.DoubleSide, tint: id === 'planet' ? '#ffd9c0' : '#ffffff', tunnel: true });
+  lining.uniforms.ambient = { value: colour({ city: '#2a2d30', planet: '#5a4a68', space: '#3a4060' }[id]) };
   lining.uniforms.sun = { value: colour('#000000') };
-  lining.side = THREE.DoubleSide;
   swept(tunnelProfile, lining, { name: 'tunnel' });
-  const ribs = [];
-  const tube = lightMaterial(shared, { city: '#ffd9a0', planet: '#58ffd8', space: '#9fd8ff' }[id], 1.7);
-  S.forEach((f, i) => { if (f.tunnel && i % 12 === 0) for (const side of [-1, 1]) ribs.push({ matrix: frameAt(f, side * (f.width / 2 - 1.8), 7, 0.35, 0.18, 9), x: f.x, z: f.z }); });
-  scatter(new THREE.BoxGeometry(1, 1, 1), tube, ribs);
+  if (id !== 'planet') {
+    const pipes = skin({ map: 'works', size: 5, tint: id === 'city' ? '#ffd9b0' : '#ffffff', bright: 3, side: THREE.DoubleSide, tunnel: true });
+    pipes.uniforms.ambient = lining.uniforms.ambient;
+    pipes.uniforms.sun = lining.uniforms.sun;
+    for (const [turn, r] of [[0.16, 0.2], [0.21, 0.13], [0.36, 0.24], [0.64, 0.24], [0.8, 0.13], [0.85, 0.2]]) swept(pipeProfile(turn, r), pipes, { step: 2, name: 'pipe' });
+  }
+  const spots = [], beams = [];
+  S.forEach((f, i) => {
+    if (!f.tunnel || i % LAMP.every) return;
+    for (const side of [-1, 1]) {
+      const at = { x: f.x, z: f.z, cell: i / LAMP.every }, d = side * (f.width / 2 - LAMP.inset);
+      spots.push({ ...at, matrix: frameAt(f, d, LAMP.height, 1, 1, 1).multiply(new THREE.Matrix4().makeRotationZ(-side * 0.62)) });
+      beams.push({ ...at, matrix: frameAt(f, d, LAMP.height, side, 1, 1) });
+    }
+  });
+  if (spots.length) {
+    if (id !== 'planet') {
+      const box = (w, h, l, x, y, z) => new THREE.BoxGeometry(w, h, l).translate(x, y, z), L = LAMP.long * 2;
+      const housing = [box(1.15, 0.16, L + 0.5, 0, 0.3, 0), box(0.1, 0.34, L + 0.5, -0.56, 0.16, 0), box(0.1, 0.34, L + 0.5, 0.56, 0.16, 0)];
+      for (const z of [-L / 2 - 0.15, 0, L / 2 + 0.15]) housing.push(box(1.15, 0.3, 0.16, 0, 0.14, z));
+      for (const z of [-L / 3, L / 3]) housing.push(box(0.14, 0.9, 0.3, 0, 0.7, z));
+      scatter(mergeGeometries(housing), skin({ map: 'works', size: 3, instanced: true, tint: '#b9b4ac' }), spots.map(({ cell, ...s }) => s));
+      const tube = (x) => new THREE.CylinderGeometry(0.1, 0.1, L, 8, 1, true).rotateX(Math.PI / 2).translate(x, 0.1, 0);
+      scatter(mergeGeometries([tube(-0.24), tube(0.24)]), lightMaterial(shared, LAMP_COLOUR[id], 4), spots);
+    }
+    const reach = LAMP.height;
+    // Dusty light hanging under each lamp, and a soft glow round it
+    const shaft = new THREE.BufferGeometry();
+    shaft.setAttribute('position', new THREE.Float32BufferAttribute([-0.5, 0, 0, 0.5, 0, 0, -5.2, -reach, 0, 2, -reach, 0], 3));
+    shaft.setAttribute('uv', new THREE.Float32BufferAttribute([0, 0, 1, 0, 0, 1, 1, 1], 2));
+    shaft.setIndex([0, 2, 1, 1, 2, 3]);
+    scatter(shaft, beamMaterial(shared, false), beams);
+    scatter(new THREE.PlaneGeometry(2, 2), beamMaterial(shared, true), beams);
+  }
 
   function frameAt(f, d, h, w, tall, long) {
     roadPoint(f, d, h, v);
@@ -429,7 +544,14 @@ export function buildEnvironment(scene, track, tier = 2) {
       const tilt = new THREE.Matrix4().makeRotationFromEuler(new THREE.Euler((rand() - 0.5) * 0.9, rand() * 6, side * (0.5 + rand() * 0.8)));
       crystals.push({ matrix: frameAt(f, side * (f.width / 2 + 0.4), 1 + rand() * 5.5, 1, 1, 1).multiply(tilt).scale(new THREE.Vector3(size, size * 3.4, size)), x: f.x, z: f.z });
     });
-    scatter(new THREE.ConeGeometry(0.5, 1, 6), lightMaterial(shared, '#3cf0c8', 1.1), crystals);
+    S.forEach((f, i) => {
+      if (!f.tunnel || i % LAMP.every) return;
+      for (const side of [-1, 1]) for (let k = 0; k < 7; k++) {
+        const size = 0.5 + rand() * 0.8, tilt = new THREE.Matrix4().makeRotationFromEuler(new THREE.Euler((rand() - 0.5) * 1.5, rand() * 6, side * (2.2 + (rand() - 0.5) * 1.4)));
+        crystals.push({ matrix: frameAt(f, side * (f.width / 2 - LAMP.inset + 0.9), LAMP.height + 0.6, 1, 1, 1).multiply(tilt).multiply(new THREE.Matrix4().makeTranslation(0, size * 1.2, 0)).scale(new THREE.Vector3(size, size * 3.6, size)), x: f.x, z: f.z });
+      }
+    });
+    scatter(new THREE.ConeGeometry(0.5, 1, 6), crystalMaterial(shared), crystals);
     // Mesas in the distance and stone pillars close by
     const spots = [[], []];
     const ok = [];

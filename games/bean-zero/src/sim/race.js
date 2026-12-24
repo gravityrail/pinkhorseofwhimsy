@@ -24,7 +24,8 @@ export class RaceSim {
     this.assists = [0, 1].map((p) => ASSISTS[levels[p]] || ASSISTS.racer);
     this.rivalPace = Math.min(...this.assists.slice(0, Math.max(1, players)).map((a) => a.rivalPace));
 
-    this.surprises = new Surprises(this.track);
+    this.rivalsJump = this.assists.slice(0, Math.max(1, players)).every((a) => a.rivalsJump);
+    this.surprises = new Surprises(this.track, { easy: !this.rivalsJump });
     this.demo = Boolean(opts.demo); // everyone drives themselves, for the opening film
 
     this.state = 'countdown'; // 'countdown' | 'racing' | 'finished'
@@ -183,6 +184,7 @@ export class RaceSim {
           cars: this.cars,
           leadPlayerProgress,
           pace: this.rivalPace,
+          power: this.rivalsJump ? (c) => this.surprises.nextPower(c, this.raceTime) : null,
           dodge: (c, d) => this.surprises.dodge(c, d, this.raceTime),
           myProgress: meta.routeProgress,
           track: this.track,
@@ -195,6 +197,8 @@ export class RaceSim {
       this.surprises.touch(car, this.raceTime, dt);
       const bone = meta.isPlayer && !meta.finished ? this.surprises.collect(car, meta.playerIndex) : null;
       if (bone) this._pushEvent('bone', i, { bone: bone.index });
+      const power = !meta.finished && this.surprises.power(car, this.raceTime);
+      if (power) this._pushEvent('power', i, { kind: power.kind });
 
       // Drain per-car physics events tagged with carIndex
       if (car.events.length > 0) {
@@ -353,6 +357,9 @@ export class RaceSim {
           scraping: car.scrapeTimer > 0,
           respawning: car.respawnTimer > 0,
           invuln: car.invulnTimer > 0,
+          shield: car.shieldTimer,
+          aqua: car.aqua > 0 && !car.airborne,
+          hopping: car.hopping,
           lap: m.lap,
           place: m.place,
           finished: m.finished,

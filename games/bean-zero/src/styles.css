@@ -520,13 +520,13 @@ body.bz-touch .bz-dash {
 }
 
 .bz-touch-pads button[data-ctrl='boost'] {
-  grid-column: 1 / -1;
-  order: 3;
-}
-
-.bz-touch-pads button[data-ctrl='boost'] {
   background: rgba(0, 128, 175, 0.75);
   border-color: var(--bz-cyan);
+}
+
+.bz-touch-pads button[data-ctrl='jump'] {
+  background: rgba(24, 132, 84, 0.78);
+  border-color: #5dffb0;
 }
 
 .bz-touch-pads button[data-ctrl='drift'] {

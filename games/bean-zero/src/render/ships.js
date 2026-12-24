@@ -150,6 +150,20 @@ export function createShip(racer = {}) {
   halo.position.z = spec.back;
   halo.frustumCulled = flame.frustumCulled = false;
   body.add(flame, halo);
+  const bubbleMat = new THREE.ShaderMaterial({
+    transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, uniforms: { time: { value: 0 }, k: { value: 0 } },
+    vertexShader: 'varying vec3 vN, vV, vP; void main() { vP = position; vec4 p = modelViewMatrix * vec4(position, 1.0); vN = normalMatrix * normal; vV = -p.xyz; gl_Position = projectionMatrix * p; }',
+    fragmentShader: `uniform float time, k; varying vec3 vN, vV, vP;
+      void main() {
+        float rim = pow(1.0 - abs(dot(normalize(vN), normalize(vV))), 2.4), flow = sin(vP.x * 3.1 + time * 2.0 + sin(vP.z * 2.3 - time * 3.1) * 1.7) * sin(vP.y * 4.0 - time * 2.6 + vP.z * 1.4);
+        gl_FragColor = vec4(mix(vec3(0.1, 0.65, 1.0), vec3(0.75, 1.0, 1.0), rim) * 1.5, (rim * 0.65 + pow(max(flow, 0.0), 5.0) * 0.16 + 0.03) * k);
+        #include <tonemapping_fragment>
+        #include <colorspace_fragment>
+      }`,
+  });
+  const bubble = new THREE.Mesh(new THREE.SphereGeometry(1, 32, 20).scale(2, 1.35, 2.9).translate(0, 0.65, 0), bubbleMat);
+  bubble.visible = false;
+  root.add(bubble);
   const shadow = makeShadow();
   root.add(shadow);
 
@@ -202,6 +216,11 @@ export function createShip(racer = {}) {
     flame.scale.set(1, 1, (0.35 + pace * 1.15 + (boosting ? 1.7 : 0)) * flicker);
     haloMat.uniforms.size.value = (0.45 + pace * 0.22 + (boosting ? 0.45 : 0)) * flicker;
 
+    // The shield shimmers steadily, then blinks for its last second and a half
+    const guard = car.shield || 0, hold = guard <= 0 ? 0 : guard < 1.5 ? 0.45 + 0.4 * Math.sin(guard * 22) : 1;
+    bubbleMat.uniforms.k.value += (hold - bubbleMat.uniforms.k.value) * (1 - Math.exp(-16 * dt));
+    bubbleMat.uniforms.time.value = t;
+    bubble.visible = bubbleMat.uniforms.k.value > 0.02;
     root.updateMatrixWorld(true);
     spec.jets.forEach(([x, y], i) => thrusterWorld[i].set(x, y, spec.back).applyMatrix4(body.matrixWorld));
   }
@@ -209,7 +228,7 @@ export function createShip(racer = {}) {
   function dispose() {
     root.userData.gone = true;
     root.removeFromParent();
-    for (const thing of [neck?.geometry, neck?.material, flameGeo, haloGeo, flameMat, haloMat, shadow.material, skin]) thing?.dispose();
+    for (const thing of [neck?.geometry, neck?.material, flameGeo, haloGeo, flameMat, haloMat, shadow.material, bubble.geometry, bubbleMat, skin]) thing?.dispose();
   }
   return { id, root, body, thrusterWorld, glowColor: spec.glow, accentColor: racer.accent, update, dispose };
 }

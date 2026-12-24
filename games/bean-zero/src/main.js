@@ -1,3 +1,4 @@
+import { HOP } from './sim/surprises.js';
 import '@fontsource-variable/orbitron';
 import './styles.css';
 
@@ -332,6 +333,7 @@ function startRace(trackId = selectedTrack, players = playerCount, { quick = fal
   lastPlace = [0, 0];
   tigerAhead = null;
   ledAt = [-99, -99];
+  toldAt = [-9, -9];
   prevRaceSnap = currRaceSnap = sim.getSnapshot();
 
   ui.resize(window.innerWidth, window.innerHeight, playerCount);
@@ -415,6 +417,8 @@ let ledAt = [-99, -99]; // so swapping the lead back and forth is not announced 
 const pick = (...list) => list[Math.floor(Math.random() * list.length)];
 
 /** Notices the moments worth shouting about. */
+const jumped = [false, false];
+let toldAt = [-9, -9];
 function commentate(snapshot) {
   const people = snapshot.cars.filter((c) => c.isPlayer && !c.finished);
   for (const c of people) {
@@ -428,6 +432,12 @@ function commentate(snapshot) {
       }
     }
     lastPlace[c.playerIndex] = c.place;
+    // Until a player has jumped, tell them when: right over the arrows before a power-up
+    if (c.hopping) jumped[c.playerIndex] = true;
+    else if (!jumped[c.playerIndex] && !c.airborne && snapshot.raceTime - toldAt[c.playerIndex] > 4) {
+      const { length } = sim.track, over = snapshot.surprises.powers.some((q) => q.ready && Math.abs(q.d - c.d) < 5 && Math.abs((((q.s - c.s) % length) + length) % length - HOP - 8) < 9);
+      if (over) { toldAt[c.playerIndex] = snapshot.raceTime; ui.triggerCallout(c.playerIndex, 'JUMP!'); }
+    }
     if (c.energy < 22 && !c.recharging) audio.say('low', 2, 22);
   }
   const bean = people.find((c) => c.id === 'bean'), tiger = snapshot.cars.find((c) => c.id === 'tiger');
@@ -441,7 +451,7 @@ function commentate(snapshot) {
 }
 
 const EVENT_SOUND = { flood: 'thunder', blackout: 'powerdown', sandstorm: 'alarm', sandworm: 'rumble', meteors: 'alarm', breakup: 'crash' };
-const PLAIN = { pad: 'pad', jump: 'jump', land: 'land', scrape: 'scrape', bump: 'bump', recharge: 'recharge', crash: 'crash', struck: 'crash', splash: 'splash', respawn: 'jump', lap: 'lap' };
+const PLAIN = { pad: 'pad', jump: 'jump', land: 'land', scrape: 'scrape', bump: 'bump', recharge: 'recharge', crash: 'crash', struck: 'crash', splash: 'splash', hop: 'hop', respawn: 'jump', lap: 'lap' };
 
 function drainSimEvents(snapshot) {
   for (const ev of sim.consumeEvents()) {
@@ -468,12 +478,18 @@ function drainSimEvents(snapshot) {
       audio.play('bone');
       audio.say(found >= 3 ? 'bones' : 'bone', 2, 0);
       ui.triggerCallout(p, `GOLDEN BONE ${found}/3`);
+    } else if (ev.type === 'power') {
+      const [word, voice] = { turbo: ['TURBO!', 'pturbo'], shield: ['SHIELD UP!', 'pshield'], charge: ['FULL CHARGE!', 'pcharge'] }[ev.kind];
+      audio.play('power');
+      audio.say(voice, 2, 0);
+      ui.triggerCallout(p, word);
     } else if (ev.type === 'boost') {
       audio.play('boost');
       if (car.id === 'bean' && Math.random() < 0.3) audio.say(pick('bean1', 'bean3'), 1, 18);
     } else {
       if (PLAIN[ev.type]) audio.play(PLAIN[ev.type]);
       if (ev.type === 'jump' && car.id === 'bean') audio.say('bean2', 1, 25);
+      if (ev.type === 'hop' && car.id === 'bean' && Math.random() < 0.3) audio.say('bean7', 1, 14);
       if (ev.type === 'struck' && car.id === 'bean') audio.say('bean5', 1, 10);
       if (['struck', 'crash', 'splash', 'land'].includes(ev.type)) scene.jolt(p, ev.type === 'land' ? 0.35 : ev.type === 'splash' ? 0.25 : 1);
     }
@@ -599,11 +615,11 @@ window.__bz = {
   },
   setInputOverride,
   /** Parks player 1 part of the way along a stretch, for taking pictures. */
-  visit(section, k = 0.5, lap = 1) {
+  visit(section, k = 0.5, lap = 1, d = 0) {
     if (!sim) return;
     while (sim.state === 'countdown') sim.step(FIXED_DT, []);
     const car = sim.cars[0];
-    car.reset(sim.track.place(section, k), 0);
+    car.reset(sim.track.place(section, k), d);
     car.speed = 98;
     if (sim.track.sampleAt(car.s).fork > 1) car.d = -20;
     car._syncWorld();

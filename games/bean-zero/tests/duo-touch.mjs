@@ -33,13 +33,14 @@ async function check([width, height, gfx]) {
     const boost = await box(p, '[data-ctrl="boost"]');
     const drift = await box(p, '[data-ctrl="drift"]');
     const brake = await box(p, '[data-ctrl="brake"]');
-    for (const b of [steer, boost, drift, brake]) {
+    const jump = await box(p, '[data-ctrl="jump"]');
+    for (const b of [steer, boost, drift, brake, jump]) {
       assert.ok(b.x >= (p * width) / 2 - 1 && b.x + b.width <= ((p + 1) * width) / 2 + 1, `player ${p + 1} controls stay on their half`);
       assert.ok(b.y + b.height <= height + 1, 'on screen');
     }
-    assert.ok(steer.x + steer.width <= Math.min(drift.x, brake.x) + 1, 'steering does not cover buttons');
-    assert.ok(Math.min(drift.width, drift.height, brake.width, brake.height) >= 64, 'buttons are big enough for a thumb');
-    boxes.push({ steer, boost });
+    assert.ok(steer.x + steer.width <= Math.min(drift.x, brake.x, jump.x) + 1, 'steering does not cover buttons');
+    assert.ok(Math.min(drift.width, drift.height, brake.width, brake.height, jump.width, jump.height, boost.width) >= 64, 'buttons are big enough for a thumb');
+    boxes.push({ steer, boost, jump });
   }
   const cdp = await ctx.newCDPSession(page);
   const mid = (b) => ({ x: b.x + b.width / 2, y: b.y + b.height / 2 });
@@ -64,6 +65,12 @@ async function check([width, height, gfx]) {
   assert.ok(light[0] > 20 && light[1] > 20 && Math.max(...light) < Math.min(...light) * 2, `both halves are drawn, got ${light}`);
   await cdp.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] });
   await page.waitForTimeout(400);
+  // Both players jump at the same moment
+  await cdp.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: [mid(a.jump), mid(b.jump)].map((q, id) => ({ ...q, id: id + 5 })) });
+  await page.waitForTimeout(300);
+  const up = (await page.evaluate(() => window.__bz.getState())).race.cars;
+  await cdp.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] });
+  assert.ok(up[0].hopping && up[1].hopping, 'both jump at once');
   // Read the sticks, not the cars: driving help may rightly turn a car away from a wall.
   assert.ok(sticks[0] < -20 && sticks[1] > 20, `sticks move apart, got ${sticks}`);
   assert.ok(during[0].d < during[1].d - 4, 'the cars go their own ways');

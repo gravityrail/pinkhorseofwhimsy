@@ -13,13 +13,15 @@ Vite + Three.js, plain JavaScript. Source is here; the committed build in `site/
 | | Player 1 | Player 2 |
 | --- | --- | --- |
 | Touch | Stick on the left, buttons on the right; the ship accelerates by itself | The same, on the right half |
-| Keyboard, alone | Arrows or WASD, Space boost, Q and E drift | |
-| Keyboard, two players | WASD, Space, Q and E | Arrows, Enter boost, `/` drift |
+| Keyboard, alone | Arrows or WASD, Space boost, X jump, Q and E drift | |
+| Keyboard, two players | WASD, Space boost, F jump, Q and E drift | Arrows, Enter boost, `.` jump, `/` drift |
 | Gamepad | First controller | Second controller |
 
 P or Escape pauses, M mutes, R restarts a single race. Boosting spends the shield; the glowing strips refill it.
 
 **Help** has three levels per player: Easy steers away from walls and slows the rivals, Racer helps a little, Ace leaves it all to you.
+
+**Jump** clears water, wreckage and sweepers, and is the only way to reach the floating power-ups: turbo, a shield that nothing gets through, and a full charge. Coloured arrows on the road show where to take off. On Racer and Ace the rivals go for them too, and there are more hazards.
 
 Every lap after the first brings something new, announced with what to do about it: a flash flood and a blackout in the city, a sandstorm and a sandworm in the desert, a meteor shower and a station breaking up in orbit.
 
@@ -29,13 +31,14 @@ Every lap after the first brings something new, announced with what to do about 
 npm install
 npm run dev
 npm test            # rules and balance, no browser needed
+node tests/balance.mjs   # how clumsy, tidy and skilled drivers fare on each level
 npm run publish     # build and copy into site/static/bean-zero
 ```
 
 | Where | What |
 | --- | --- |
 | `src/sim/` | The race itself, with no drawing: `tracks.js` circuits, `physics.js` ships, `rivals.js`, `surprises.js` lap events, `assist.js` help levels |
-| `src/render/` | `world.js` scenery, `road.js`, `ships.js`, `weather.js`, `props.js`, `cinema.js` film cameras, `quality.js` automatic quality |
+| `src/render/` | `world.js` scenery, `road.js`, `lamps.js` tunnel light, `water.js` floods and spray, `ships.js`, `weather.js`, `props.js`, `cinema.js` film cameras, `quality.js` automatic quality |
 | `src/main.js`, `src/ui.js`, `src/flow.js` | Screens, menus, Grand Prix points, saved records |
 | `src/audio/audio.js` | Music, recorded sounds and the announcer |
 
@@ -50,6 +53,8 @@ Start the game, then run these with `URL=` and, to keep pictures, `OUT=`. `CHROM
 | `tests/play.mjs` | A whole Grand Prix; `PLAYERS=2` for two players |
 | `tests/duo-touch.mjs` | Four fingers at once at Tesla screen sizes, and that both halves are drawn |
 | `tests/film.mjs` | The opening, menus and flyover as a sequence of pictures |
+| `tests/pad.mjs` | Start screen to race with only a gamepad |
+| `tests/moments.mjs` | A few seconds of play as a strip of pictures, such as a splash or a jump |
 | `tests/slow.mjs` | Frame times with the processor slowed down. It does not slow the graphics chip |
 | `tests/look.mjs`, `tests/cards.mjs` | Pictures of chosen places on each circuit |
 

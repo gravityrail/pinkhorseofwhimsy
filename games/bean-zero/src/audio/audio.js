@@ -3,11 +3,12 @@ import { MUSIC_TRACKS, midiToHz } from './music.js';
 const MUTE_KEY = 'bz-mute';
 // Recorded sounds used in place of the simple built-in ones: [file, loudness]
 const RECORDED = {
+  hop: ['hop', 0.6], power: ['power', 0.75],
   boost: ['boost', 0.6], pad: ['pad', 0.55], crash: ['crash', 0.9], bump: ['hit', 0.45], land: ['land', 0.55], bone: ['bonechime', 0.7], win: ['crowd', 0.6],
   thunder: ['thunder', 0.8], splash: ['splash', 0.6], roar: ['roar', 0.95], rumble: ['rumble', 0.6], impact: ['impact', 0.8], alarm: ['alarm', 0.4], powerdown: ['powerdown', 0.8], pass: ['pass', 0.4],
 };
 const LOOPS = { city: 'rain', planet: 'wind', space: 'hum' };
-const VOICES = ['c3', 'c2', 'c1', 'go', 'final', 'title', 'story1', 'story2', 'story3', 'story4', 'city', 'planet', 'space', 'flood', 'blackout', 'sandstorm', 'sandworm', 'meteors', 'breakup', 'lead', 'low', 'bone', 'bones', 'win', 'podium', 'done', 'record', 'champion', 'bean1', 'bean2', 'bean3', 'bean4', 'bean5', 'bean6', 'tiger1', 'tiger2', 'tiger3', 'tiger4', 'major1', 'major2'];
+const VOICES = ['c3', 'c2', 'c1', 'go', 'final', 'title', 'story1', 'story2', 'story3', 'story4', 'city', 'planet', 'space', 'flood', 'blackout', 'sandstorm', 'sandworm', 'meteors', 'breakup', 'lead', 'low', 'bone', 'bones', 'win', 'podium', 'done', 'record', 'champion', 'bean1', 'bean2', 'bean3', 'bean4', 'bean5', 'bean6', 'bean7', 'pturbo', 'pshield', 'pcharge', 'tiger1', 'tiger2', 'tiger3', 'tiger4', 'major1', 'major2'];
 
 const BASE_URL = (typeof import.meta !== 'undefined' && import.meta.env && import.meta.env.BASE_URL) || '/';
 
@@ -180,7 +181,7 @@ class BeanZeroAudio {
   loadSamples() {
     if (this._fetching || !this.ac) return;
     this._fetching = true;
-    const files = [...new Set([...VOICES.map((v) => `voice:${v}`), ...Object.values(RECORDED).map(([f]) => f), ...Object.values(LOOPS), 'engine'])];
+    const files = [...new Set([...VOICES.map((v) => `voice:${v}`), ...Object.values(RECORDED).map(([f]) => f), ...Object.values(LOOPS), 'engine', 'spray'])];
     const next = async () => {
       while (files.length) {
         const name = files.shift(), file = name === 'voice:bone' ? 'bone' : name.replace('voice:', '');
@@ -210,6 +211,7 @@ class BeanZeroAudio {
       return { source, gain };
     };
     this.engineLoop = loop('engine');
+    this.sprayLoop = loop('spray');
     this.air = Object.fromEntries(Object.entries(LOOPS).map(([id, name]) => [id, loop(name)]));
     this.setPlace(this.place);
   }
@@ -665,10 +667,12 @@ class BeanZeroAudio {
       this.engineNodes.engGain.gain.setTargetAtTime(0, t, 0.06);
       this.engineNodes.windGain.gain.setTargetAtTime(0, t, 0.06);
       this.engineLoop?.gain.gain.setTargetAtTime(0, t, 0.08);
+      this.sprayLoop?.gain.gain.setTargetAtTime(0, t, 0.08);
       return;
     }
 
     const activeCar = players.length > 1 && players[1].speed > lead.speed ? players[1] : lead;
+    this.sprayLoop?.gain.gain.setTargetAtTime(players.some((c) => c.aqua) ? 0.5 : 0, t, 0.06);
     const speedRatio = Math.min(1.7, Math.max(0, activeCar.speed) / 105);
     const boostAdd = activeCar.boosting ? 46 : activeCar.padBoost ? 58 : 0;
     const hz = 68 + speedRatio * 140 + boostAdd + (activeCar.airborne ? 18 : 0);

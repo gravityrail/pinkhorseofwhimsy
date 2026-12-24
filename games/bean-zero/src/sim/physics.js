@@ -6,6 +6,7 @@ export const BOOST_SPEED = 128;  // ~1380 km/h controllable +30% boost surge
 export const PAD_SPEED = 140;    // ~1510 km/h boost-pad rush
 export const SPEED_TO_KMH = 10.8;
 export const MAX_ENERGY = 100;
+export const JUMP_SPEED = 16; // a hop peaks about 4.4 m up and lasts about 1.1 s
 
 import { branchLift } from './tracks.js';
 
@@ -89,6 +90,12 @@ export class HoverCar {
     this._rechargeSoundCooldown = 0;
     this._bumpCooldown = 0;
     this._rampPower = 0;
+    this.hopping = false; // in the air because the driver jumped, not because of a ramp
+    this.shieldTimer = 0; // the bubble from a shield power-up
+    this._jumpHeld = false;
+    this._jumpWanted = 0;
+    this._jumpWait = 0;
+    this.aqua = 0; // seconds left of skating on water
   }
 
   step(dt, input = {}) {
@@ -102,6 +109,11 @@ export class HoverCar {
     const airBrakeR = Boolean(input.airBrakeR);
     const driftIn = Boolean(input.drift) || airBrakeL || airBrakeR;
     const pitchIn = clamp(Number(input.pitch) || 0, -1, 1);
+    // Pressing jump a moment before landing still counts, so a second hop never feels ignored.
+    this._jumpWanted = Boolean(input.jump) && !this._jumpHeld ? 0.16 : Math.max(0, this._jumpWanted - dt);
+    this._jumpHeld = Boolean(input.jump);
+    this._jumpWait = Math.max(0, this._jumpWait - dt);
+    this.shieldTimer = Math.max(0, this.shieldTimer - dt);
 
     this.steer = steerIn;
     this.airBrake = (airBrakeR ? 1 : 0) - (airBrakeL ? 1 : 0);
@@ -124,6 +136,7 @@ export class HoverCar {
     if (this.respawnTimer > 0) {
       this.respawnTimer = Math.max(0, this.respawnTimer - dt);
       this._boosting = false;
+      this.hopping = false;
       this.boostTimer = 0;
       this.padTimer = 0;
 
@@ -303,8 +316,11 @@ export class HoverCar {
     // Lateral velocity & drift carving
     const lateralTarget = driftIn
       ? (steerIn * 12.5 + this.airBrake * 7.5) * clamp(Math.abs(this.speed) / 80, 0.2, 1.2)
-      : 0;
-    const gripRate = driftIn ? 8.5 : 13.5;
+      : this.aqua > 0 ? steerIn * 6 : 0;
+    // On water the craft answers late and slides on, but never turns by itself: letting go still settles it.
+    this.aqua = Math.max(0, this.aqua - dt);
+    const wetNow = this.aqua > 0 && !this.airborne;
+    const gripRate = wetNow ? 2.6 : driftIn ? 8.5 : 13.5;
     this.latVel += (lateralTarget - this.latVel) * Math.min(1, gripRate * dt);
 
     const vLatTotal = this.speed * sinY + this.latVel;
@@ -343,12 +359,30 @@ export class HoverCar {
       }
     }
 
+    if (!this.airborne && this._jumpWanted > 0 && this._jumpWait <= 0) {
+      this._vh = JUMP_SPEED;
+      this.h = Math.max(this.h, 0.1);
+      this.airborne = this.hopping = true;
+      this.airTime = 0;
+      this._jumpWanted = 0;
+      this.events.push('hop');
+    }
+
     if (this.airborne) {
       this.airTime += dt;
+      // Hopping on or just before a ramp must not cost the launch: leaving the lip still throws the car across.
+      if (nextFrame.ramp > 0 && !nextFrame.gap) this._rampPower = Math.max(this._rampPower, nextFrame.ramp);
+      else if (this._rampPower > 0) {
+        this._vh = Math.max(this._vh, this.speed * this._rampPower + 2.5);
+        this._rampPower = 0;
+        this.hopping = false;
+        this.events.push('jump');
+      }
       // pitch: -1 dive (faster fall + speed gain), +1 glide (reduced gravity)
-      const grav = 29 * this.gravity * (1 - 0.36 * pitchIn);
-      if (pitchIn < 0 && this.speed > 10) {
-        this.speed = Math.min(PAD_SPEED, this.speed + (-pitchIn) * 11 * dt);
+      const lean = this.hopping ? 0 : pitchIn; // a hop is always the same height, so it can be learnt
+      const grav = 29 * this.gravity * (1 - 0.36 * lean);
+      if (lean < 0 && this.speed > 10) {
+        this.speed = Math.min(PAD_SPEED, this.speed + (-lean) * 11 * dt);
       }
       this._vh -= grav * dt;
       this.h += this._vh * dt;
@@ -356,8 +390,8 @@ export class HoverCar {
       if (!nextFrame.gap && this.h <= 0) {
         this.h = 0;
         this._vh = 0;
-        this.airborne = false;
-        this._rampPower = 0;
+        this.airborne = this.hopping = false;
+        this._jumpWait = 0.12;
         if (this.airTime > 0.16) {
           this.events.push('land');
         }
@@ -388,7 +422,7 @@ export class HoverCar {
           this.latVel = side * 3;
           this.relYaw *= -0.35;
           this.speed *= 0.97;
-          if (this._wallCooldown <= 0 && this.invulnTimer <= 0) {
+          if (this._wallCooldown <= 0 && this.invulnTimer <= 0 && this.shieldTimer <= 0) {
             this.energy = Math.max(0, this.energy - 4 * this.wallHurt);
             this._wallCooldown = 0.55;
             this._sinceHurt = 0;
@@ -419,7 +453,7 @@ export class HoverCar {
 
           this.scrapeTimer = 0.18;
           // One hit is one hit: a long slide along the wall used to bill the shield every single frame.
-          if (this._wallCooldown <= 0 && this.invulnTimer <= 0) {
+          if (this._wallCooldown <= 0 && this.invulnTimer <= 0 && this.shieldTimer <= 0) {
             this.energy = Math.max(0, this.energy - Math.min(12, 2 + impact * 0.45) * this.wallHurt);
             this._wallCooldown = 0.55;
             this._sinceHurt = 0;
@@ -471,14 +505,16 @@ export class HoverCar {
 
   /** Deep water or sand: pulls speed down smoothly, never to a stop. */
   slowed(dt) {
-    if (this.speed > 66) this.speed = Math.max(66, this.speed - 90 * dt);
+    if (this.shieldTimer > 0) return;
+    if (this.speed > 62) this.speed = Math.max(62, this.speed - 95 * dt);
+    this.aqua = 0.3; // skating on the water: see step()
     if (this.scrapeTimer <= 0) this.events.push('splash');
     this.scrapeTimer = 0.2;
   }
 
   /** Hit by something big. Costs time and some shield, then leaves the car safe for a moment. */
   struck(side) {
-    if (this.invulnTimer > 0) return;
+    if (this.invulnTimer > 0 || this.shieldTimer > 0) return;
     this.speed *= 0.62;
     this.latVel += side * 9;
     this.energy = Math.max(1, this.energy - 18 * this.wallHurt);
@@ -584,7 +620,7 @@ export function collideCars(cars) {
           const lim = f.width * 0.5 - 1.3;
           c.d = clamp(c.d, -lim, lim);
         }
-        c.energy = Math.max(1, c.energy - 1.8);
+        if (c.shieldTimer <= 0) c.energy = Math.max(1, c.energy - 1.8);
         if (c._bumpCooldown <= 0) {
           c.events.push('bump');
           c._bumpCooldown = 0.25;

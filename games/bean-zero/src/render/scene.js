@@ -2,6 +2,7 @@
 // Manages renderer, split-screen scissor/viewports, banked chase cameras,
 // title showcase orbit around Little Bean, quality scaling, environment & FX.
 
+import { Spray, lampPulse } from './water.js';
 import * as THREE from 'three';
 import { TIERS, guessTier, forPlayers, Tuner } from './quality.js';
 import { createShip, preloadShips } from './ships.js';
@@ -15,6 +16,7 @@ import { CyberBloom } from './bloom.js';
 const BASE_URL = (typeof import.meta !== 'undefined' && import.meta.env && import.meta.env.BASE_URL) || '/';
 
 const _vPos = new THREE.Vector3();
+const _tone = new THREE.Color();
 const _vT = new THREE.Vector3();
 const _vN = new THREE.Vector3();
 const _vB = new THREE.Vector3();
@@ -117,8 +119,12 @@ export class GameScene {
     this.carModels = new Map(); // key: car.id (or index) -> hoverCar instance
 
     this.fx = new EffectsManager(this.scene, this.tier);
+    this.spray = new Spray(this.scene, this.tier);
     this.weather = new Weather(this.scene, TIERS[this.tier].particles);
     this.props = null;
+    this.soaked = new Set(); // ships in the water right now
+    this.under = [0, 0]; // how far each view is into a tunnel
+    this.skyTone = new THREE.Color('#ffffff');
     this.film = null; // { shot, k, who } while a film camera is in charge
     this.resize(this.width, this.height);
   }
@@ -237,8 +243,11 @@ export class GameScene {
       this.rimLight.color.set(look.accent2);
       this.skyLight.color.set(look.sun).lerp(new THREE.Color('#ffffff'), 0.5);
       this.skyLight.groundColor.set(look.ambient);
+      this.skyTone = this.skyLight.color.clone();
+      this.under = [0, 0];
+      this.spray.reset();
       this.weather.setPlace(tid);
-      this.props = new Props(this.scene, trackData, this.fx);
+      this.props = new Props(this.scene, trackData, this.fx, this.env);
       // Pre-create hero Bone Falcon + Little Bean so title showcase is ready immediately
       const heroSnap = makeDefaultSnap(trackData);
       const heroModel = this._ensureCarModel(heroSnap);
@@ -358,6 +367,12 @@ export class GameScene {
       }
     }
 
+    // Trails a jump rather than riding it, so that the ship visibly leaps up the picture
+    const lift = carSnap.hopping ? carSnap.h * 0.42 : 0;
+    st.lag = (st.lag || 0) + (lift - (st.lag || 0)) * (1 - Math.exp(-14 * dt));
+    _vCamPos.addScaledVector(_vN, -st.lag);
+    _vLook.addScaledVector(_vN, -st.lag * 1.25);
+
     // Dynamic FOV: 62 deg -> 76 deg (gentler range when reducedMotion is enabled)
     const maxExtraFov = reducedMotion ? 4 : 14;
     const targetFov = 62 + Math.min(1, speedNorm * 0.60 + (boosting ? 0.40 : 0)) * maxExtraFov;
@@ -393,6 +408,32 @@ export class GameScene {
   _count() { const { calls, triangles } = this.renderer.info.render; this.cost = { calls, triangles }; }
 
   _covered(car) { return this.trackData.sampleAt(car.s || 0).tunnel; }
+
+  /** In a tunnel the ships are lit by its lamps, one after another, instead of by the sky. */
+  _lightFor(p, car, dt) {
+    const { lamp, dim } = this.env.shared, inside = this._covered(car) ? 1 : 0;
+    const k = (this.under[p] += (inside - this.under[p]) * (1 - Math.exp(-9 * dt))), beat = lampPulse(this.trackData, car.s || 0) * (0.3 + 0.7 * dim.value);
+    this.sunLight.intensity = 2.4 * (1 - 0.86 * k);
+    this.rimLight.intensity = 1.3 * (1 - 0.45 * k);
+    this.skyLight.intensity = 1.6 + (0.45 + 2.5 * beat - 1.6) * k;
+    this.skyLight.color.copy(this.skyTone).lerp(lamp.value, k * 0.75);
+    this.scene.environmentIntensity = 1 - 0.7 * k;
+  }
+
+  /** Ships ploughing through flood water throw it up; hitting it hard, or landing in it, makes a big splash. */
+  _stepSpray(cars, dt) {
+    for (const car of cars) {
+      const wet = Boolean(car.aqua), was = this.soaked.has(car.id);
+      if (wet) {
+        const inside = this._covered(car), { lamp, dim } = this.env.shared, glow = inside ? 0.12 + 0.75 * lampPulse(this.trackData, car.s) : 0.3;
+        _tone.set('#9fb8d8').multiplyScalar(0.5 + 0.5 * dim.value).lerp(lamp.value, inside ? 0.4 : 0.08).multiplyScalar(0.7 + glow);
+        this.spray.plough(car, dt, _tone);
+        if (!was) this.spray.plough(car, dt, _tone, car.isPlayer ? 44 : 14);
+      }
+      if (wet) this.soaked.add(car.id); else this.soaked.delete(car.id);
+    }
+    this.spray.step(dt);
+  }
 
   /** Weather follows the lap event: heavier rain in a flood, a gale across the road in a sandstorm. */
   _stepWeather(snap, car, dt) {
@@ -435,6 +476,7 @@ export class GameScene {
 
     this._stepWeather(simSnapshot, heroCar, safeDt);
     this.props?.update(simSnapshot, this.time, safeDt);
+    this._stepSpray(cars, safeDt);
 
     const useBloom = Boolean(this.bloom) && this.tier > 0;
     const pr = this.renderer.getPixelRatio();
@@ -460,6 +502,7 @@ export class GameScene {
         this.fx.updateTitleAtmosphere(heroCar, this.time, safeDt);
       }
       this.weather.look(0, this.titleCamera, covered, safeDt);
+      this._lightFor(0, (this.film && cars.find((c) => c.id === this.film.who)) || heroCar, safeDt);
       this.renderer.setScissorTest(false);
       if (useBloom) {
         this.renderer.setRenderTarget(this.bloom.main);
@@ -487,6 +530,7 @@ export class GameScene {
       const aspect = this.width / Math.max(1, this.height);
       this._updateChaseCamera(0, p0, simSnapshot?.state, simSnapshot?.countdownTimer, safeDt, aspect, reducedMotion);
       this.weather.look(0, this.cameras[0], this._covered(p0), safeDt);
+      this._lightFor(0, p0, safeDt);
       this.renderer.setScissorTest(false);
       if (useBloom) {
         this.renderer.setRenderTarget(this.bloom.main);
@@ -526,6 +570,7 @@ export class GameScene {
         const aspect = vw / Math.max(1, vh);
         this._updateChaseCamera(p, snap, simSnapshot?.state, simSnapshot?.countdownTimer, safeDt, aspect, reducedMotion);
         this.weather.look(p, this.cameras[p], this._covered(snap), safeDt);
+        this._lightFor(p, snap, safeDt);
 
         this.renderer.setViewport(vx, vy, vw, vh);
         this.renderer.setScissor(vx, vy, vw, vh);

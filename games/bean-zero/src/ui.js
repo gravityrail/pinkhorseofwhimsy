@@ -103,6 +103,7 @@ function createPaneDom(playerIndex) {
       <div class="bz-touch-pads">
         <button type="button" data-ctrl="brake" aria-label="Player ${playerIndex + 1} brake">BRAKE</button>
         <button type="button" data-ctrl="drift" aria-label="Player ${playerIndex + 1} air-brake drift">DRIFT</button>
+        <button type="button" data-ctrl="jump" aria-label="Player ${playerIndex + 1} jump">JUMP</button>
         <button type="button" data-ctrl="boost" aria-label="Player ${playerIndex + 1} boost">BOOST</button>
       </div>
     </div>
@@ -337,7 +338,7 @@ export class GameUI {
           <button type="button" class="bz-chip" data-do="onOpening">OPENING</button>
           <a class="bz-chip" href="/arcade/">ARCADE</a>
         </div>
-        <p class="bz-keys">${players === 2 ? 'P1 <kbd>WASD</kbd> <kbd>Space</kbd> boost <kbd>Q</kbd><kbd>E</kbd> drift · P2 <kbd>Arrows</kbd> <kbd>Enter</kbd> boost <kbd>/</kbd> drift' : '<kbd>Arrows</kbd> or <kbd>WASD</kbd> drive · <kbd>Space</kbd> boost · <kbd>Q</kbd><kbd>E</kbd> drift · or a gamepad'}</p>
+        <p class="bz-keys">${players === 2 ? 'P1 <kbd>WASD</kbd> <kbd>Space</kbd> boost <kbd>F</kbd> jump <kbd>Q</kbd><kbd>E</kbd> drift · P2 <kbd>Arrows</kbd> <kbd>Enter</kbd> boost <kbd>.</kbd> jump <kbd>/</kbd> drift' : '<kbd>Arrows</kbd> or <kbd>WASD</kbd> drive · <kbd>Space</kbd> boost · <kbd>X</kbd> jump · <kbd>Q</kbd><kbd>E</kbd> drift · or a gamepad'}</p>
       </div>`, focus);
   }
 

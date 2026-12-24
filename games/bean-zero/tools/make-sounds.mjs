@@ -50,12 +50,19 @@ const LINES = {
   tiger2: ['tiger', '[outraged] Hey! That was MY corner!'],
   tiger3: ['tiger', '[lazy, smug] I could nap and still beat you.'],
   tiger4: ['tiger', '[alarmed] How is she so FAST?'],
+  pturbo: ['host', '[race announcer, thrilled] Turbo!'],
+  pshield: ['host', '[race announcer, impressed] Shield up!'],
+  pcharge: ['host', '[race announcer, excited] Full charge!'],
+  bean7: ['bean', '[playful, delighted] Boing!'],
   major1: ['major', '[gruff military barking] Hold the line, soldier!'],
   major2: ['major', '[gruff, impressed] Fine driving, pup. Fine driving.'],
 };
 
 const EFFECTS = {
   thunder: [5, 'Huge close thunder crack then long deep rolling rumble over a rainy city'],
+  hop: [0.8, 'Hover craft springing up into the air, quick compressed air burst and rising whoosh, punchy, racing game'],
+  power: [1.4, 'Powerful futuristic power-up collected, deep energy swell with bright metallic shimmer, triumphant, short'],
+  spray: [6, 'Continuous rush of water spraying off a fast vehicle skimming across deep water, steady hiss and roar, constant level'],
   splash: [1.6, 'Fast vehicle ploughing through deep water, heavy splash, whoosh of spray'],
   roar: [3, 'Gigantic sandworm monster bursting up out of the ground, deep roar, sand and rocks falling'],
   rumble: [2.4, 'Ground shaking deep earthquake rumble building up, tension, no music'],

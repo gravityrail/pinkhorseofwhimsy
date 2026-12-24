@@ -23,6 +23,8 @@ await page.evaluate(() => { window.pad.axes[0] = 1; window.pad.buttons[7] = { pr
 await page.waitForTimeout(900);
 const car = await page.evaluate(() => window.__bz.getState().race.cars[0]);
 assert.ok(car.d > before + 2 && car.speed > 20, `steers right and goes, d ${before} to ${car.d}, speed ${car.speed}`);
+await press(3);
+assert.ok(await page.evaluate(() => window.__bz.getState().race.cars[0].hopping), 'Y jumps');
 await press(9);
 assert.ok(await page.locator('[data-action="resume"]').isVisible(), 'Start pauses');
 await press(0);

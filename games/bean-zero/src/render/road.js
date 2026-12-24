@@ -3,6 +3,7 @@
 
 import * as THREE from 'three';
 import { branchLift } from '../sim/tracks.js';
+import { LAMP_GLSL } from './lamps.js';
 
 const CHUNK = 64; // samples in each chunk of road
 
@@ -16,13 +17,13 @@ export function roadPoint(f, d, h, out = new THREE.Vector3()) {
  * Sweeps a cross-section along the road. `profile(f, i)` returns [[d, h, u], ...] or null where there is nothing.
  * u runs across the surface; v is metres along the lap. Normals come from the shape itself.
  */
-export function sweep(track, profile, material, { step = 1, name = '' } = {}) {
+export function sweep(track, profile, material, { step = 1, name = '', along = false } = {}) {
   const group = new THREE.Group();
   group.name = name;
   const n = track.samples.length;
   const p = new THREE.Vector3();
   for (let start = 0; start < n; start += CHUNK) {
-    const pos = [], uv = [], info = [], index = [];
+    const pos = [], uv = [], info = [], way = [], index = [];
     let previous = null;
     for (let i = start; i <= Math.min(n, start + CHUNK); i += step) {
       const f = track.samples[i % n];
@@ -34,7 +35,8 @@ export function sweep(track, profile, material, { step = 1, name = '' } = {}) {
         pos.push(p.x, p.y, p.z);
         uv.push(u, i * track.ds);
         // For the road shader: where across the lane this is, and which stretch it belongs to
-        info.push(d, f.pit ? 1 : f.ramp ? 2 : f.tunnel ? 3 : 0);
+        info.push(d, f.pit ? 1 : f.ramp ? 2 : f.tunnel ? 3 : 0, f.width / 2, h);
+        if (along) way.push(f.tx, f.ty, f.tz, f.curvature);
       }
       if (previous && previous.count === line.length) {
         for (let k = 0; k + 1 < line.length; k++) {
@@ -49,7 +51,8 @@ export function sweep(track, profile, material, { step = 1, name = '' } = {}) {
     const geo = new THREE.BufferGeometry();
     geo.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
     geo.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2));
-    geo.setAttribute('info', new THREE.Float32BufferAttribute(info, 2));
+    geo.setAttribute('info', new THREE.Float32BufferAttribute(info, 4));
+    if (along) geo.setAttribute('along', new THREE.Float32BufferAttribute(way, 4));
     geo.setIndex(index);
     geo.computeVertexNormals();
     geo.computeBoundingSphere();
@@ -114,13 +117,22 @@ export const tunnelProfile = (f) => {
   return pts;
 };
 
+/** A pipe fixed along the lining, `turn` of the way round the arch (0 left, 1 right). */
+export const pipeProfile = (turn, r) => (f) => {
+  if (!f.tunnel) return null;
+  const a = Math.PI * turn, half = (f.width / 2 + 1.2) * 1.04, d = -Math.cos(a) * half, h = -0.4 + Math.sin(a) ** 0.62 * 9.5;
+  const inward = Math.atan2(4 - h, -d), x = d + Math.cos(inward) * (r + 0.1), y = h + Math.sin(inward) * (r + 0.1), pts = [];
+  for (let k = 0; k <= 7; k++) pts.push([x + Math.cos((k / 7) * Math.PI * 2) * r, y + Math.sin((k / 7) * Math.PI * 2) * r, k / 7]);
+  return pts;
+};
+
 const ROAD_VERT = /* glsl */ `
-  attribute vec2 info;
-  varying vec2 vUv, vInfo;
+  attribute vec4 info, along;
+  varying vec2 vUv; varying vec4 vInfo, vAlong;
   varying vec3 vWorld, vNormal2;
   #include <fog_pars_vertex>
   void main() {
-    vUv = uv; vInfo = info; vNormal2 = normal; vWorld = position;
+    vUv = uv; vInfo = info; vAlong = along; vNormal2 = normal; vWorld = position;
     vec4 mvPosition = viewMatrix * vec4(position, 1.0);
     gl_Position = projectionMatrix * mvPosition;
     #include <fog_vertex>
@@ -138,11 +150,12 @@ export function roadMaterial(uniforms) {
     vertexShader: ROAD_VERT,
     fragmentShader: /* glsl */ `
       uniform sampler2D map, sky;
-      uniform vec3 base, line, accent, accent2, glow, sun, sunDir, lamp;
+      uniform vec3 base, line, accent, accent2, glow, sun, sunDir;
       uniform float wet, time, dim, rainbow;
-      varying vec2 vUv, vInfo;
+      varying vec2 vUv; varying vec4 vInfo, vAlong;
       varying vec3 vWorld, vNormal2;
       #include <fog_pars_fragment>
+      ${LAMP_GLSL}
       vec3 skyAt(vec3 d) {
         vec2 q = vec2(atan(d.z, d.x) * 0.15915494 + 0.5, asin(clamp(d.y, -1.0, 1.0)) * 0.31830989 + 0.5);
         return texture2D(sky, q, 3.0).rgb;
@@ -177,14 +190,21 @@ export function roadMaterial(uniforms) {
         float puddle = wet * smoothstep(0.42, 0.62, texture2D(map, vec2(d, v) / 87.0 + 0.31).r + 0.16);
         float shine = mix(0.05 + wet * 0.12, 0.85, f) * mix(0.35 + wet * 0.35, 1.0, puddle);
         vec3 R = reflect(-V, normalize(N + (tex - 0.35) * 0.05 * (1.0 - puddle)));
-        if (vInfo.y > 2.5) {                                         // under a roof: lamps slide past in the shine instead of sky
-          float lamps = exp(-pow((abs(d) - 6.5) / 1.8, 2.0)) * (0.35 + 0.65 * smoothstep(0.3, 0.0, abs(fract(v / 30.0) - 0.5)));
-          c = c * 1.3 + lamp * lamps * (0.05 + 0.5 * f + 0.1 * wet) * mix(0.3, 1.0, dim);
+        vec3 T = normalize(vAlong.xyz), B = cross(T, N), way = vec3(dot(R, B), dot(R, N), dot(R, T));
+        float damp = clamp(wet * 0.8 + 0.15, 0.0, 1.0), wide = vInfo.z;
+        if (vInfo.y > 2.5) {                                         // under a roof: only the lamps and the wall strips light the road
+          float drain = smoothstep(0.42, 0.62, texture2D(map, vec2(d, v) / 41.0 + 0.17).g + 0.12 * damp);  // where water lies
+          float sheen = mix(0.1, 1.0, f) * mix(0.5, 1.0, drain * damp), rough = mix(0.07, 0.016, drain * damp);
+          vec3 grit = texture2D(map, vec2(d, v) / 2.3).rgb;                // coarse stone breaks the shine into glints
+          way = normalize(way + vec3(grit.r - 0.3 + tex.r - 0.35, 0.0, (grit.g - 0.3) * 2.0) * 0.12 * (1.0 - drain * 0.75));
+          sheen *= 0.35 + 1.9 * grit.g;
+          c = c * (0.7 + lamp * 5.0 * lampLight(d, 0.0, v, wide)) + mirrored(way, d, v, wide, vAlong.w, rough, 1.0) * sheen;
         } else {
           c += min(skyAt(R), vec3(1.2)) * shine * dim;
+          c += mirrored(way, d, v, wide, vAlong.w, mix(0.12, 0.03, puddle), 0.0) * shine * wet * 0.7;
           c += sun * max(dot(N, sunDir), 0.0) * c * 1.4 + sun * pow(max(dot(R, sunDir), 0.0), 420.0) * 0.8 * f;
         }
-        c += glow * 0.05;
+        c += glow * (vInfo.y > 2.5 ? 0.004 : 0.03);
         gl_FragColor = vec4(c, 1.0);
         #include <fog_fragment>
         #include <tonemapping_fragment>

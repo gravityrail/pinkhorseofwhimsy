@@ -37,6 +37,8 @@ class CarRibbon {
       side: THREE.DoubleSide,
       fog: false,
     });
+    // Fades out right in front of the camera, which passes through trails during a jump
+    this.mat.onBeforeCompile = (shader) => { shader.fragmentShader = shader.fragmentShader.replace('#include <color_fragment>', '#include <color_fragment>\n diffuseColor.a *= smoothstep(2.0, 4.2, 1.0 / gl_FragCoord.w);'); };
     this.mesh = new THREE.Mesh(this.geo, this.mat);
     this.mesh.frustumCulled = false;
     scene.add(this.mesh);

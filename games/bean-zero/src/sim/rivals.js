@@ -75,6 +75,16 @@ export class RivalDriver {
       }
     }
 
+    // A power-up in reach is worth a jump, for those quick enough to try. Never near a canyon.
+    let jump = false;
+    const power = !exposed && ctx.power?.(car);
+    if (power && this.racerDef.skill > 0.86) {
+      targetD = power.d;
+      padAligned = true;
+      const ahead = wrapDelta(power.s, car.s, track.length);
+      jump = ahead < car.speed * 0.55 && Math.abs(car.d - power.d) < 3;
+    }
+
     // 5. Car avoidance so pack passes cleanly without piling up
     if (!padAligned) {
       for (let i = 0; i < cars.length; i++) {
@@ -162,6 +172,7 @@ export class RivalDriver {
       airBrakeL: drift && steer < -0.5,
       airBrakeR: drift && steer > 0.5,
       pitch,
+      jump,
     };
   }
 }

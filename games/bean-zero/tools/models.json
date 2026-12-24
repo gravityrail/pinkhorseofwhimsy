@@ -7,5 +7,8 @@
  "lola": {"turn": [0, -90, 0]},
  "indigo": {"turn": [0, 90, 0]},
  "dart": {"turn": [0, 180, 0]},
- "worm": {"long": 5}
+ "worm": {"long": 5},
+ "turbo": {"long": 2},
+ "shield": {"long": 2},
+ "charge": {"long": 2}
 }

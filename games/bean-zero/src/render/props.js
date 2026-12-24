@@ -6,6 +6,8 @@ import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { roadPoint } from './road.js';
 import { picture } from './world.js';
 import { loadModel } from './ships.js';
+import { Pool } from './water.js';
+import { HOP } from '../sim/surprises.js';
 
 /** A flat patch that follows the road. uv: across 0 to 1, along in metres. */
 function patch(track, s0, s1, d, half, h = 0.05, across = 4) {
@@ -62,10 +64,15 @@ function wreckGeometry(seed) {
   return g;
 }
 
+const POWER = { turbo: { glow: '#ff3fb0', size: 1.15 }, shield: { glow: '#35d8ff', size: 1.15 }, charge: { glow: '#3dff9a', size: 1.2 } };
+
+const _e = new THREE.Euler();
 const _m = new THREE.Matrix4(), _p = new THREE.Vector3(), _q = new THREE.Quaternion(), _s = new THREE.Vector3(1, 1, 1);
 
 export class Props {
-  constructor(scene, track, fx) {
+  constructor(scene, track, fx, { shared, look }) {
+    this.shared = shared;
+    this.sky = look.sky;
     this.track = track;
     this.fx = fx;
     this.group = new THREE.Group();
@@ -92,6 +99,7 @@ export class Props {
     this.boneMat = new THREE.MeshStandardMaterial({ color: '#ffc93c', metalness: 1, roughness: 0.2, emissive: '#ff9a1a', emissiveIntensity: 0.55 });
     this.boneGeo = boneGeometry();
     this.bones = [];
+    this.powers = [];
   }
 
   _add(geometry, material) {
@@ -144,13 +152,14 @@ export class Props {
       const put = (geo, mat) => { const m = this._add(geo, mat); item.parts.push(m); return m; };
       const half = this.track.sampleAt(h.s).width / 2 - 1;
       if (h.kind === 'slick') {
-        const u = values({ len: h.len, k: 0 }); u.time = this.time;
-        put(patch(this.track, h.s - h.len / 2, h.s + h.len / 2, h.d, h.half + 0.6, 0.07, 6), decal(u, `
-          float x = abs(q.x - 0.5) * 2.0, v = q.y / len, shore = 0.08 * sin(q.y * 0.9) + 0.06 * sin(q.y * 2.3 + 1.0);
-          float a = smoothstep(1.0, 0.72, x + shore) * smoothstep(0.0, 0.07, v) * smoothstep(1.0, 0.93, v);
-          float w = sin(q.x * 22.0 + time * 3.0 + sin(q.y * 1.4 - time * 2.0) * 1.6) * sin(q.y * 1.9 - time * 4.2 + q.x * 5.0);
-          float foam = smoothstep(0.35, 0.75, a) * smoothstep(1.0, 0.75, a);
-          c = vec4(vec3(0.02, 0.2, 0.32) + vec3(0.5, 0.95, 1.1) * (pow(max(w, 0.0), 5.0) * 0.9 + foam * 0.8), a * 0.88 * k);`));
+        item.pool = new Pool(this.track, h, this.shared, picture(this.sky, false));
+        put(item.pool.mesh.geometry, item.pool.material);
+        // Amber chevrons on the road give fair warning of it
+        const u = values({ k: 0 }); u.time = this.time;
+        put(patch(this.track, h.s - h.len / 2 - 58, h.s - h.len / 2 - 4, h.d, h.half * 0.75, 0.06, 6), decal(u, `
+          float x = abs(q.x - 0.5) * 2.0, row = fract(q.y / 9.0 + x * 0.42 - time * 0.9);
+          float arrow = smoothstep(0.0, 0.05, row) * smoothstep(0.2, 0.15, row) * smoothstep(1.0, 0.94, x);
+          c = vec4(vec3(1.0, 0.5, 0.05) * 0.95, arrow * k * smoothstep(0.0, 20.0, q.y) * 0.6);`));
       } else if (h.kind === 'gust') {
         const u = values({ len: h.len, k: 0, dir: Math.sign(h.push) || 1 }); u.time = this.time;
         put(patch(this.track, h.s - h.len / 2, h.s + h.len / 2, 0, half, 0.3, 8), decal(u, `
@@ -207,7 +216,7 @@ export class Props {
     now.hazards.forEach((h, i) => {
       const item = this.live[i], [mark] = item.parts;
       item.fade = Math.min(1, item.fade + dt / 1.2);
-      if (h.kind === 'slick') mark.material.uniforms.k.value = item.fade;
+      if (h.kind === 'slick') { item.pool.update(snap.cars, item.fade); item.parts[1].material.uniforms.k.value = item.fade; }
       else if (h.kind === 'gust') mark.material.uniforms.k.value = Math.min(1, Math.abs(h.push || 0) / 5);
       else if (h.kind === 'mover') {
         mark.material.uniforms.k.value = item.fade;
@@ -239,6 +248,18 @@ export class Props {
       }
     });
 
+    while (this.powers.length < now.powers.length) this.powers.push(this._power(now.powers[this.powers.length]));
+    now.powers.forEach((p, i) => {
+      const it = this.powers[i];
+      if (!p.ready && it.was) for (let k = 0; k < 40; k++) { const c = it.halo.material.uniforms.tint.value, o = it.holder.position; this.fx.spawn(o.x, o.y, o.z, (Math.random() - 0.5) * 30, (Math.random() - 0.2) * 20, (Math.random() - 0.5) * 30, 0.9, 0.7, c.r, c.g, c.b, 1, 8); }
+      it.was = p.ready;
+      it.fade += ((p.ready ? 1 : 0) - it.fade) * (1 - Math.exp(-(p.ready ? 3 : 12) * dt));
+      for (const o of [it.beam, it.halo, it.mark]) { o.material.uniforms.k.value = it.fade; o.visible = it.fade > 0.02; }
+      it.holder.visible = it.fade > 0.02;
+      this._place(it.holder, p.s, p.d, p.h + Math.sin(t * 1.8 + i) * 0.18, _e.set(0.12, t * 1.5 + i, 0), it.size);
+      if (it.skin) { it.skin.opacity = it.fade; const clear = it.fade < 0.98; if (it.skin.transparent !== clear) { it.skin.transparent = clear; it.skin.needsUpdate = true; } }
+    });
+
     while (this.bones.length < now.bones.length) { const m = this._add(this.boneGeo, this.boneMat.clone()); m.material.transparent = true; this.bones.push({ mesh: m, fade: 1 }); }
     now.bones.forEach((b, i) => {
       const it = this.bones[i];
@@ -248,6 +269,37 @@ export class Props {
       it.mesh.material.opacity = it.fade;
       this._place(it.mesh, b.s, b.d, (b.h || 0) + 1.6 + Math.sin(t * 2 + i) * 0.2 + (1 - it.fade) * 3, new THREE.Euler(0, t * 2.4, 0), 1);
     });
+  }
+
+  /** A floating power-up in its beam of light, with the place to jump from painted on the road before it. */
+  _power(p) {
+    const { glow, size } = POWER[p.kind], colour = new THREE.Color(glow), it = { fade: 0, size, holder: new THREE.Group() };
+    this.group.add(it.holder);
+    loadModel(p.kind).then((m) => {
+      if (!m || !this.group.parent) return;
+      it.skin = m.material.clone();
+      it.skin.emissive = new THREE.Color('#ffffff'); it.skin.emissiveMap = it.skin.map; it.skin.emissiveIntensity = 0.35; it.skin.transparent = true; it.skin.opacity = 0;
+      const mesh = new THREE.Mesh(m.geometry, it.skin);
+      mesh.applyMatrix4(m.matrix);
+      it.holder.add(mesh);
+      it.own = true;
+    });
+    const beam = (body, extra) => new THREE.ShaderMaterial({ transparent: true, depthWrite: false, side: THREE.DoubleSide, blending: THREE.AdditiveBlending, uniforms: { tint: { value: colour }, k: { value: 0 }, time: this.time },
+      vertexShader: `varying vec2 q; varying vec3 vN, vV; void main() { q = uv; vec4 p = modelViewMatrix * vec4(position, 1.0); ${extra} vN = normalMatrix * normal; vV = -p.xyz; gl_Position = projectionMatrix * p; }`,
+      fragmentShader: `uniform vec3 tint; uniform float k, time; varying vec2 q; varying vec3 vN, vV; void main() { float a; ${body} gl_FragColor = vec4(tint, a * k);
+        #include <tonemapping_fragment>
+        #include <colorspace_fragment>
+      }` });
+    it.beam = this._add(new THREE.CylinderGeometry(0.9, 1.7, p.h + 1.2, 24, 1, true).translate(0, (p.h + 1.2) / 2, 0), beam('a = smoothstep(5.0, 14.0, length(vV)) * pow(abs(dot(normalize(vN), normalize(vV))), 2.0) * (0.1 + 0.3 * q.y * q.y) * (0.75 + 0.25 * sin(q.y * 26.0 - time * 7.0));', ''));
+    it.halo = this._add(new THREE.PlaneGeometry(2, 2), beam('float r = max(0.0, 1.0 - length(q * 2.0 - 1.0)); a = r * r * 0.85 * smoothstep(5.0, 12.0, length(vV));', 'p = modelViewMatrix * vec4(0.0, 0.0, 0.0, 1.0); p.xy += position.xy * 2.7; p.z -= 0.8;'));
+    const u = values({ k: 0, tint: colour }); u.time = this.time;
+    it.mark = this._add(patch(this.track, p.s - HOP - 16, p.s - HOP + 14, p.d, 2.9, 0.07, 6), decal(u, `
+      float x = abs(q.x - 0.5) * 2.0, row = fract(q.y / 7.5 + x * 0.5 - time * 1.7), v = q.y / 30.0;
+      float arrow = smoothstep(0.0, 0.05, row) * smoothstep(0.42, 0.36, row) * smoothstep(0.86, 0.8, x), side = smoothstep(0.05, 0.02, abs(x - 0.94));
+      c = vec4(mix(tint, vec3(1.0), 0.12) * 1.05, (arrow * (0.25 + 0.75 * v) + side * 0.8) * k * smoothstep(0.0, 0.15, v));`));
+    this._place(it.beam, p.s, p.d, 0);
+    this._place(it.halo, p.s, p.d, p.h);
+    return it;
   }
 
   _dust(h, count) {
