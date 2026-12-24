@@ -93,8 +93,8 @@ function createPaneDom(playerIndex) {
         </div>
       </div>
       <div class="bz-wrong-way" aria-hidden="true">◀ WRONG WAY ▶</div>
-      <div class="bz-callout" aria-hidden="true"></div>
       <div class="bz-banner" aria-hidden="true"><b></b><span></span></div>
+      <div class="bz-callout" aria-hidden="true"></div>
     </div>
     <div class="bz-touch-layer" hidden>
       <div class="bz-steer" data-ctrl="steer" role="slider" aria-label="Player ${playerIndex + 1} steering" aria-valuemin="-100" aria-valuemax="100" aria-valuenow="0">
@@ -456,7 +456,7 @@ export class GameUI {
     const targets = playerIndex < 0 ? this.panes.slice(0, this.playerCount) : [this.panes[playerIndex]].filter(Boolean);
     for (const pane of targets) {
       pane.callout.textContent = text;
-      pane.callout.className = 'bz-callout on';
+      pane.callout.className = `bz-callout on${text.length > 11 ? ' long' : ''}`;
       if (bang) {
         void pane.callout.offsetWidth;
         pane.callout.classList.add('bang');

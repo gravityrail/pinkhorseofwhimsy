@@ -20,6 +20,7 @@ export class CyberBloom {
     });
     this.t = [small(), small(), small(), small()];
     this.scene = new THREE.Scene();
+    this.size = new THREE.Vector2();
     this.cam = new THREE.Camera();
     this.quad = new THREE.Mesh(new THREE.PlaneGeometry(2, 2));
     this.quad.frustumCulled = false;
@@ -125,6 +126,8 @@ export class CyberBloom {
     this.mix.uniforms.exposure.value = this.r.toneMappingExposure;
     this.mix.uniforms.b.value = x.texture;
     this.mix.uniforms.c.value = u.texture;
+    const { x: width, y: height } = this.r.getSize(this.size);
+    this.r.setViewport(0, 0, width, height); // split screen leaves it on one half
     this._pass(this.mix, null, this.main, 0, 0);
     this.r.setScissorTest(prevScissor);
   }

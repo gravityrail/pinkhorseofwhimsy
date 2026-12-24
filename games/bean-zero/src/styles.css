@@ -384,6 +384,8 @@ body.bz-touch .bz-dash {
 .bz-callout.on {
   opacity: 1;
 }
+.bz-callout.long { font-size: clamp(1.1rem, calc(2.1rem * var(--u)), 2.8rem); }
+.bz-banner.on ~ .bz-callout { top: 41%; }
 
 @media (prefers-reduced-motion: no-preference) {
   .bz-callout.bang {

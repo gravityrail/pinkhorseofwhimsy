@@ -433,7 +433,11 @@ export class GameScene {
         const { shot, k, who } = this.film, cam = this.titleCamera, subject = cars.find((c) => c.id === who) || heroCar;
         this.fx.update(cars, this.carModels, this.time, safeDt);
         frameShot(cam, this.trackData, shot, k, subject, this.time);
-        cam.clearViewOffset();
+        // Leaves room for the results panel: to its left, or above it on a tall screen
+        if (this.film.aside) {
+          const tall = this.height > this.width;
+          cam.setViewOffset(this.width, this.height, tall ? 0 : this.width * 0.19, tall ? this.height * 0.24 : 0, this.width, this.height);
+        } else cam.clearViewOffset();
         cam.aspect = this.width / Math.max(1, this.height);
         if (cam.aspect < 1) cam.fov = Math.min(95, cam.fov * 1.35);
         cam.updateProjectionMatrix();
@@ -484,8 +488,7 @@ export class GameScene {
       }
     } else {
       // Split-screen: side-by-side when w >= h, stacked top/bottom when w < h
-      const w = useBloom ? this.bloom.main.width : this.width;
-      const h = useBloom ? this.bloom.main.height : this.height;
+      const w = this.width, h = this.height; // the renderer itself allows for reduced resolution
       const sideBySide = w >= h;
       this.renderer.setRenderTarget(useBloom ? this.bloom.main : null);
       this.renderer.setScissorTest(true);

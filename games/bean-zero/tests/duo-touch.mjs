@@ -5,19 +5,25 @@ import { chromium } from 'playwright';
 
 const { URL: url = 'http://localhost:5231/', OUT, CHROME } = process.env;
 const browser = await chromium.launch({ executablePath: CHROME || undefined, args: ['--use-angle=metal', '--enable-gpu', '--ignore-gpu-blocklist'] });
-async function check([width, height]) {
+async function check([width, height, gfx]) {
   const ctx = await browser.newContext({ viewport: { width, height }, hasTouch: true, userAgent: 'Mozilla/5.0 (X11; GNU/Linux) AppleWebKit/537.36 Chromium/109.0.5414.119 Safari/537.36 Tesla/2024.26' });
   const page = await ctx.newPage();
   const errors = [];
   page.on('pageerror', (e) => errors.push(e.message));
   page.on('console', (m) => m.type() === 'error' && errors.push(m.text()));
-  await page.goto(url);
+  await page.goto(`${url}?gfx=${gfx}`);
   await page.waitForFunction(() => window.__bz);
+  await page.tap('[data-do="onStart"]');
+  await page.waitForTimeout(700);
+  await page.tap('[data-do="onSkip"]');
   await page.tap('[data-players="2"]');
   await page.tap('[data-help="1"]');
   await page.waitForTimeout(600);
   if (OUT) await page.screenshot({ path: `${OUT}/menu-${width}.png` });
-  await page.tap('[data-action="race"]');
+  await page.tap('[data-action="choose"]');
+  await page.tap('[data-track="city"]');
+  await page.waitForTimeout(500);
+  await page.tap('[data-do="onSkip"]');
   await page.waitForTimeout(4200);
 
   const box = (p, sel) => page.locator(`[data-player="${p}"] ${sel}`).boundingBox();
@@ -45,7 +51,17 @@ async function check([width, height]) {
   await page.waitForTimeout(350);
   const sticks = await page.$$eval('.bz-steer', (els) => els.map((e) => Number(e.getAttribute('aria-valuenow'))));
   const during = (await page.evaluate(() => window.__bz.getState())).race.cars;
-  if (OUT) await page.screenshot({ path: `${OUT}/duo-${width}.png` });
+  const picture = await page.screenshot(OUT ? { path: `${OUT}/duo-${width}.png` } : {});
+  // Each half of the screen must really show the race, at full and at reduced resolution
+  const light = await page.evaluate(async (data) => {
+    const image = await createImageBitmap(await (await fetch(`data:image/png;base64,${data}`)).blob());
+    const c = new OffscreenCanvas(40, 20).getContext('2d');
+    c.drawImage(image, 0, 0, 40, 20);
+    const px = c.getImageData(0, 0, 40, 20).data, half = [0, 0];
+    for (let i = 0; i < 800; i++) half[i % 40 < 20 ? 0 : 1] += (px[i * 4] + px[i * 4 + 1] + px[i * 4 + 2]) / 1200;
+    return half;
+  }, picture.toString('base64'));
+  assert.ok(light[0] > 20 && light[1] > 20 && Math.max(...light) < Math.min(...light) * 2, `both halves are drawn, got ${light}`);
   await cdp.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] });
   await page.waitForTimeout(400);
   // Read the sticks, not the cars: driving help may rightly turn a car away from a wall.
@@ -56,12 +72,12 @@ async function check([width, height]) {
   const released = await page.$$eval('.bz-steer', (els) => els.map((e) => Number(e.getAttribute('aria-valuenow'))));
   assert.deepEqual(released, [0, 0], 'letting go stops steering');
   assert.deepEqual(errors, []);
-  console.log(`${width}x${height}: four fingers work`);
+  console.log(`${width}x${height} quality ${gfx}: four fingers work, both halves drawn`, light.map(Math.round), await page.evaluate(() => JSON.stringify(window.__bz.drawn())));
   await ctx.close();
 }
 // Both sizes run together to save time, so this says nothing about frame rate.
 try {
-  await Promise.all([[1180, 920], [1920, 1100]].map(check));
+  await Promise.all([[1180, 920, 1], [1920, 1100, 3]].map(check));
 } finally {
   await browser.close();
 }

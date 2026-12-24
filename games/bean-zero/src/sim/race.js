@@ -53,9 +53,9 @@ export class RaceSim {
           : { ...RACERS[2], id: 'pinky-p2', name: 'Pinky (P2)' };
       } else {
         const rivalIdx = i - players;
-        // Pick from non-Bean racers (indices 1..9)
-        const poolIdx = 1 + (rivalIdx % (RACERS.length - 1));
-        racerDef = RACERS[poolIdx];
+        // Everyone nobody is playing as
+        const pool = RACERS.filter((r) => r.id !== 'bean' && !(players > 1 && r.id === 'pinky'));
+        racerDef = pool[rivalIdx % pool.length];
       }
 
       // Grid slot: rivals ahead, players at back of grid

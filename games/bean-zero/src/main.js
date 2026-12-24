@@ -280,7 +280,7 @@ function playScene(index) {
 /** Cuts to the film's current shot at once, so the camera always has one. */
 function cutTo() {
   const shot = film.shots[film.index];
-  scene.film = { cut: true, shot, k: 0, who: shot.who || 'bean' };
+  scene.film = { cut: true, shot, k: 0, who: shot.who || film.who || 'bean', aside: film.aside };
 }
 
 /** Moves the film on. Returns true when its last shot has ended. */
@@ -299,7 +299,7 @@ function stepFilm(dt) {
     cutTo();
   }
   const now = film.shots[film.index];
-  scene.film = { ...scene.film, shot: now, k: film.at / now.secs, who: now.who || 'bean' };
+  Object.assign(scene.film, { shot: now, k: film.at / now.secs });
   return false;
 }
 
@@ -331,6 +331,7 @@ function startRace(trackId = selectedTrack, players = playerCount, { quick = fal
   lastFrameMs = performance.now();
   lastPlace = [0, 0];
   tigerAhead = null;
+  ledAt = [-99, -99];
   prevRaceSnap = currRaceSnap = sim.getSnapshot();
 
   ui.resize(window.innerWidth, window.innerHeight, playerCount);
@@ -388,7 +389,7 @@ function finishRace(snapshot) {
   if (saved.isNewRecord) setTimeout(() => mode === 'finish' && audio.say('record', 5, 0), 3200);
 
   const standings = cup ? cup.score(snapshot.cars) : null;
-  film = { shots: FINISH, index: 0, at: 0, loop: true };
+  film = { shots: FINISH, index: 0, at: 0, loop: true, who: best.id, aside: true };
   cutTo();
   ui.showFinish({
     track: TRACKS.find((t) => t.id === selectedTrack), snapshot, hero: playerCount === 2 ? best : p1, ...saved,
@@ -410,6 +411,7 @@ function showChampion() {
 // ---- Commentary and feedback ------------------------------------------------------------------------------------------
 
 let tigerAhead = null;
+let ledAt = [-99, -99]; // so swapping the lead back and forth is not announced every second
 const pick = (...list) => list[Math.floor(Math.random() * list.length)];
 
 /** Notices the moments worth shouting about. */
@@ -419,7 +421,8 @@ function commentate(snapshot) {
     const was = lastPlace[c.playerIndex];
     if (was && c.place !== was && snapshot.raceTime > 5) {
       ui.popPlace(c.playerIndex, c.place < was);
-      if (c.place === 1) {
+      if (c.place === 1 && snapshot.raceTime - ledAt[c.playerIndex] > 9) {
+        ledAt[c.playerIndex] = snapshot.raceTime;
         ui.triggerCallout(c.playerIndex, '1ST PLACE!');
         if (c.id === 'bean') audio.say('lead', 2, 25);
       }
@@ -554,7 +557,6 @@ function frame(now) {
     } else if (mode === 'finish' || mode === 'champion') {
       finishClock += dt;
       if (!reducedMotion) stepFilm(dt);
-      else scene.film = { shot: FINISH[0], k: 0, who: 'bean' };
       scene.render(coast(sim, dt), dt, reducedMotion);
     } else if (film) {
       const ended = !ui.blinking && stepFilm(dt);
