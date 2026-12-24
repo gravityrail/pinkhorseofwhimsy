@@ -1,0 +1,177 @@
+// The racers: one sculpted ship and pilot each, with engine flames, a soft shadow and body language.
+
+import * as THREE from 'three';
+import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
+import { MeshoptDecoder } from 'three/addons/libs/meshopt_decoder.module.js';
+import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
+
+const BASE = import.meta.env?.BASE_URL || '/';
+const loader = new GLTFLoader().setMeshoptDecoder(MeshoptDecoder);
+const loading = new Map();
+
+/** Fetches a model once and keeps it. Resolves to { geometry, material }, or null if it could not be fetched. */
+export function loadModel(name) {
+  if (!loading.has(name)) {
+    loading.set(name, loader.loadAsync(`${BASE}models/${name}.glb`).then((gltf) => {
+      let mesh = null;
+      gltf.scene.updateMatrixWorld(true);
+      gltf.scene.traverse((o) => { if (o.isMesh) mesh = o; });
+      const old = mesh.material;
+      const material = new THREE.MeshStandardMaterial({
+        map: old.map, roughnessMap: old.roughnessMap, metalnessMap: old.metalnessMap, metalness: 1, roughness: 1,
+        normalMap: old.normalMap, normalMapType: THREE.ObjectSpaceNormalMap, envMapIntensity: 1.25,
+      });
+      return { geometry: mesh.geometry, material, matrix: mesh.matrixWorld.clone() };
+    }).catch(() => { loading.delete(name); return null; }));
+  }
+  return loading.get(name);
+}
+
+// Where each ship's engines are: [side, height, radius], all at `back` metres behind the middle.
+const SHIPS = {
+  bean: { model: 'bean', glow: '#25e4ff', back: 2.2, jets: [[-0.64, 0.36, 0.23], [0.64, 0.36, 0.23]] },
+  pinky: { model: 'horse', glow: '#ffb27a', back: 2.15, jets: [[0, 0.5, 0.24]] },
+  tiger: { model: 'cat', glow: '#ff8a2a', back: 2.2, jets: [[-0.8, 0.92, 0.15], [-0.36, 0.98, 0.15], [0.36, 0.98, 0.15], [0.8, 0.92, 0.15]] },
+  major: { model: 'major', glow: '#5aa8ff', back: 2, jets: [[-0.45, 1.25, 0.24], [0.45, 1.25, 0.24], [-0.5, 0.55, 0.22], [0.5, 0.55, 0.22]] },
+  nugget: { model: 'nugget', glow: '#ffc23a', back: 1.9, jets: [[0, 0.9, 0.32]] },
+  lola: { model: 'lola', glow: '#7dffd4', back: 2.2, jets: [[-0.5, 0.55, 0.16], [0.5, 0.55, 0.16]] },
+  indigo: { model: 'indigo', glow: '#35d8ff', back: 2.2, jets: [[0, 0.6, 0.3]] },
+  dan: { model: 'dart', glow: '#7cc8ff', back: 2.2, jets: [[-0.3, 0.5, 0.2], [0.3, 0.5, 0.2]] },
+  asa: { model: 'dart', tint: '#4fe39b', glow: '#6dffb0', back: 2.2, jets: [[-0.3, 0.5, 0.2], [0.3, 0.5, 0.2]] },
+  griff: { model: 'dart', tint: '#ff6a58', glow: '#ff7a4a', back: 2.2, jets: [[-0.3, 0.5, 0.2], [0.3, 0.5, 0.2]] },
+};
+const specFor = (id = 'bean') => SHIPS[id.replace(/-p\d+$/, '')] || SHIPS.tiger;
+
+/** Starts fetching every ship, so that they are ready before the first race. */
+export const preloadShips = () => Promise.all([...new Set(Object.values(SHIPS).map((s) => s.model))].map(loadModel));
+
+const BOOST = new THREE.Color('#ff5ab0'), PAD = new THREE.Color('#ffd84a');
+
+function flameMaterial(glow) {
+  return new THREE.ShaderMaterial({
+    transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, side: THREE.DoubleSide,
+    uniforms: { glow: { value: new THREE.Color(glow) }, time: { value: 0 }, power: { value: 0 }, fade: { value: 1 } },
+    vertexShader: `varying float vT; varying vec3 vN, vV;
+      void main() { vT = uv.y; vec4 p = modelViewMatrix * vec4(position, 1.0); vN = normalize(normalMatrix * normal); vV = normalize(-p.xyz); gl_Position = projectionMatrix * p; }`,
+    fragmentShader: `uniform vec3 glow; uniform float time, power, fade; varying float vT; varying vec3 vN, vV;
+      void main() {
+        float body = pow(abs(dot(normalize(vN), normalize(vV))), 1.6), tail = pow(clamp(1.0 - vT, 0.0, 1.0), 1.7);
+        float rings = 0.72 + 0.28 * sin(vT * 30.0 - time * 44.0);
+        vec3 c = mix(vec3(1.0), glow, smoothstep(0.0, 0.32, vT)) * (1.2 + power * 1.6) * rings;
+        gl_FragColor = vec4(c, body * tail * fade);
+        #include <tonemapping_fragment>
+        #include <colorspace_fragment>
+      }`,
+  });
+}
+
+const haloMaterial = (glow) => new THREE.ShaderMaterial({
+  transparent: true, depthWrite: false, blending: THREE.AdditiveBlending,
+  uniforms: { glow: { value: new THREE.Color(glow) }, size: { value: 1 }, fade: { value: 1 } },
+  vertexShader: `uniform float size; varying vec2 q; attribute vec2 corner;
+    void main() { q = corner; vec4 p = modelViewMatrix * vec4(position, 1.0); p.xy += corner * size; p.z += 0.25; gl_Position = projectionMatrix * p; }`,
+  fragmentShader: `uniform vec3 glow; uniform float fade; varying vec2 q;
+    void main() { float r = 1.0 - min(1.0, length(q)); gl_FragColor = vec4(mix(glow, vec3(1.0), r * r * r) * 1.3, r * r * 0.55 * fade);
+      #include <tonemapping_fragment>
+      #include <colorspace_fragment>
+    }`,
+});
+
+let shadowGeo = null, shadowMat = null;
+function makeShadow() {
+  shadowGeo ||= new THREE.PlaneGeometry(4.6, 6.8).rotateX(-Math.PI / 2);
+  shadowMat ||= new THREE.ShaderMaterial({
+    transparent: true, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -4, uniforms: { dark: { value: 1 } },
+    vertexShader: 'varying vec2 q; void main() { q = uv * 2.0 - 1.0; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }',
+    fragmentShader: 'uniform float dark; varying vec2 q; void main() { float r = 1.0 - min(1.0, length(q)); gl_FragColor = vec4(0.0, 0.0, 0.01, smoothstep(0.0, 0.75, r) * 0.72 * dark); }',
+  });
+  return new THREE.Mesh(shadowGeo, shadowMat.clone());
+}
+
+const _basis = new THREE.Matrix4(), _tilt = new THREE.Matrix4(), _euler = new THREE.Euler();
+
+/** Builds one racer. `update` takes that car's snapshot each frame. */
+export function createShip(racer = {}) {
+  const id = racer.id || 'bean', spec = specFor(id);
+  const root = new THREE.Group(), body = new THREE.Group();
+  root.name = `ship ${id}`;
+  root.add(body);
+
+  let skin = null;
+  loadModel(spec.model).then((m) => {
+    if (!m || root.userData.gone) return;
+    skin = m.material.clone();
+    if (spec.tint) skin.color.set(spec.tint);
+    const mesh = new THREE.Mesh(m.geometry, skin);
+    mesh.matrixAutoUpdate = false;
+    mesh.matrix.copy(m.matrix);
+    body.add(mesh);
+  });
+
+  const flameGeo = mergeGeometries(spec.jets.map(([x, y, r]) => new THREE.CylinderGeometry(r * 0.12, r * 0.92, 1, 12, 6, true).translate(0, 0.5, 0).rotateX(Math.PI / 2).translate(x, y, 0)));
+  const flameMat = flameMaterial(spec.glow), flame = new THREE.Mesh(flameGeo, flameMat);
+  flame.position.z = spec.back;
+  const haloGeo = new THREE.BufferGeometry(), hp = [], hc = [], hi = [];
+  spec.jets.forEach(([x, y], k) => { for (const [a, b] of [[-1, -1], [1, -1], [1, 1], [-1, 1]]) { hp.push(x, y, 0.05); hc.push(a, b); } hi.push(k * 4, k * 4 + 1, k * 4 + 2, k * 4, k * 4 + 2, k * 4 + 3); });
+  haloGeo.setAttribute('position', new THREE.Float32BufferAttribute(hp, 3));
+  haloGeo.setAttribute('corner', new THREE.Float32BufferAttribute(hc, 2));
+  haloGeo.setIndex(hi);
+  const haloMat = haloMaterial(spec.glow), halo = new THREE.Mesh(haloGeo, haloMat);
+  halo.position.z = spec.back;
+  halo.frustumCulled = flame.frustumCulled = false;
+  body.add(flame, halo);
+  const shadow = makeShadow();
+  root.add(shadow);
+
+  const glow = new THREE.Color(spec.glow), thrusterWorld = spec.jets.map(() => new THREE.Vector3());
+  const phase = (id.charCodeAt(0) + id.length) * 0.73;
+  let lean = 0, nose = 0, shown = 1;
+
+  function update(car, t = 0, dt = 0.016) {
+    const { tx = 0, ty = 0, tz = -1, nx = 0, ny = 1, nz = 0, bx = 1, by = 0, bz = 0 } = car;
+    _basis.set(bx, nx, -tx, 0, by, ny, -ty, 0, bz, nz, -tz, 0, 0, 0, 0, 1);
+    const boosting = Boolean(car.boosting || car.padBoost), quick = 1 - Math.exp(-9 * dt);
+    lean += ((car.roll || 0) + (car.steer || 0) * 0.2 - lean) * quick;
+    nose += ((car.pitch || 0) + (boosting ? 0.05 : 0) - nose) * quick;
+    _basis.multiply(_tilt.makeRotationFromEuler(_euler.set(nose, -(car.relYaw || 0), -lean, 'YXZ')));
+    root.quaternion.setFromRotationMatrix(_basis);
+
+    const high = Math.max(0, car.h || 0), idle = Math.max(0, 1 - (car.speed || 0) / 30);
+    const float = 0.3 + Math.sin(t * 2.2 + phase) * 0.06 * idle + Math.sin(t * 9 + phase) * 0.012;
+    root.position.set((car.x || 0) + nx * float, (car.y || 0) + ny * float, (car.z || 0) + nz * float);
+    shadow.position.y = 0.06 - float - high;
+    shadow.scale.setScalar(1 + high * 0.05);
+    shadow.material.uniforms.dark.value = Math.max(0, 1 - high / 11);
+
+    // Fades out when lost and back in on the road, with a gentle shimmer while nothing can hurt you
+    const aim = car.respawning ? 0 : car.invuln ? 0.62 + 0.3 * Math.sin(t * 14) : 1;
+    shown += (aim - shown) * (1 - Math.exp(-14 * dt));
+    if (aim === 1 && shown > 0.985) shown = 1;
+    root.visible = shown > 0.02;
+    if (skin) {
+      const clear = shown < 1;
+      if (skin.transparent !== clear) { skin.transparent = clear; skin.needsUpdate = true; }
+      skin.opacity = shown;
+    }
+
+    const pace = Math.min(1.5, (car.speed || 0) / 110), flicker = 0.92 + 0.1 * Math.sin(t * 61 + phase) + 0.06 * Math.sin(t * 97);
+    const target = car.padBoost ? PAD : car.boosting ? BOOST : glow;
+    flameMat.uniforms.glow.value.lerp(target, quick);
+    haloMat.uniforms.glow.value.copy(flameMat.uniforms.glow.value);
+    flameMat.uniforms.time.value = t;
+    flameMat.uniforms.power.value = boosting ? 1 : pace * 0.45;
+    flameMat.uniforms.fade.value = haloMat.uniforms.fade.value = shown;
+    flame.scale.set(1, 1, (0.35 + pace * 1.15 + (boosting ? 1.7 : 0)) * flicker);
+    haloMat.uniforms.size.value = (0.45 + pace * 0.22 + (boosting ? 0.45 : 0)) * flicker;
+
+    root.updateMatrixWorld(true);
+    spec.jets.forEach(([x, y], i) => thrusterWorld[i].set(x, y, spec.back).applyMatrix4(body.matrixWorld));
+  }
+
+  function dispose() {
+    root.userData.gone = true;
+    root.removeFromParent();
+    for (const thing of [flameGeo, haloGeo, flameMat, haloMat, shadow.material, skin]) thing?.dispose();
+  }
+  return { id, root, body, thrusterWorld, glowColor: spec.glow, accentColor: racer.accent, update, dispose };
+}

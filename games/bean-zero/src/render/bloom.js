@@ -8,12 +8,15 @@ export class CyberBloom {
     this.r = renderer;
     const small = () =>
       new THREE.WebGLRenderTarget(4, 4, {
+        type: THREE.HalfFloatType,
         depthBuffer: false,
       });
 
     this.main = new THREE.WebGLRenderTarget(4, 4, {
       minFilter: THREE.LinearFilter,
       magFilter: THREE.LinearFilter,
+      type: THREE.HalfFloatType, // the scene arrives as raw light, brighter than white where it glows
+      samples: 4,
     });
     this.t = [small(), small(), small(), small()];
     this.scene = new THREE.Scene();
@@ -32,6 +35,7 @@ export class CyberBloom {
           b: { value: null },
           c: { value: null },
           d: { value: new THREE.Vector2() },
+          exposure: { value: 1 },
         },
         vertexShader: /* glsl */ `
           out vec2 q;
@@ -46,6 +50,7 @@ export class CyberBloom {
           out vec4 o;
           uniform sampler2D a, b, c;
           uniform vec2 d;
+          uniform float exposure;
           ${body}
         `,
       });
@@ -58,7 +63,7 @@ export class CyberBloom {
           vec3 t = texture(a, q + d * (vec2(float(i % 2), float(i / 2)) * 2.0 - 1.0)).rgb;
           float m = max(t.r, max(t.g, t.b));
           float l = min(t.r, min(t.g, t.b));
-          s += t * smoothstep(0.76, 1.05, m) * (0.10 + 0.75 * smoothstep(0.24, 0.65, m - l));
+          s += min(t, vec3(4.0)) * smoothstep(0.75, 1.5, m) * (0.25 + 0.75 * smoothstep(0.2, 0.8, m - l));
         }
         o = vec4(s * 0.25, 1.0);
       }
@@ -79,8 +84,12 @@ export class CyberBloom {
       void main() {
         vec3 s = texture(a, q).rgb + texture(b, q).rgb * 0.28 + texture(c, q).rgb * 0.30;
         vec2 p = q - 0.5;
-        s *= 1.0 - dot(p, p) * 0.32;
-        o = vec4(s, 1.0);
+        s *= (1.0 - dot(p, p) * 0.45) * exposure;
+        // Same film curve three.js uses when it draws straight to the screen, then screen colours
+        s = mat3(0.59719, 0.076, 0.0284, 0.35458, 0.90834, 0.13383, 0.04823, 0.01566, 0.83777) * (s / 0.6);
+        s = (s * (s + 0.0245786) - 0.000090537) / (s * (0.983729 * s + 0.4329510) + 0.238081);
+        s = clamp(mat3(1.60475, -0.10208, -0.00327, -0.53108, 1.10813, -0.07276, -0.07367, -0.00605, 1.07602) * s, 0.0, 1.0);
+        o = vec4(mix(pow(s, vec3(0.41666)) * 1.055 - 0.055, s * 12.92, vec3(lessThanEqual(s, vec3(0.0031308)))), 1.0);
       }
     `);
   }
@@ -113,6 +122,7 @@ export class CyberBloom {
     this._pass(this.blur, u, x, 1.6, 0);
     this._pass(this.blur, v, u, 0, 1.3);
     this._pass(this.blur, u, v, 1.3, 0);
+    this.mix.uniforms.exposure.value = this.r.toneMappingExposure;
     this.mix.uniforms.b.value = x.texture;
     this.mix.uniforms.c.value = u.texture;
     this._pass(this.mix, null, this.main, 0, 0);

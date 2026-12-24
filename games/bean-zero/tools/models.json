@@ -1,0 +1,11 @@
+{
+ "bean": {"tex": 2048},
+ "horse": {},
+ "cat": {"turn": [0, -90, 0]},
+ "major": {"turn": [0, 180, 0], "long": 4.1},
+ "nugget": {"long": 3.9},
+ "lola": {},
+ "indigo": {},
+ "dart": {},
+ "worm": {"long": 5}
+}

@@ -124,6 +124,7 @@ try {
   // Private browsing: keep the defaults
 }
 let paused = false;
+let posing = false; // held still for a picture, with the scenery still moving
 
 let trackData = buildTrack(selectedTrack);
 let previewSnap = makeTitlePreviewSnapshot(trackData);
@@ -330,7 +331,7 @@ function startRace(trackId = selectedTrack, players = playerCount) {
   });
 
   mode = 'race';
-  paused = false;
+  paused = posing = false;
   accumulator = 0;
   lastFrameMs = performance.now();
 
@@ -520,7 +521,7 @@ function frame(now) {
     const rawSnap = currRaceSnap || sim?.getSnapshot() || previewSnap;
     const alpha = paused ? 1 : accumulator / FIXED_DT;
     const renderSnap = interpolateSnapshot(prevRaceSnap, rawSnap, alpha);
-    scene.render(renderSnap, paused ? 0 : dt, reducedMotion);
+    scene.render(renderSnap, paused && !posing ? 0 : dt, reducedMotion);
   } else if (mode === 'finish') {
     pollInputs(1, [false]);
     const snap = sim?.getSnapshot() || previewSnap;
@@ -593,9 +594,32 @@ window.__bz = {
   setInputOverride(playerIndex, inputOrNull) {
     setInputOverride(playerIndex, inputOrNull);
   },
+  /** Parks player 1 part of the way along a stretch, for taking pictures. */
+  visit(section, k = 0.5, lap = 1) {
+    if (!sim) return;
+    while (sim.state === 'countdown') sim.step(FIXED_DT, []);
+    const car = sim.cars[0];
+    car.reset(sim.track.place(section, k), 0);
+    car.speed = 98;
+    if (sim.track.sampleAt(car.s).fork > 1) car.d = -20;
+    car._syncWorld();
+    sim._meta[0].lap = sim._meta[0].highestLap = lap;
+    sim._meta[0].prevS = car.s;
+    sim._meta[0].routeProgress = (lap - 1) * sim.track.length + car.s;
+    sim.step(FIXED_DT, []);
+    sim.consumeEvents();
+    prevRaceSnap = currRaceSnap = sim.getSnapshot();
+    paused = posing = true;
+    ui.updateHud(currRaceSnap);
+    scene.camStates[0].init = false;
+  },
+  drawn() {
+    const { render, memory } = scene.renderer.info;
+    return { calls: render.calls, triangles: render.triangles, textures: memory.textures, tier: scene.tier, fps };
+  },
   step(seconds = FIXED_DT) {
     if (sim && mode === 'race') {
-      paused = false;
+      paused = posing = false;
       const steps = Math.max(1, Math.round(seconds / FIXED_DT));
       for (let i = 0; i < steps && mode === 'race'; i++) {
         stepSimulation(FIXED_DT);
